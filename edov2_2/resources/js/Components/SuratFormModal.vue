@@ -2,20 +2,22 @@
 import { computed, nextTick, reactive, ref, useId, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import SuratPihakField from './SuratPihakField.vue';
-import { dashboard, persuratan, pimpinanById } from '@/stores/dashboard';
+import { dashboard, persuratan } from '@/stores/dashboard';
 import { jabatanSaya, pilihanJabatanSaya } from '@/stores/sessionDemo';
 import { showToast } from '@/composables/useToast';
-import { todayISO } from '@/utils/format';
-import { ARSIP_SURAT, BATAS_PDF_SURAT_MB, STATUS_SURAT, labelKodeSurat, validasiBerkasSurat } from '@/utils/persuratan';
-import { KELOMPOK_KODE, LINGKUP_KODE, penerbitNomorSurat } from '@/utils/nomorSurat';
-import { BANOM_PIMPINAN } from '@/utils/pimpinan';
+import { formatLongDate, todayISO } from '@/utils/format';
+import { ARSIP_SURAT, BATAS_PDF_SURAT_MB, STATUS_SURAT, siapkanDokumenSurat, validasiBerkasSurat } from '@/utils/persuratan';
+
+import { templateSurat } from '@/stores/templateSurat';
 
 const props = defineProps({
+    pilihanTemplate: { type: Object, default: null },
+    tulis: { type: Boolean, default: false },
     open: { type: Boolean, default: false },
     item: { type: Object, default: null },
     jenis: { type: String, required: true },
 });
-const emit = defineEmits(['close', 'saved']);
+const emit = defineEmits(['close', 'saved', 'write']);
 const prefix = useId();
 const field = (key) => `${prefix}-${key}`;
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
@@ -34,35 +36,33 @@ const form = reactive({});
 const errors = ref({});
 const errorSummary = ref(null);
 const fileInput = ref(null);
-const penomoran = persuratan.penomoran;
 const terkunci = computed(() => props.item?.penomoran);
-const bisaOtomatis = computed(() => !props.item && props.jenis === 'keluar');
-const bersama = computed(() => bisaOtomatis.value && form.modeNomor === 'otomatis-bersama');
-const otomatis = computed(() => bersama.value || (bisaOtomatis.value && form.modeNomor === 'otomatis'));
-const calonPenerbit = computed(() => form.pengirim?.jenis === 'pimpinan'
-    ? form.pengirim.pimpinanIds.map(pimpinanById).filter(Boolean)
-    : []);
-const pilihanPenerbit = (rows, id) => rows.length === 1 ? rows[0].id : rows.find((row) => row.id === id)?.id ?? '';
-const penerbitId = computed(() => pilihanPenerbit(calonPenerbit.value, form.penerbitId));
-const calonBersama = computed(() => Object.fromEntries(BANOM_PIMPINAN.map((banom) => [
-    banom, calonPenerbit.value.filter((row) => row.org === banom),
-])));
-const pasangan = computed(() => bersama.value ? Object.fromEntries(BANOM_PIMPINAN.map((banom) => [
-    banom, pilihanPenerbit(calonBersama.value[banom], form.pasangan?.[banom]),
-])) : null);
-const banomKode = computed(() => bersama.value ? 'BERSAMA' : otomatis.value ? pimpinanById(penerbitId.value)?.org : form.banomKode);
-const namaPenerbitTerkunci = computed(() => penerbitNomorSurat(terkunci.value).map((id) => pimpinanById(id)?.nama).filter(Boolean).join(' · '));
-const opsiKode = computed(() => {
-    const lama = props.item?.indeks;
-    const rows = penomoran.daftarKode().filter((row) => row.aktif && row.banom === banomKode.value && row.id !== lama?.id);
-    if (lama && lama.banom === banomKode.value) rows.push(lama);
-    return rows;
+const pimpinanWajibId = ref(null);
+const isiNomorLengkap = computed(() => props.tulis || props.jenis === 'keluar' || (!!props.item && !terkunci.value));
+const pilihanKodeIndeks = computed(() => templateSurat.klasifikasiTersedia());
+const kodeIndeksAktif = computed({
+    get() {
+        const pilihan = form.kodeIndeks || props.pilihanTemplate?.klasifikasi;
+        if (pilihan) return pilihan;
+        const { indeks } = persuratan.konteksNomorArsip({
+            jenis: props.jenis, pengirim: form.pengirim, penerima: form.penerima,
+            pimpinanWajibId: pimpinanWajibId.value,
+        });
+        return indeks ? `${indeks.kelompok}:${indeks.kode}` : '';
+    },
+    set(value) {
+        form.kodeIndeks = value;
+        delete errors.value.kodeIndeks;
+    },
 });
-const kodeId = computed(() => opsiKode.value.some((row) => row.id === form.kodeId) ? form.kodeId : '');
-const dataNomor = computed(() => ({ penerbitId: penerbitId.value, pasangan: pasangan.value, kodeId: kodeId.value, tanggalSurat: form.tanggalSurat }));
-const pratinjau = computed(() => otomatis.value && kodeId.value && (bersama.value ? pasangan.value.IPNU && pasangan.value.IPPNU : penerbitId.value)
-    ? penomoran.rencana(dataNomor.value)
+const pratinjau = computed(() => !props.item && (props.tulis || props.jenis === 'masuk')
+    ? persuratan.rencanaArsip({
+        ...form, jenis: props.jenis, pimpinanWajibId: pimpinanWajibId.value,
+        klasifikasiTemplate: form.kodeIndeks || props.pilihanTemplate?.klasifikasi,
+    })
     : null);
+const nomorUsulan = computed(() => form.nomor ?? pratinjau.value?.nomor ?? '');
+const urutanUsulan = computed(() => pratinjau.value?.urut ?? pratinjau.value?.alokasi?.[0]?.urut ?? '');
 const pihakForm = (pihak) => ({
     jenis: pihak?.jenis ?? 'pimpinan',
     nama: pihak?.nama ?? '',
@@ -73,10 +73,10 @@ watch(() => props.open, (open) => {
     if (!open) return;
     const item = props.item;
     const pimpinan = pimpinanDefault.value;
+    pimpinanWajibId.value = item ? item.pimpinanWajibId ?? null : pimpinan?.id ?? null;
     const pihakSaya = pimpinan ? { jenis: 'pimpinan', pimpinanIds: [pimpinan.id] } : null;
     Object.assign(form, {
-        nomor: item?.nomor ?? '', modeNomor: 'manual', penerbitId: !item && props.jenis === 'keluar' ? pimpinan?.id ?? '' : '', pasangan: { IPNU: '', IPPNU: '' },
-        banomKode: item?.indeks?.banom ?? 'IPNU', kodeId: item?.indeks?.id ?? '',
+        nomor: props.tulis ? null : item?.nomor ?? '', urut: null, kodeIndeks: '',
         perihal: item?.perihal ?? '', status: item?.status ?? 'Menunggu',
         tanggalSurat: item?.tanggalSurat ?? todayISO(), tanggalArsip: item?.tanggalArsip ?? todayISO(),
         pengirim: pihakForm(item ? item.pengirim : props.jenis === 'keluar' ? pihakSaya : null),
@@ -99,9 +99,41 @@ function pilihBerkas(event) {
     form.berkas = file;
 }
 
+function siapkanSurat() {
+    const perihal = form.perihal.trim();
+    const hasil = pratinjau.value;
+    const template = props.pilihanTemplate ? templateSurat.bukaDokumen(props.pilihanTemplate.id) : null;
+    const masalah = {};
+    if (!perihal) masalah.perihal = 'Isi perihal surat.';
+    const penerimaTerisi = form.penerima.jenis === 'manual' ? form.penerima.nama.trim() : form.penerima.pimpinanIds.length;
+    if (!penerimaTerisi) {
+        masalah.penerima = 'Isi penerima surat.';
+    }
+    if (props.pilihanTemplate && !template) masalah.form = 'Template tidak lagi tersedia. Pilih kembali dari daftar template.';
+    const nomor = nomorUsulan.value.trim();
+    const urut = hasil?.alokasi?.map((row) => String(row.urut).padStart(row.digit, '0')).join(' / ')
+        ?? (hasil?.urut ? String(hasil.urut).padStart(hasil.digit, '0') : '');
+    if (!nomor || nomor.length > 160) masalah.nomor = 'Isi nomor surat (maksimal 160 karakter).';
+    if (hasil?.error) {
+        const kolom = hasil.field === 'nomor' ? 'urut' : hasil.field === 'form' ? 'kodeIndeks' : hasil.field;
+        masalah[kolom] ??= hasil.error;
+    }
+    errors.value = masalah;
+    if (!hasil?.nomor || Object.keys(masalah).length) return;
+
+    emit('write', siapkanDokumenSurat(template, {
+        perihal, pengirim: persuratan.namaPihak(form.pengirim), penerima: persuratan.namaPihak(form.penerima),
+        tanggal: formatLongDate(form.tanggalSurat), nomor, urut, kop: form.kop.trim(),
+    }));
+}
+
 async function submit() {
+    if (props.tulis) {
+        siapkanSurat();
+        return;
+    }
     const result = persuratan.simpanArsip({
-        ...form, ...dataNomor.value, jenis: props.jenis,
+        ...form, jenis: props.jenis, pimpinanWajibId: pimpinanWajibId.value,
     }, props.item?.id ?? null);
     errors.value = result.errors ?? {};
     if (!result.surat) {
@@ -118,18 +150,23 @@ async function submit() {
 <template>
     <BaseModal
         :open="open"
-        :title="`${item ? 'Ubah' : 'Catat'} ${jenisArsip.label}`"
-        subtitle="Data tersimpan di sesi demo. Mencatat surat tidak mengirimkannya."
+        :title="tulis ? 'Buat Surat Baru' : `${item ? 'Ubah' : 'Catat'} ${jenisArsip.label}`"
+        :subtitle="tulis ? 'Lengkapi data untuk mengisi dokumen di editor.' : 'Data tersimpan di sesi demo. Mencatat surat tidak mengirimkannya.'"
         size="xl"
         @close="$emit('close')"
     >
         <form class="space-y-5 p-5 sm:p-6" novalidate @submit.prevent="submit">
             <p v-if="Object.keys(errors).length" ref="errorSummary" tabindex="-1" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger">
-                {{ errors.form ?? 'Periksa isian yang ditandai. Arsip belum tersimpan.' }}
+                {{ errors.form ?? 'Periksa isian yang ditandai.' }}
             </p>
 
-            <div class="grid gap-3 sm:grid-cols-3">
-                <div class="sm:col-span-3">
+            <p v-if="tulis" class="flex items-center gap-2 rounded-xl bg-elevated px-3 py-2 text-xs text-muted">
+                <i class="ph-light ph-file-text text-base text-brand" aria-hidden="true"></i>
+                <span>{{ pilihanTemplate ? pilihanTemplate.dokumen.title : 'Tulis dari awal' }}</span>
+            </p>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div class="sm:col-span-2">
                     <label :for="field('perihal')" class="label">Perihal <span class="text-danger">*</span></label>
                     <input :id="field('perihal')" v-model="form.perihal" class="input" required maxlength="255" data-autofocus
                         :aria-invalid="!!errors.perihal" :aria-describedby="errors.perihal ? field('perihal-error') : undefined" />
@@ -141,13 +178,13 @@ async function submit() {
                         :aria-invalid="!!errors.tanggalSurat" :aria-describedby="errors.tanggalSurat ? field('tanggalSurat-error') : undefined" />
                     <p v-if="errors.tanggalSurat" :id="field('tanggalSurat-error')" class="mt-1 text-xs text-danger">{{ errors.tanggalSurat }}</p>
                 </div>
-                <div>
+                <div v-if="!tulis">
                     <label :for="field('tanggalArsip')" class="label">{{ jenisArsip.labelTanggal }} <span class="text-danger">*</span></label>
                     <input :id="field('tanggalArsip')" v-model="form.tanggalArsip" type="date" class="input" required
                         :aria-invalid="!!errors.tanggalArsip" :aria-describedby="errors.tanggalArsip ? field('tanggalArsip-error') : undefined" />
                     <p v-if="errors.tanggalArsip" :id="field('tanggalArsip-error')" class="mt-1 text-xs text-danger">{{ errors.tanggalArsip }}</p>
                 </div>
-                <div>
+                <div v-if="!tulis">
                     <label :for="field('status')" class="label">Status arsip <span class="text-danger">*</span></label>
                     <select :id="field('status')" v-model="form.status" class="select" required
                         :aria-invalid="!!errors.status" :aria-describedby="errors.status ? field('status-error') : undefined">
@@ -161,79 +198,49 @@ async function submit() {
                 Pilih Pimpinan {{ sisiPimpinan }} di bawah, atau atur pilihan default lewat Beranda Pribadi → Pilih Pimpinan.
             </p>
             <div class="grid items-start gap-3 sm:grid-cols-2">
-                <SuratPihakField :id="field('pengirim')" v-model="form.pengirim" label="Pengirim" :options="pimpinanOptions" :error="errors.pengirim" :hanya-pimpinan="wajibPimpinan('pengirim')" @update:model-value="delete errors.pengirim" />
-                <SuratPihakField :id="field('penerima')" v-model="form.penerima" label="Penerima" :options="pimpinanOptions" :error="errors.penerima" :hanya-pimpinan="wajibPimpinan('penerima')" @update:model-value="delete errors.penerima" />
+                <SuratPihakField :id="field('pengirim')" v-model="form.pengirim" label="Pengirim" :options="pimpinanOptions" :error="errors.pengirim" :hanya-pimpinan="wajibPimpinan('pengirim')" :terkunci-id="sisiPimpinan === 'pengirim' ? pimpinanWajibId : null" @update:model-value="delete errors.pengirim" />
+                <SuratPihakField :id="field('penerima')" v-model="form.penerima" label="Penerima" :options="pimpinanOptions" :error="errors.penerima" :hanya-pimpinan="wajibPimpinan('penerima')" :terkunci-id="sisiPimpinan === 'penerima' ? pimpinanWajibId : null" @update:model-value="delete errors.penerima" />
             </div>
 
-            <fieldset class="min-w-0 space-y-3 rounded-xl border border-line bg-elevated/40 p-3">
-                <legend class="px-1 text-xs font-semibold">Nomor &amp; kode indeks</legend>
-                <template v-if="terkunci">
-                    <p class="break-all font-mono text-sm font-semibold">{{ item.nomor }}</p>
-                    <p class="text-xs text-muted">{{ labelKodeSurat(item) }} · {{ namaPenerbitTerkunci }}. Nomor, kode, dan tanggal surat sudah ditetapkan.</p>
-                </template>
-                <template v-else>
-                    <div v-if="bisaOtomatis" class="sm:max-w-md">
-                        <label :for="field('modeNomor')" class="label">Cara pencatatan nomor</label>
-                        <select :id="field('modeNomor')" v-model="form.modeNomor" class="select">
-                            <option value="manual">Masukkan nomor yang sudah ada</option>
-                            <option value="otomatis">Nomor otomatis — satu penerbit</option>
-                            <option value="otomatis-bersama">Nomor otomatis bersama — IPNU dan IPPNU</option>
-                        </select>
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <template v-if="bersama">
-                            <div v-for="banom in BANOM_PIMPINAN" :key="banom">
-                                <label :for="field(`penerbit-${banom}`)" class="label">Penerbit {{ banom }} <span class="text-danger">*</span></label>
-                                <select :id="field(`penerbit-${banom}`)" :value="pasangan?.[banom]" class="select" required @change="form.pasangan[banom] = $event.target.value">
-                                    <option value="" disabled>{{ calonBersama[banom].length ? 'Pilih dari daftar pengirim' : `Tambahkan Pimpinan ${banom} sebagai pengirim` }}</option>
-                                    <option v-for="row in calonBersama[banom]" :key="row.id" :value="row.id">{{ row.nama }}</option>
-                                </select>
-                            </div>
-                        </template>
-                        <div v-else-if="otomatis">
-                            <label :for="field('penerbitId')" class="label">Pimpinan penerbit <span class="text-danger">*</span></label>
-                            <select :id="field('penerbitId')" :value="penerbitId" class="select" required :aria-invalid="!!errors.penerbitId"
-                                :aria-describedby="errors.penerbitId ? field('penerbit-error') : undefined" @change="form.penerbitId = $event.target.value">
-                                <option value="" disabled>{{ calonPenerbit.length ? 'Pilih salah satu pengirim' : 'Tambahkan Pimpinan sebagai pengirim' }}</option>
-                                <option v-for="row in calonPenerbit" :key="row.id" :value="row.id">{{ row.nama }}</option>
-                            </select>
-                            <p v-if="errors.penerbitId" :id="field('penerbit-error')" class="mt-1 text-xs text-danger">{{ errors.penerbitId }}</p>
-                        </div>
-                        <div v-else>
-                            <label :for="field('banomKode')" class="label">Referensi kode</label>
-                            <select :id="field('banomKode')" v-model="form.banomKode" class="select">
-                                <option v-for="(label, banom) in LINGKUP_KODE" :key="banom" :value="banom">{{ label }}</option>
-                            </select>
-                        </div>
-                        <div :class="{ 'sm:col-span-2': bersama }">
-                            <label :for="field('kodeId')" class="label">Kode indeks <span v-if="otomatis" class="text-danger">*</span></label>
-                            <select :id="field('kodeId')" :value="kodeId" class="select" :required="otomatis" :aria-invalid="!!errors.kodeId"
-                                :aria-describedby="errors.kodeId ? field('kode-error') : undefined" @change="form.kodeId = $event.target.value">
-                                <option value="" :disabled="otomatis">{{ otomatis ? 'Pilih kode aktif' : item?.klasifikasi ? `Pertahankan ${labelKodeSurat(item)}` : 'Tanpa kode indeks' }}</option>
-                                <optgroup v-for="(label, kelompok) in KELOMPOK_KODE" :key="kelompok" :label="label" :hidden="!opsiKode.some((row) => row.kelompok === kelompok)">
-                                    <option v-for="row in opsiKode.filter((row) => row.kelompok === kelompok)" :key="row.id" :value="row.id">{{ row.kode }} — {{ row.nama }}</option>
-                                </optgroup>
-                            </select>
-                            <p v-if="errors.kodeId" :id="field('kode-error')" class="mt-1 text-xs text-danger">{{ errors.kodeId }}</p>
-                        </div>
-                    </div>
-                    <div v-if="otomatis" :id="field('nomor')" tabindex="-1" class="rounded-lg border border-line bg-surface p-3" aria-live="polite">
-                        <p class="text-xs font-semibold">Pratinjau nomor otomatis</p>
-                        <p v-if="pratinjau?.nomor" class="mt-1 break-all font-mono text-sm text-brand">{{ pratinjau.nomor }}</p>
-                        <p v-else class="mt-1 text-xs" :class="pratinjau?.error ? 'text-danger' : 'text-muted'">{{ pratinjau?.error ?? (bersama ? 'Pilih dua penerbit setingkat dan sewilayah, kode, dan tanggal surat.' : 'Pilih penerbit, kode, dan tanggal surat untuk melihat nomor.') }}</p>
-                        <div v-if="pratinjau?.alokasi" class="mt-1 flex flex-wrap gap-2 text-[11px] text-muted">
-                            <span v-for="row in pratinjau.alokasi" :key="row.penerbitId">{{ pimpinanById(row.penerbitId)?.org }}: <strong class="font-mono">{{ String(row.urut).padStart(row.digit, '0') }}</strong></span>
-                        </div>
-                        <p class="mt-1 text-[11px] text-muted">{{ bersama ? 'Kedua nomor baru dicatat bersama saat arsip disimpan.' : 'Nomor baru dicatat saat arsip disimpan.' }} Berkas PDF tidak diubah.</p>
-                    </div>
-                    <div v-else>
-                        <label :for="field('nomor')" class="label">Nomor surat <span class="text-danger">*</span></label>
-                        <input :id="field('nomor')" v-model="form.nomor" class="input font-mono" maxlength="160" required placeholder="Tulis nomor lengkap sesuai surat"
-                            :aria-invalid="!!errors.nomor" :aria-describedby="errors.nomor ? field('nomor-error') : undefined" />
-                        <p v-if="errors.nomor" :id="field('nomor-error')" class="mt-1 text-xs text-danger">{{ errors.nomor }}</p>
-                    </div>
-                </template>
-            </fieldset>
+            <div v-if="isiNomorLengkap || !item" class="grid items-start gap-3 sm:grid-cols-2">
+                <div v-if="tulis">
+                    <label :for="field('kodeIndeks')" class="label">Kode Indeks</label>
+                    <select :id="field('kodeIndeks')" v-model="kodeIndeksAktif" class="select"
+                        :aria-invalid="!!errors.kodeIndeks" :aria-describedby="field('kodeIndeks-info')">
+                        <option value="" disabled>Pilih kode indeks</option>
+                        <option v-if="kodeIndeksAktif && !pilihanKodeIndeks.some((opsi) => opsi.value === kodeIndeksAktif)" :value="kodeIndeksAktif" disabled>
+                            {{ kodeIndeksAktif.split(':')[1] }} · Tidak tersedia
+                        </option>
+                        <option v-for="opsi in pilihanKodeIndeks" :key="opsi.value" :value="opsi.value">{{ opsi.label }}</option>
+                    </select>
+                    <p :id="field('kodeIndeks-info')" class="mt-1 text-xs" :class="errors.kodeIndeks ? 'text-danger' : 'text-muted'">
+                        {{ errors.kodeIndeks ?? (pratinjau?.field === 'form' ? pratinjau.error : 'Kode ini dipakai untuk membentuk nomor otomatis.') }}
+                    </p>
+                </div>
+                <div v-if="!item && (tulis || jenis === 'masuk')">
+                    <label :for="field('urut')" class="label">Nomor urut surat</label>
+                    <input :id="field('urut')" :value="form.urut ?? urutanUsulan" type="number"
+                        min="1" max="999999" step="1" class="input font-mono" placeholder="Otomatis"
+                        :aria-invalid="!!errors.urut" :aria-describedby="field('urut-info')"
+                        @input="form.urut = $event.target.value" @blur="form.urut = form.urut === '' ? null : form.urut" />
+                    <p :id="field('urut-info')" class="mt-1 text-xs" :class="errors.urut ? 'text-danger' : 'text-muted'">
+                        {{ errors.urut ?? (pratinjau?.field === 'form' ? null : pratinjau?.error) ?? (pratinjau?.alokasi ? 'Isi urutan untuk kedua penerbit. Kosongkan untuk memakai seri masing-masing.' : 'Kosongkan untuk memakai urutan berikutnya.') }}
+                    </p>
+                </div>
+                <div v-if="isiNomorLengkap" :class="{ 'sm:col-span-2': tulis }">
+                    <label :for="field('nomor')" class="label">Nomor surat lengkap <span class="text-danger">*</span></label>
+                    <input :id="field('nomor')" :value="tulis ? nomorUsulan : form.nomor" class="input font-mono"
+                        required maxlength="160" :readonly="!!terkunci"
+                        :aria-invalid="!!errors.nomor" :aria-describedby="field('nomor-info')"
+                        @input="form.nomor = $event.target.value" />
+                    <p :id="field('nomor-info')" class="mt-1 text-xs" :class="errors.nomor ? 'text-danger' : 'text-muted'">
+                        {{ errors.nomor ?? (tulis ? 'Nomor usulan mengikuti urutan sampai nomor lengkap diubah.' : 'Masukkan nomor sesuai yang tercantum pada surat.') }}
+                    </p>
+                    <button v-if="tulis && form.nomor !== null" type="button" class="btn-ghost btn-sm mt-1" @click="form.nomor = null">
+                        Pakai nomor otomatis
+                    </button>
+                </div>
+            </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-3">
@@ -241,12 +248,12 @@ async function submit() {
                         <label :for="field('kop')" class="label">Kop surat / panitia <span class="font-normal text-muted">(opsional)</span></label>
                         <input :id="field('kop')" v-model="form.kop" class="input" maxlength="255" />
                     </div>
-                    <div>
+                    <div v-if="!tulis">
                         <label :for="field('keterangan')" class="label">Keterangan <span class="font-normal text-muted">(opsional)</span></label>
                         <textarea :id="field('keterangan')" v-model="form.keterangan" rows="3" class="input h-auto py-2" maxlength="2000"></textarea>
                     </div>
                 </div>
-                <div class="rounded-xl border border-dashed border-line bg-elevated/40 p-3">
+                <div v-if="!tulis" class="rounded-xl border border-dashed border-line bg-elevated/40 p-3">
                     <p class="label">Berkas surat (PDF) <span v-if="!item || item.berkas" class="text-danger">*</span></p>
                     <input ref="fileInput" type="file" accept="application/pdf,.pdf" hidden @change="pilihBerkas" />
                     <p :id="field('berkas-info')" class="break-words text-xs text-muted">{{ form.berkas?.name ?? 'Belum ada berkas.' }} · Maks. {{ BATAS_PDF_SURAT_MB }} MB</p>
@@ -261,7 +268,10 @@ async function submit() {
 
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary">{{ item ? 'Simpan Perubahan' : 'Simpan Surat' }}</button>
+                <button type="submit" class="btn-primary group min-h-11">
+                    <span>{{ tulis ? 'Lanjut ke Editor' : item ? 'Simpan Perubahan' : 'Simpan Surat' }}</span>
+                    <span v-if="tulis" class="btn-trail" aria-hidden="true"><i class="ph-light ph-arrow-up-right text-sm"></i></span>
+                </button>
             </div>
         </form>
     </BaseModal>

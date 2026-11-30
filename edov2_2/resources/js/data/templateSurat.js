@@ -1,6 +1,9 @@
 export const seedTemplateSurat = [
     {
         id: 'contoh-undangan',
+        jenis: 'admin',
+        klasifikasi: 'umum:A',
+        pemilikId: null,
         updatedAt: null,
         dokumen: {
             title: 'Contoh Surat Undangan',

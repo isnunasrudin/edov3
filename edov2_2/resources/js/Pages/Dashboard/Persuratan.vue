@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -8,13 +8,16 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import SuratFormModal from '@/Components/SuratFormModal.vue';
+import { templateSurat } from '@/stores/templateSurat';
+import BaseModal from '@/Components/BaseModal.vue';
+import { kunjungiDenganSplash } from '@/utils/navigationSplash';
 import DetailModal from '@/Components/DetailModal.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import { persuratan, pimpinanById } from '@/stores/dashboard';
 import { downloadCSV, downloadFile } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatDate, formatLongDate, readQuery } from '@/utils/format';
-import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH, STATUS_SURAT, kodeArsipSurat, labelKodeSurat } from '@/utils/persuratan';
+import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH, DRAF_SURAT_KELUAR_KEY, TULIS_SURAT_KELUAR_PATH, STATUS_SURAT, kodeArsipSurat, labelKodeSurat } from '@/utils/persuratan';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 const props = defineProps({ jenis: { type: String, required: true } });
@@ -26,6 +29,43 @@ const kode = ref('');
 const currentPage = ref(1);
 const pageSize = 8;
 const editorOpen = ref(false);
+const pilihanSuratOpen = ref(false);
+const jelajahTemplate = ref(false);
+const cariTemplate = ref('');
+const tombolBuatBaru = ref(null);
+const inputCariTemplate = ref(null);
+
+watch(jelajahTemplate, (terbuka) => {
+    if (!pilihanSuratOpen.value) return;
+    (terbuka ? inputCariTemplate.value : tombolBuatBaru.value)?.focus();
+}, { flush: 'post' });
+const templateTerpilih = ref(null);
+const hasilTemplate = computed(() => {
+    const kata = cariTemplate.value.trim().toLocaleLowerCase('id');
+    return [...templateSurat.daftar('saya'), ...templateSurat.daftar('admin')]
+        .filter((row) => row.dokumen.title.toLocaleLowerCase('id').includes(kata));
+});
+
+function bukaPilihanSurat() {
+    jelajahTemplate.value = false;
+    cariTemplate.value = '';
+    pilihanSuratOpen.value = true;
+}
+
+function pilihSumberSurat(template = null) {
+    templateTerpilih.value = template;
+    bukaForm(null, true);
+}
+
+const punyaDrafKeluar = ref(false);
+onMounted(() => {
+    try {
+        punyaDrafKeluar.value = !!localStorage.getItem(DRAF_SURAT_KELUAR_KEY);
+    } catch {
+        punyaDrafKeluar.value = false;
+    }
+});
+const formTulis = ref(false);
 const editingSurat = ref(null);
 const deletingSurat = ref(null);
 const selectedSurat = ref(null);
@@ -92,9 +132,30 @@ function unduhSurat(surat) {
     downloadFile(`${surat.nomor.replace(/[\\/:*?"<>|]/g, '-')}.txt`, text);
 }
 
-function bukaForm(surat = null) {
+function bukaForm(surat = null, tulis = false) {
+    pilihanSuratOpen.value = false;
+    formTulis.value = tulis;
     editingSurat.value = surat;
     editorOpen.value = true;
+}
+
+watch(() => props.jenis === 'keluar' ? readQuery(page.url, 'template') : '', (id) => {
+    if (!id) return;
+    const sumber = [...templateSurat.daftar('saya'), ...templateSurat.daftar('admin')].find((row) => row.id === id);
+    if (sumber) pilihSumberSurat(sumber);
+    else showToast('Template tidak tersedia untuk akun ini.', 'error');
+}, { immediate: true });
+
+async function bukaEditorSurat(document) {
+    try {
+        localStorage.setItem(DRAF_SURAT_KELUAR_KEY, JSON.stringify(document));
+        punyaDrafKeluar.value = true;
+    } catch {
+        showToast('Draf tidak dapat dibuat di penyimpanan browser.', 'error');
+        return;
+    }
+    tutupForm();
+    await kunjungiDenganSplash(TULIS_SURAT_KELUAR_PATH);
 }
 
 function tutupForm() {
@@ -124,8 +185,8 @@ function confirmDelete() {
         :icon="jenisArsip.icon"
     >
         <template #actions>
-            <button type="button" class="btn-primary group min-h-11" @click="bukaForm()">
-                Catat {{ jenisArsip.label }}
+            <button type="button" class="btn-primary group min-h-11" @click="jenis === 'keluar' ? bukaPilihanSurat() : bukaForm()">
+                {{ jenis === 'keluar' ? 'Tulis Surat Baru' : 'Catat Surat Masuk' }}
                 <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
             </button>
         </template>
@@ -138,7 +199,7 @@ function confirmDelete() {
                 <p class="mt-0.5 text-xs text-muted">{{ arsip.length }} surat tercatat di sesi demo</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <NavigationSplashLink :href="EDITOR_SURAT_BARU_PATH" class="btn-secondary btn-sm min-h-10">
+                <NavigationSplashLink v-if="jenis !== 'keluar'" :href="EDITOR_SURAT_BARU_PATH" class="btn-secondary btn-sm min-h-10">
                     <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Editor Surat Baru
                 </NavigationSplashLink>
                 <NavigationSplashLink :href="EDITOR_SURAT_PATH" class="btn-ghost btn-sm min-h-10">Editor lama</NavigationSplashLink>
@@ -218,14 +279,73 @@ function confirmDelete() {
             </table>
         </div>
         <EmptyState v-else :icon="jenisArsip.icon" :title="arsip.length ? 'Surat tidak ditemukan' : 'Belum ada surat tercatat'"
-            :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : 'Gunakan tombol Catat Surat untuk menambahkan arsip.'" />
+            :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : jenis === 'keluar' ? 'Gunakan Tulis Surat Baru untuk membuat surat atau menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.'" />
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
             <p class="text-xs text-muted" aria-live="polite">{{ filtered.length ? `Menampilkan ${offset + 1}–${offset + rows.length} dari ${filtered.length} surat` : '0 surat' }}</p>
             <Pagination v-model:page="currentPage" :pages="pages" />
         </div>
     </section>
 
-    <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" @close="tutupForm" @saved="onSaved" />
+    <BaseModal :open="pilihanSuratOpen" :title="jelajahTemplate ? 'Pilih Template Surat' : 'Tulis Surat Baru'"
+        :size="jelajahTemplate ? 'xl' : 'md'" @close="pilihanSuratOpen = false">
+        <div v-if="!jelajahTemplate" class="animate-fade-up grid grid-cols-2 gap-4 p-5">
+            <button type="button" ref="tombolBuatBaru" data-autofocus class="pilihan-surat card card-lift group flex min-w-0 cursor-pointer flex-col items-start gap-3 p-4 text-left" @click="jelajahTemplate = true">
+                <span class="flex w-full items-start justify-between gap-2" aria-hidden="true">
+                    <span class="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand"><i class="ph-light ph-pencil-simple-line text-xl"></i></span>
+                    <i class="pilihan-surat-panah ph-light ph-arrow-up-right text-base text-muted group-hover:text-brand group-focus-visible:text-brand"></i>
+                </span>
+                <span class="text-sm font-bold">Buat Baru</span>
+                <span class="text-xs leading-relaxed text-muted">Tulis dari awal atau pakai template.</span>
+            </button>
+            <button type="button" class="pilihan-surat card card-lift group flex min-w-0 cursor-pointer flex-col items-start gap-3 p-4 text-left" @click="bukaForm()">
+                <span class="flex w-full items-start justify-between gap-2" aria-hidden="true">
+                    <span class="grid size-10 place-items-center rounded-xl bg-elevated text-muted"><i class="ph-light ph-upload-simple text-xl"></i></span>
+                    <i class="pilihan-surat-panah ph-light ph-arrow-up-right text-base text-muted group-hover:text-brand group-focus-visible:text-brand"></i>
+                </span>
+                <span class="text-sm font-bold">Tambahkan yang Sudah Ada</span>
+                <span class="text-xs leading-relaxed text-muted">Catat arsip dan unggah PDF surat.</span>
+            </button>
+        </div>
+        <div v-else class="animate-fade-up space-y-4 p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <button type="button" class="btn-secondary min-h-11" @click="jelajahTemplate = false">Kembali</button>
+                <button type="button" class="btn-primary group min-h-11" @click="pilihSumberSurat()">
+                    <span>Buat Baru dari Awal</span>
+                    <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
+                </button>
+            </div>
+            <div>
+                <label for="cari-template-surat-keluar" class="label">Cari template</label>
+                <div class="relative">
+                    <i class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted" aria-hidden="true"></i>
+                    <input id="cari-template-surat-keluar" ref="inputCariTemplate" v-model="cariTemplate" type="search" class="input pl-9" placeholder="Cari nama template…" />
+                </div>
+            </div>
+            <EmptyState v-if="!hasilTemplate.length" icon="ph-files" :title="cariTemplate.trim() ? 'Template tidak ditemukan' : 'Belum ada template'" />
+            <ul v-else class="grid gap-4 sm:grid-cols-2">
+                <li v-for="row in hasilTemplate" :key="row.id" class="min-w-0">
+                    <button type="button" class="pilihan-surat card card-lift group flex h-full w-full cursor-pointer flex-col items-start gap-2 p-4 text-left" @click="pilihSumberSurat(row)">
+                        <span class="flex w-full items-start justify-between gap-3" aria-hidden="true">
+                            <span class="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
+                                <i class="ph-light ph-file-text text-xl"></i>
+                            </span>
+                            <i class="pilihan-surat-panah ph-light ph-arrow-up-right text-base text-muted group-hover:text-brand group-focus-visible:text-brand"></i>
+                        </span>
+                        <span class="break-words text-sm font-semibold">{{ row.dokumen.title }}</span>
+                        <span class="text-xs text-muted">{{ row.jenis === 'saya' ? 'Template Saya' : 'Disediakan Admin' }} · {{ row.dokumen.pages.length }} halaman</span>
+                        <span v-if="row.klasifikasi" class="badge bg-elevated text-muted">Kode {{ row.klasifikasi.split(':')[1] }}</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div v-if="punyaDrafKeluar && !jelajahTemplate" class="border-t border-line px-5 py-4">
+            <NavigationSplashLink :href="TULIS_SURAT_KELUAR_PATH" class="btn-secondary btn-sm min-h-10">
+                Lanjutkan draf terakhir
+            </NavigationSplashLink>
+            <p class="mt-2 text-xs text-muted">Melanjutkan ke editor dari form Buat Baru akan mengganti draf terakhir di perangkat ini.</p>
+        </div>
+    </BaseModal>
+    <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" :tulis="formTulis" :pilihan-template="formTulis ? templateTerpilih : null" @close="tutupForm" @saved="onSaved" @write="bukaEditorSurat" />
     <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan dihapus dari arsip demo.`"
         confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
     <DetailModal :open="!!selectedSurat" :title="selectedSurat?.perihal ?? 'Detail surat'" :subtitle="jenisArsip.label" :rows="detailRows" @close="selectedSurat = null">
@@ -237,3 +357,31 @@ function confirmDelete() {
         </template>
     </DetailModal>
 </template>
+
+
+<style scoped>
+.pilihan-surat::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px rgb(var(--brand) / 0.35);
+    opacity: 0;
+    pointer-events: none;
+    content: '';
+    transition: opacity 620ms var(--ease-spring);
+}
+
+.pilihan-surat:hover::after,
+.pilihan-surat:focus-visible::after {
+    opacity: 1;
+}
+
+.pilihan-surat-panah {
+    transition: transform 500ms var(--ease-spring), color 500ms var(--ease-spring);
+}
+
+.pilihan-surat:hover .pilihan-surat-panah,
+.pilihan-surat:focus-visible .pilihan-surat-panah {
+    transform: translate(2px, -1px);
+}
+</style>

@@ -62,7 +62,7 @@ export function buatPenomoranSurat({ pimpinanById, periodePimpinan, nextId, kode
         return { saved: true };
     }
 
-    function konteksSeri(penerbit, kode, tanggalSurat, memakaiUrutan) {
+    function konteksSeri(penerbit, kode, tanggalSurat, memakaiUrutan, jenis = 'keluar') {
         const { id: penerbitId } = penerbit;
         const aturan = state.aturan[penerbit.org];
         const periode = periodePimpinan(penerbitId).find((row) => row.mulai <= tanggalSurat && tanggalSurat <= row.selesai);
@@ -75,7 +75,7 @@ export function buatPenomoranSurat({ pimpinanById, periodePimpinan, nextId, kode
         }
         const tahun = tanggalSurat.slice(0, 4);
         const periodeId = periode?.id ?? null;
-        const issued = state.terbit.filter((row) => row.penerbitId === penerbitId);
+        const issued = state.terbit.filter((row) => row.penerbitId === penerbitId && (row.jenis ?? 'keluar') === jenis);
         const terakhir = issued.reduce((max, row) => {
             const samaWaktu = aturan.reset === 'tahun' ? row.tahun === tahun : row.periodeId === periodeId;
             const samaSeri = aturan.urutan === 'gabungan' || (aturan.urutan === 'kelompok' ? row.kelompok === kode.kelompok : row.kodeId === kode.id);
@@ -83,19 +83,19 @@ export function buatPenomoranSurat({ pimpinanById, periodePimpinan, nextId, kode
         }, 0);
         return {
             aturan, urutanKepengurusan, terakhir, reserved: new Set(issued.map((row) => row.nomor)),
-            penerbitId, kodeId: kode.id, kelompok: kode.kelompok, tahun, periodeId,
+            jenis, penerbitId, kodeId: kode.id, kelompok: kode.kelompok, tahun, periodeId,
         };
     }
 
     function nomorTersedia(seri, nomor) {
-        return !seri.reserved.has(nomor) && !nomorDirujukArsip(seri.penerbitId, nomor);
+        return !seri.reserved.has(nomor) && !nomorDirujukArsip(seri.penerbitId, nomor, seri.jenis);
     }
 
-    function alokasikan({ penerbitId, kodeId, kelompok, tahun, periodeId, aturan, urutanKepengurusan }, urut) {
-        return { penerbitId, kodeId, kelompok, tahun, periodeId, digit: aturan.digit, urutanKepengurusan, urut };
+    function alokasikan({ jenis, penerbitId, kodeId, kelompok, tahun, periodeId, aturan, urutanKepengurusan }, urut) {
+        return { jenis, penerbitId, kodeId, kelompok, tahun, periodeId, digit: aturan.digit, urutanKepengurusan, urut };
     }
 
-    function rencanaBersama(pasangan, kode, tanggalSurat) {
+    function rencanaBersama({ pasangan, kode, tanggalSurat, urut }) {
         const ipnu = pimpinanById(pasangan.IPNU);
         const ippnu = pimpinanById(pasangan.IPPNU);
         if (ipnu?.org !== 'IPNU' || ippnu?.org !== 'IPPNU') return { field: 'pengirim', error: 'Pilih satu penerbit IPNU dan satu penerbit IPPNU dari daftar pengirim.' };
@@ -108,6 +108,14 @@ export function buatPenomoranSurat({ pimpinanById, periodePimpinan, nextId, kode
         if (seriIppnu.error) return seriIppnu;
 
         const template = formatBersama(kode.id);
+        if (urut !== null) {
+            const kiri = alokasikan(seriIpnu, urut);
+            const kanan = alokasikan(seriIppnu, urut);
+            const nomor = formatNomorSuratBersama(template, { ipnu: kiri, ippnu: kanan, tingkat: ipnu.level, kode: kode.kode, tanggal: tanggalSurat });
+            if (nomor.length > 160) return { field: 'urut', error: 'Hasil format melebihi 160 karakter.' };
+            if (!nomorTersedia(seriIpnu, nomor) || !nomorTersedia(seriIppnu, nomor)) return { field: 'urut', error: 'Nomor hasil urutan ini sudah dipakai.' };
+            return { nomor, kodeId: kode.id, alokasi: [kiri, kanan] };
+        }
         for (let offset = 1; Math.max(seriIpnu.terakhir, seriIppnu.terakhir) + offset <= 999999; offset++) {
             const kiri = alokasikan(seriIpnu, seriIpnu.terakhir + offset);
             const kanan = alokasikan(seriIppnu, seriIppnu.terakhir + offset);
@@ -118,19 +126,25 @@ export function buatPenomoranSurat({ pimpinanById, periodePimpinan, nextId, kode
         return { field: 'nomor', error: 'Nomor urut pada salah satu seri sudah habis.' };
     }
 
-    function rencana({ penerbitId, pasangan, kodeId, tanggalSurat }) {
+    function rencana({ penerbitId, pasangan, kodeId, tanggalSurat, jenis = 'keluar', urut: inputUrut }) {
         const kode = kodeById(kodeId);
         if (!kode?.aktif || (kode.banom === 'BERSAMA') !== !!pasangan) return { field: 'kodeId', error: pasangan ? 'Pilih kode aktif dari katalog Bersama.' : 'Pilih kode aktif sesuai banom penerbit.' };
         if (!tanggalSuratValid(tanggalSurat)) return { field: 'tanggalSurat', error: 'Isi tanggal surat untuk menghitung nomor.' };
-        if (pasangan) return rencanaBersama(pasangan, kode, tanggalSurat);
+        const manual = inputUrut !== '' && inputUrut != null;
+        const urutManual = Number(inputUrut);
+        if (manual && (!Number.isInteger(urutManual) || urutManual < 1 || urutManual > 999999)) {
+            return { field: 'urut', error: 'Isi nomor urut antara 1 dan 999999.' };
+        }
+        if (pasangan) return rencanaBersama({ pasangan, kode, tanggalSurat, urut: manual ? urutManual : null });
 
         const penerbit = pimpinanById(penerbitId);
         if (!penerbit || !BANOM_PIMPINAN.includes(penerbit.org)) return { field: 'penerbitId', error: 'Pilih pimpinan penerbit dari daftar pengirim.' };
         if (kode.banom !== penerbit.org) return { field: 'kodeId', error: 'Pilih kode aktif sesuai banom penerbit.' };
         const aturan = state.aturan[penerbit.org];
-        const seri = konteksSeri(penerbit, kode, tanggalSurat, aturan.template.includes('{periode}'));
+        const seri = konteksSeri(penerbit, kode, tanggalSurat, aturan.template.includes('{periode}'), jenis);
         if (seri.error) return seri;
-        for (let urut = seri.terakhir + 1; urut <= 999999; urut++) {
+        const batas = manual ? urutManual : 999999;
+        for (let urut = manual ? urutManual : seri.terakhir + 1; urut <= batas; urut++) {
             const nomor = formatNomorSurat(aturan, {
                 urut, tingkat: penerbit.level, kode: kode.kode, banom: penerbit.org, tanggal: tanggalSurat,
                 urutanKepengurusan: seri.urutanKepengurusan,
@@ -138,7 +152,7 @@ export function buatPenomoranSurat({ pimpinanById, periodePimpinan, nextId, kode
             if (nomor.length > 160) return { field: 'nomor', error: 'Hasil format melebihi 160 karakter. Persingkat struktur di pengaturan.' };
             if (nomorTersedia(seri, nomor)) return { nomor, ...alokasikan(seri, urut) };
         }
-        return { field: 'nomor', error: 'Nomor urut pada cakupan ini sudah habis.' };
+        return { field: 'urut', error: manual ? 'Nomor hasil urutan ini sudah dipakai.' : 'Nomor urut pada cakupan ini sudah habis.' };
     }
 
     return {

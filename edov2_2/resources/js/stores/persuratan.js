@@ -33,9 +33,9 @@ export function buatStorePersuratan({ pimpinanById, pimpinanByAlamat, alamatRant
     const penomoran = buatPenomoranSurat({
         pimpinanById, periodePimpinan, nextId,
         kodeDirujukArsip: (id) => state.arsip.some((row) => row.indeks?.id === id),
-        nomorDirujukArsip: (penerbitId, nomor) => state.arsip.some((row) => row.jenis === 'keluar' && row.nomor === nomor &&
+        nomorDirujukArsip: (penerbitId, nomor, jenis) => state.arsip.some((row) => row.jenis === jenis && row.nomor === nomor &&
             (row.penomoran ? penerbitNomorSurat(row.penomoran).includes(penerbitId)
-                : row.pengirim?.jenis !== 'pimpinan' || row.pengirim.pimpinanIds.includes(penerbitId))),
+                : row[jenis === 'keluar' ? 'pengirim' : 'penerima']?.pimpinanIds?.includes(penerbitId) ?? true)),
     });
     const penomoranSertifikat = buatPenomoranSertifikat({
         cabangByBanom: (banom) => pimpinanByAlamat(CABANG_TRENGGALEK_ADDRESS_ID, banom),
@@ -69,6 +69,49 @@ export function buatStorePersuratan({ pimpinanById, pimpinanByAlamat, alamatRant
         return null;
     }
 
+    function konteksNomorArsip({ jenis, pengirim, penerima, pimpinanWajibId, klasifikasiTemplate }) {
+        const sisi = jenis === 'keluar' ? 'pengirim' : 'penerima';
+        const pihak = jenis === 'keluar' ? pengirim : penerima;
+        const lawan = jenis === 'keluar' ? penerima : pengirim;
+        const daftar = pihak?.jenis === 'pimpinan' ? pihak.pimpinanIds ?? [] : [];
+        if (!daftar.length || (pimpinanWajibId && !daftar.includes(pimpinanWajibId))) {
+            return { field: sisi, error: 'Pilih pimpinan dan pertahankan pimpinan aktif yang sudah diisi.' };
+        }
+        const pimpinan = pimpinanById(pimpinanWajibId ?? daftar[0]);
+        if (!BANOM_PIMPINAN.includes(pimpinan?.org)) return { field: sisi, error: 'Pilih Pimpinan IPNU atau IPPNU.' };
+
+        const pasanganLawan = jenis === 'keluar' && pimpinan.addressId
+            ? daftar.map(pimpinanById).find((row) => row && BANOM_PIMPINAN.includes(row.org) &&
+                row.org !== pimpinan.org && row.addressId === pimpinan.addressId && row.level === pimpinan.level)
+            : null;
+        const suratBersama = klasifikasiTemplate ? klasifikasiTemplate.startsWith('bersama:') : !!pasanganLawan;
+        if (suratBersama && !pasanganLawan) {
+            return { field: 'pengirim', error: 'Template surat bersama memerlukan pengirim IPNU dan IPPNU yang setingkat dan sewilayah atau seinstansi.' };
+        }
+        const pasangan = suratBersama ? { [pimpinan.org]: pimpinan.id, [pasanganLawan.org]: pasanganLawan.id } : null;
+        const pihakLawan = lawan?.jenis === 'pimpinan' ? (lawan.pimpinanIds ?? []).map(pimpinanById).filter(Boolean) : [];
+        const kodeDefault = pasangan ? 'SB' : pihakLawan.some((row) => row.org !== pimpinan.org) ? 'C' : pihakLawan.length ? 'A' : 'B';
+        const kode = klasifikasiTemplate ? klasifikasiTemplate.slice(klasifikasiTemplate.indexOf(':') + 1) : kodeDefault;
+        const banom = pasangan ? 'BERSAMA' : pimpinan.org;
+        const indeks = penomoran.daftarKode().find((row) => row.aktif && row.banom === banom && row.kode === kode &&
+            (!klasifikasiTemplate || `${row.kelompok}:${row.kode}` === klasifikasiTemplate));
+        return { pimpinan, pasangan, indeks, kode, banom };
+    }
+
+    function rencanaArsip(input) {
+        const konteks = konteksNomorArsip(input);
+        if (konteks.error) return konteks;
+        const { pimpinan, pasangan, indeks, kode, banom } = konteks;
+        if (!indeks && input.klasifikasiTemplate) {
+            return { field: 'form', error: `Klasifikasi template ${kode} tidak aktif atau tidak tersedia untuk ${banom}.` };
+        }
+        if (!indeks) return { field: 'form', error: `Aktifkan kode ${kode} untuk ${banom} di Data Master → Jenis Surat.` };
+        return penomoran.rencana({
+            penerbitId: pimpinan.id, kodeId: indeks.id, pasangan,
+            tanggalSurat: input.tanggalSurat, jenis: input.jenis, urut: input.urut,
+        });
+    }
+
     function simpanArsip(input, id = null) {
         const previous = state.arsip.find((row) => row.id === id);
         const { jenis, status } = input;
@@ -77,14 +120,16 @@ export function buatStorePersuratan({ pimpinanById, pimpinanByAlamat, alamatRant
         }
 
         const terkunci = previous?.penomoran ?? null;
-        const kodeId = terkunci?.kodeId ?? input.kodeId;
+        const otomatis = !previous && jenis === 'masuk';
+        const hasilNomor = otomatis ? rencanaArsip(input) : null;
+        const indeksManual = !previous && !otomatis ? konteksNomorArsip(input).indeks : null;
+        const kodeId = hasilNomor?.kodeId ?? previous?.indeks?.id ?? indeksManual?.id ?? null;
         const referensi = kodeId ? penomoran.kodeById(kodeId) : null;
         const indeksLama = previous?.indeks?.id === kodeId ? previous?.indeks : null;
         const indeks = indeksLama ?? (referensi?.aktif ? { ...referensi } : null);
-        const otomatis = !previous && jenis === 'keluar' && ['otomatis', 'otomatis-bersama'].includes(input.modeNomor);
-        const pasangan = input.modeNomor === 'otomatis-bersama' ? input.pasangan ?? {} : null;
         const next = {
             id: id ?? nextId('s'), jenis, status, indeks, penomoran: terkunci,
+            pimpinanWajibId: previous ? previous.pimpinanWajibId ?? null : input.pimpinanWajibId ?? null,
             klasifikasi: indeks ? '' : previous?.klasifikasi ?? '',
             nomor: terkunci?.nomor ?? text(input.nomor), perihal: text(input.perihal),
             tanggalSurat: terkunci ? previous.tanggalSurat : text(input.tanggalSurat), tanggalArsip: text(input.tanggalArsip),
@@ -107,17 +152,16 @@ export function buatStorePersuratan({ pimpinanById, pimpinanByAlamat, alamatRant
         if (previous?.[sisiPimpinan]?.jenis !== 'manual' && next[sisiPimpinan]?.jenis !== 'pimpinan') {
             errors[sisiPimpinan] = `Pilih Pimpinan terdaftar sebagai ${sisiPimpinan}.`;
         }
-        if (otomatis || terkunci) {
-            const penerbitIds = terkunci ? penerbitNomorSurat(terkunci)
-                : pasangan ? BANOM_PIMPINAN.map((banom) => pasangan[banom]) : [input.penerbitId];
-            if (next.pengirim?.jenis !== 'pimpinan' || !penerbitIds.every((id) => next.pengirim.pimpinanIds.includes(id))) {
-                errors.pengirim = terkunci ? 'Pengirim harus tetap mencakup semua pimpinan penerbit.'
-                    : pasangan ? 'Pilih penerbit IPNU dan IPPNU dari daftar pengirim.' : 'Pilih pimpinan penerbit dari daftar pengirim.';
-            } else if (otomatis && !errors.tanggalSurat && !errors.kodeId) {
-                const hasil = penomoran.rencana({ penerbitId: input.penerbitId, pasangan, kodeId, tanggalSurat: next.tanggalSurat });
-                if (hasil.error) errors[hasil.field] = hasil.error;
-                else Object.assign(next, { nomor: hasil.nomor, penomoran: hasil });
-            }
+        if (next.pimpinanWajibId && !next[sisiPimpinan]?.pimpinanIds?.includes(next.pimpinanWajibId)) {
+            errors[sisiPimpinan] = 'Pimpinan yang sudah diisi oleh sistem harus dipertahankan.';
+        }
+        if (hasilNomor?.error) {
+            const field = ['nomor', 'kodeId'].includes(hasilNomor.field) ? 'urut' : hasilNomor.field;
+            errors[field] ??= hasilNomor.error;
+        }
+        else if (hasilNomor) Object.assign(next, { nomor: hasilNomor.nomor, penomoran: hasilNomor });
+        if (terkunci && !penerbitNomorSurat(terkunci).every((id) => next[sisiPimpinan]?.pimpinanIds?.includes(id))) {
+            errors[sisiPimpinan] = 'Pimpinan yang dipakai untuk penomoran harus dipertahankan.';
         }
         if (next.berkas || !previous || previous.berkas) {
             const error = validasiBerkasSurat(next.berkas);
@@ -219,7 +263,7 @@ export function buatStorePersuratan({ pimpinanById, pimpinanByAlamat, alamatRant
     return {
         get arsip() { return readonly(state.arsip); },
         penomoran, penomoranSertifikat,
-        namaPihak, cocokArsip, merujukPimpinan, simpanArsip, hapusArsip,
+        namaPihak, cocokArsip, merujukPimpinan, konteksNomorArsip, rencanaArsip, simpanArsip, hapusArsip,
         banomSertifikatEvent, nomorSertifikatPeserta, daftarNomorSertifikatEvent, punyaNomorSertifikat, bolehUbahPenyelenggaraSertifikat,
         simpanNomorSertifikat, hapusNomorSertifikat,
     };

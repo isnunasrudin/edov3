@@ -52,3 +52,38 @@ export function validasiBerkasSurat(file) {
     if (!isPdf) return 'Berkas surat harus berupa PDF.';
     return file.size > BATAS_PDF_SURAT_MB * 1024 * 1024 ? `Ukuran PDF maksimal ${BATAS_PDF_SURAT_MB} MB.` : '';
 }
+
+export const DRAF_SURAT_KELUAR_KEY = 'edo-v2-draf-surat-keluar';
+export const TULIS_SURAT_KELUAR_PATH = `${EDITOR_SURAT_BARU_PATH}?arsip=keluar`;
+
+export function siapkanDokumenSurat(template, isian) {
+    const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[char]);
+    const { perihal, pengirim, penerima, tanggal, nomor, urut, kop } = isian;
+    const nilai = {
+        'Nomor surat': nomor, 'Nomor urut': urut, Perihal: perihal, 'Nama penerima': penerima,
+        'Nama organisasi': kop || pengirim, Pengirim: pengirim, 'Tanggal surat': tanggal,
+    };
+    const isiTemplate = (html = '') => html
+        .replace(/Perihal:\s*Undangan \[Nama kegiatan\]/i, 'Perihal: [Perihal]')
+        .replace(/\[([^\]]+)\]/g, (token, key) => Object.hasOwn(nilai, key) ? escape(nilai[key]) : token);
+    const rincian = `<p>Tanggal: ${escape(tanggal)}</p><p>Nomor: ${escape(nomor)}</p><p>Perihal: ${escape(perihal)}</p><p>Yth. ${escape(penerima)}</p>`;
+    if (!template) {
+        return {
+            title: perihal,
+            pages: [{ id: 'surat-keluar-1', html: `${rincian}<p><br></p>` }],
+            settings: { headerHtml: `<p style="text-align:center"><strong>${escape(kop || pengirim)}</strong></p>` },
+        };
+    }
+    const adaTempatNomor = [template.settings.headerHtml, template.settings.footerHtml, ...template.pages.map((page) => page.html)]
+        .some((html) => html?.includes('[Nomor surat]'));
+    return {
+        title: perihal,
+        pages: template.pages.map((page, index) => ({
+            ...page,
+            html: (index === 0 && !adaTempatNomor ? `<p>Nomor: ${escape(nomor)}</p>` : '') + isiTemplate(page.html),
+        })),
+        settings: { ...template.settings, headerHtml: isiTemplate(template.settings.headerHtml), footerHtml: isiTemplate(template.settings.footerHtml) },
+    };
+}

@@ -1,16 +1,17 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import EditorLayout from '@/Layouts/EditorLayout.vue';
 import SuratEditorV2 from '@/Components/SuratEditorV2.vue';
 import NavigationSplashLink from '@/Components/NavigationSplashLink.vue';
 import { showToast } from '@/composables/useToast';
 import { ambilSplashEditor, splashSiap } from '@/utils/navigationSplash';
-import { EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH } from '@/utils/persuratan';
+import { ARSIP_SURAT, DRAF_SURAT_KELUAR_KEY, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH } from '@/utils/persuratan';
 
 defineOptions({ layout: EditorLayout });
 
-const STORAGE_KEY = 'edo-v2-surat-draft-v3';
+const dariSuratKeluar = new URLSearchParams(usePage().url.split('?')[1]).get('arsip') === 'keluar';
+const STORAGE_KEY = dariSuratKeluar ? DRAF_SURAT_KELUAR_KEY : 'edo-v2-surat-draft-v3';
 const editorRef = ref(null);
 const editorVersion = ref(0);
 const initialDocument = ref(null);
@@ -82,7 +83,7 @@ onMounted(() => {
             @ready="splashSiap(splash)"
         >
             <template #header-actions>
-                <Link href="/dashboard/persuratan" class="btn-secondary btn-sm min-h-10">
+                <Link :href="dariSuratKeluar ? ARSIP_SURAT.keluar.href : '/dashboard/persuratan'" class="btn-secondary btn-sm min-h-10">
                     <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>
                     Kembali
                 </Link>

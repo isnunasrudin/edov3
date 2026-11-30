@@ -1,6 +1,7 @@
 import { readonly, shallowReactive } from 'vue';
 import { seedTemplateSurat } from '@/data/templateSurat';
 import { BATAS_NAMA_TEMPLATE_SURAT } from '@/utils/persuratan';
+import { persuratan } from './dashboard';
 import { adminTemplateSuratDemo, akunMasukDemo } from './sessionDemo';
 
 // Editor Surat Baru memuat maksimal 100 halaman. Tolak simpan jika tidak bisa dimuat utuh.
@@ -27,26 +28,55 @@ function salinDokumen(input, title) {
     };
 }
 
-function daftar() {
-    return [...templates.values()].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).map((row) => readonly(row));
+function daftar(jenis = 'admin') {
+    const pemilikId = akunMasukDemo.value?.id ?? null;
+    return [...templates.values()]
+        .filter((row) => row.jenis === jenis && (jenis === 'admin' || row.pemilikId === pemilikId))
+        .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+        .map((row) => readonly(row));
 }
 
-function simpan(dokumen, id = null) {
-    // Hanya penjagaan alur demo, bukan otorisasi server.
-    if (!adminTemplateSuratDemo.value) return { error: 'Template publik hanya dapat dikelola oleh Admin Demo.' };
-    if (id !== null && !templates.has(id)) return { error: 'Template tidak lagi tersedia.' };
+function bolehKelola(template) {
+    if (!template) return false;
+    return template.jenis === 'admin'
+        ? adminTemplateSuratDemo.value
+        : !!akunMasukDemo.value && template.pemilikId === akunMasukDemo.value.id;
+}
+
+function klasifikasiTersedia() {
+    const pilihan = new Map();
+    for (const { aktif, kode, nama, kelompok } of persuratan.penomoran.daftarKode()) {
+        if (!aktif) continue;
+        const value = `${kelompok}:${kode}`;
+        if (!pilihan.has(value)) pilihan.set(value, { value, label: `${kode} — ${nama}` });
+    }
+    return [...pilihan.values()];
+}
+
+function simpan(dokumen, id = null, jenis = 'admin') {
+    const pemilikId = jenis === 'saya' ? akunMasukDemo.value?.id ?? null : null;
+    if (!['admin', 'saya'].includes(jenis) || (jenis === 'admin' && !adminTemplateSuratDemo.value) || (jenis === 'saya' && !pemilikId)) {
+        return { error: jenis === 'saya' ? 'Masuk ke akun demo untuk menyimpan Template Saya.' : 'Template yang disediakan admin hanya dapat dikelola oleh Admin Demo.' };
+    }
+    const previous = id === null ? null : templates.get(id);
+    if (id !== null && (!previous || !bolehKelola(previous) || previous.jenis !== jenis)) return { error: 'Template tidak tersedia atau tidak dapat Anda kelola.' };
 
     const nama = typeof dokumen?.title === 'string' ? dokumen.title.normalize('NFC').trim() : '';
     if (!nama || nama.length > BATAS_NAMA_TEMPLATE_SURAT) {
         return { error: `Isi nama template (maksimal ${BATAS_NAMA_TEMPLATE_SURAT} karakter).`, field: 'title' };
     }
-    if ([...templates.values()].some((row) => row.id !== id && kunciNama(row.dokumen.title) === kunciNama(nama))) {
-        return { error: 'Nama ini sudah digunakan di katalog publik.', field: 'title' };
+    if ([...templates.values()].some((row) => row.id !== id && row.jenis === jenis && row.pemilikId === pemilikId && kunciNama(row.dokumen.title) === kunciNama(nama))) {
+        return { error: 'Nama ini sudah digunakan pada daftar template Anda.', field: 'title' };
+    }
+
+    const klasifikasi = dokumen.klasifikasi;
+    if (!klasifikasiTersedia().some((opsi) => opsi.value === klasifikasi)) {
+        return { error: 'Pilih klasifikasi surat yang aktif.', field: 'klasifikasi' };
     }
 
     const snapshot = salinDokumen(dokumen, nama);
     if (!snapshot) return { error: `Template harus berisi 1–${BATAS_HALAMAN} halaman yang dapat dibuka di editor.` };
-    const record = { id: id ?? `tmpl-surat-${Date.now()}-${++sequence}`, dokumen: snapshot, updatedAt: Date.now() };
+    const record = { id: id ?? `tmpl-surat-${Date.now()}-${++sequence}`, jenis, pemilikId, klasifikasi, dokumen: snapshot, updatedAt: Date.now() };
     templates.set(record.id, record);
     return { template: byId(record.id) };
 }
@@ -71,11 +101,12 @@ function simpanDrafSalinan(id, dokumen) {
 const hapusDrafSalinan = (id) => drafSalinan.delete(kunciDraf(id));
 
 function hapus(id) {
-    if (!adminTemplateSuratDemo.value || !templates.delete(id)) return false;
+    const template = templates.get(id);
+    if (!bolehKelola(template) || !templates.delete(id)) return false;
     for (const key of drafSalinan.keys()) {
         if (key.startsWith(`${id}:`)) drafSalinan.delete(key);
     }
     return true;
 }
 
-export const templateSurat = { daftar, byId, drafById, simpan, hapus, bukaDokumen, simpanDrafSalinan, hapusDrafSalinan };
+export const templateSurat = { daftar, klasifikasiTersedia, byId, drafById, simpan, hapus, bolehKelola, bukaDokumen, simpanDrafSalinan, hapusDrafSalinan };

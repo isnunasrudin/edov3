@@ -8,6 +8,7 @@ const props = defineProps({
     label: { type: String, required: true },
     options: { type: Array, required: true },
     error: { type: String, default: '' },
+    terkunciId: { type: String, default: null },
     hanyaPimpinan: { type: Boolean, default: false },
 });
 
@@ -22,6 +23,7 @@ function tambah(id) {
 }
 
 function lepas(id) {
+    if (id === props.terkunciId) return;
     model.value = { ...model.value, pimpinanIds: model.value.pimpinanIds.filter((key) => key !== id) };
     nextTick(() => document.getElementById(props.id)?.focus());
 }
@@ -68,7 +70,8 @@ function lepas(id) {
             <ul v-if="terpilih.length" class="space-y-1.5" :aria-label="`Pimpinan ${label.toLowerCase()} terpilih`">
                 <li v-for="row in terpilih" :key="row.id" class="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface pl-3 text-xs font-semibold">
                     <span class="min-w-0 break-words">{{ row.nama }}</span>
-                    <button type="button" class="icon-btn-sm shrink-0 hover:text-danger" :aria-label="`Lepas ${row.nama} dari ${label.toLowerCase()}`" @click="lepas(row.id)">
+                    <span v-if="row.id === terkunciId" class="shrink-0 px-2 py-2 text-muted">Pimpinan aktif</span>
+                    <button v-else type="button" class="icon-btn-sm shrink-0 hover:text-danger" :aria-label="`Lepas ${row.nama} dari ${label.toLowerCase()}`" @click="lepas(row.id)">
                         <i class="ph-light ph-x text-base" aria-hidden="true"></i>
                     </button>
                 </li>

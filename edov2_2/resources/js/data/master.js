@@ -24,6 +24,4 @@ export const PENDIDIKAN_LEVELS = [
     'Pesantren',
 ];
 
-export const PERIODE_STATUS = ['Aktif', 'Berakhir', 'Dijadwalkan'];
-export const JABATAN_STATUS = ['Aktif', 'Menunggu Pelantikan', 'Selesai', 'Non-aktif'];
 export const PENDIDIKAN_STATUS = ['Lulus', 'Aktif', 'Berhenti'];

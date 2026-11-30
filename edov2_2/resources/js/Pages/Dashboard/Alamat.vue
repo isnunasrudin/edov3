@@ -7,7 +7,8 @@ import EmptyState from '@/Components/EmptyState.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import AlamatFormModal from '@/Components/AlamatFormModal.vue';
 import AlamatTreeNode from '@/Components/AlamatTreeNode.vue';
-import { dashboard, deleteAlamat } from '@/stores/dashboard';
+import { alamatDipakai, dashboard, deleteAlamat } from '@/stores/dashboard';
+import { useAlamatTree } from '@/composables/useAlamatTree';
 import { showToast } from '@/composables/useToast';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -18,47 +19,7 @@ const editing = ref(null);
 const parentId = ref('');
 const deleting = ref(null);
 
-const baseTree = computed(() => {
-    const nodes = dashboard.alamat.map((item) => ({ ...item, children: [] }));
-    const map = new Map(nodes.map((item) => [item.id, item]));
-    const roots = [];
-
-    nodes.forEach((node) => {
-        if (node.parentId && map.has(node.parentId)) {
-            map.get(node.parentId).children.push(node);
-        } else {
-            roots.push(node);
-        }
-    });
-
-    const sort = (items) => {
-        items.sort((a, b) => a.kode.localeCompare(b.kode));
-        items.forEach((item) => sort(item.children));
-    };
-
-    sort(roots);
-    return roots;
-});
-
-function filterTree(nodes, term) {
-    return nodes
-        .map((node) => {
-            const children = filterTree(node.children ?? [], term);
-            const match = `${node.nama} ${node.kode}`.toLowerCase().includes(term);
-
-            if (!term || match || children.length) {
-                return { ...node, children };
-            }
-
-            return null;
-        })
-        .filter(Boolean);
-}
-
-const displayTree = computed(() => {
-    const term = query.value.toLowerCase().trim();
-    return term ? filterTree(baseTree.value, term) : baseTree.value;
-});
+const { tree, status, truncated, toggle, loadBranch, expandBranch, retry } = useAlamatTree(query);
 
 const stats = computed(() => ({
     total: dashboard.alamat.length,
@@ -87,6 +48,7 @@ function openEdit(node) {
 }
 
 function onSaved(saved) {
+    if (!editing.value && saved.parentId && !query.value.trim()) expandBranch(saved.parentId);
     formOpen.value = false;
     editing.value = null;
     parentId.value = '';
@@ -94,11 +56,7 @@ function onSaved(saved) {
 }
 
 function requestDelete(node) {
-    const used =
-        dashboard.anggota.some((item) => item.alamat === node.nama) ||
-        dashboard.pimpinan.some((item) => item.alamat === node.nama);
-
-    if (used) {
+    if (alamatDipakai(node.id)) {
         showToast('Alamat masih dipakai data anggota atau pimpinan.', 'error');
         return;
     }
@@ -112,7 +70,7 @@ function confirmDelete() {
     const deleted = deleteAlamat(deleting.value.id);
 
     if (!deleted) {
-        showToast('Alamat yang masih memiliki turunan tidak dapat dihapus.', 'error');
+        showToast('Alamat yang masih dipakai atau memiliki turunan tidak dapat dihapus.', 'error');
         deleting.value = null;
         return;
     }
@@ -167,10 +125,10 @@ function confirmDelete() {
             <div class="relative w-full sm:max-w-sm">
                 <label for="alamat-search" class="sr-only">Cari alamat</label>
                 <i class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted" aria-hidden="true"></i>
-                <input id="alamat-search" v-model="query" type="search" class="input h-9 pl-9" placeholder="Cari nama atau kode wilayah…" autocomplete="off" />
+                <input id="alamat-search" v-model="query" type="search" class="input h-11 pl-9" placeholder="Cari nama atau kode wilayah…" autocomplete="off" maxlength="120" />
             </div>
             <p class="text-[11px] text-muted sm:ml-auto">
-                Gunakan tombol <b>+</b> pada baris untuk menambah turunan.
+                Buka cabang untuk memuat turunannya. Gunakan tombol <b>+</b> untuk menambah wilayah.
             </p>
             <button v-if="query" class="btn-ghost btn-sm min-h-11" @click="query = ''">
                 <i class="ph-light ph-x text-base" aria-hidden="true"></i>
@@ -178,28 +136,42 @@ function confirmDelete() {
             </button>
         </div>
 
-        <div v-if="displayTree.length" class="space-y-2 p-3 sm:p-4">
-            <AlamatTreeNode
-                v-for="node in displayTree"
-                :key="node.id"
-                :node="node"
-                :force-expanded="!!query.trim()"
-                @edit="openEdit"
-                @delete="requestDelete"
-                @add-child="openAddChild"
-            />
+        <div :aria-busy="status === 'loading'">
+            <p v-if="status === 'loading'" role="status" class="flex min-h-24 items-center justify-center gap-2 px-4 text-sm text-muted">
+                <i class="ph-light ph-circle-notch animate-spin text-lg" aria-hidden="true"></i>
+                {{ query.trim() ? 'Mencari wilayah…' : 'Memuat provinsi…' }}
+            </p>
+            <div v-else-if="status === 'error'" class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+                <p role="alert" class="text-sm text-danger">{{ query.trim() ? 'Pencarian alamat gagal.' : 'Daftar provinsi gagal dimuat.' }}</p>
+                <button type="button" class="btn-secondary min-h-11" @click="retry">Coba Lagi</button>
+            </div>
+            <template v-else>
+                <p v-if="truncated" role="status" class="border-b border-line bg-elevated px-4 py-3 text-xs text-muted">Hasil dibatasi. Persempit pencarian untuk menemukan wilayah lain.</p>
+                <div v-if="tree.length" class="space-y-2 p-3 sm:p-4">
+                    <AlamatTreeNode
+                        v-for="node in tree"
+                        :key="node.id"
+                        :node="node"
+                        @toggle="toggle"
+                        @retry="loadBranch"
+                        @edit="openEdit"
+                        @delete="requestDelete"
+                        @add-child="openAddChild"
+                    />
+                </div>
+                <EmptyState
+                    v-else
+                    icon="ph-tree-structure"
+                    :title="query.trim() ? 'Alamat tidak ditemukan' : 'Belum ada provinsi'"
+                    :description="query.trim() ? 'Coba ubah kata kunci pencarian.' : 'Tambahkan provinsi untuk memulai.'"
+                />
+            </template>
         </div>
-        <EmptyState
-            v-else
-            icon="ph-tree-structure"
-            title="Alamat tidak ditemukan"
-            description="Coba ubah kata kunci pencarian."
-        />
     </div>
 
     <p class="mt-4 text-[11px] text-muted">
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Alamat yang masih memiliki turunan tidak dapat dihapus. Perubahan referensi ini langsung dipakai pada pilihan alamat form anggota dan pimpinan.
+        Tambah, ubah, dan hapus hanya tersimpan di sesi prototipe. Perubahan tetap dipakai pada form anggota dan pimpinan selama sesi ini.
     </p>
 
     <AlamatFormModal

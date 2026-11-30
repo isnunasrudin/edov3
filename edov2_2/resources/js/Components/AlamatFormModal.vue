@@ -33,7 +33,9 @@ const currentLevel = computed(() => {
 });
 
 const levelLabel = computed(
-    () => ADDRESS_LEVELS.find((level) => level.value === currentLevel.value)?.label ?? currentLevel.value,
+    () => currentLevel.value === 'komisariat'
+        ? 'Komisariat'
+        : ADDRESS_LEVELS.find((level) => level.value === currentLevel.value)?.label ?? currentLevel.value,
 );
 
 const parentPath = computed(() => {

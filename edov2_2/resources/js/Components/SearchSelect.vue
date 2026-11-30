@@ -197,8 +197,11 @@ onBeforeUnmount(() => {
                 :id="id"
                 ref="triggerRef"
                 type="button"
-                class="input flex h-11 w-full items-center justify-between gap-2 pr-12 text-left"
-                :class="error ? 'border-danger focus:border-danger focus:ring-danger/20' : ''"
+                class="input relative flex h-11 w-full items-center justify-between gap-2 text-left"
+                :class="[
+                    selected && clearable && !disabled ? 'pr-[4.5rem]' : 'pr-10',
+                    error ? 'border-danger focus:border-danger focus:ring-danger/20' : '',
+                ]"
                 :disabled="disabled"
                 :aria-labelledby="labelId"
                 :aria-expanded="open"
@@ -209,10 +212,13 @@ onBeforeUnmount(() => {
                 :data-autofocus="autofocus ? '' : undefined"
                 @click="togglePanel"
             >
-                <span :class="['truncate', !selected ? 'text-muted' : '']">
+                <span :class="['min-w-0 flex-1 truncate', !selected ? 'text-muted' : '']">
                     {{ selected?.label ?? placeholder }}
                 </span>
-                <i class="ph-light ph-caret-down text-sm text-muted" aria-hidden="true"></i>
+                <i
+                    class="ph-light ph-caret-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted"
+                    aria-hidden="true"
+                ></i>
             </button>
 
             <button

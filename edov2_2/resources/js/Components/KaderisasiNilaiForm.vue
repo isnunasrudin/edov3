@@ -1,147 +1,128 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
-import { anggotaById, updateProgram } from '@/stores/dashboard';
+import { computed, nextTick, ref, useId } from 'vue';
+import EmptyState from './EmptyState.vue';
+import { anggotaById, kaderisasi, niaAnggota } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
-import { initials } from '@/utils/format';
+import { formatNumber } from '@/utils/format';
+import { namaMateri } from '@/utils/kaderisasi';
 
-const props = defineProps({
-    item: { type: Object, required: true },
-    hideHeading: { type: Boolean, default: false },
-});
-
-const scores = ref([]);
-const snapshot = ref('');
-
-const materials = computed(() => props.item.materials ?? []);
-const participants = computed(() =>
-    (props.item.pesertaIds ?? []).map((id) => anggotaById(id)).filter(Boolean),
+const props = defineProps({ programId: { type: String, required: true } });
+const prefix = useId();
+const assignments = computed(() => kaderisasi.daftarMateri(props.programId));
+const participants = computed(() => kaderisasi.daftarPeserta(props.programId).filter((entry) => entry.status === 'OK')
+    .map((entry) => ({ entry, member: anggotaById(entry.anggotaId), result: kaderisasi.ringkasanNilai(props.programId, entry.id) })),
 );
-const dirty = computed(() => snapshot.value !== '' && JSON.stringify(scores.value) !== snapshot.value);
+const editing = ref(null);
+const draft = ref({});
+const error = ref('');
+const editorTitle = ref(null);
+const editButtonId = (id) => `${prefix}-${id}-edit`;
+const scoreInputId = (assignment, component) => `${prefix}-${assignment}-${component}`;
+const labelScore = (score) => score == null ? '—' : formatNumber(score);
 
-function populate() {
-    scores.value = (props.item.scores ?? []).map((row) => ({ ...row }));
-    snapshot.value = JSON.stringify(scores.value);
+async function edit(row) {
+    if (editing.value) return;
+    const saved = new Map(kaderisasi.nilaiByPeserta(row.entry.id).map((score) => [score.assignmentId, score.components]));
+    editing.value = { id: row.entry.id, name: row.member?.nama ?? 'Peserta', gender: row.member?.gender, assignments: [...assignments.value] };
+    draft.value = Object.fromEntries(editing.value.assignments.map(({ id, snapshot }) => [id,
+        Object.fromEntries(snapshot.components.map(({ key }) => [key, saved.get(id)?.[key] ?? ''])),
+    ]));
+    error.value = '';
+    await nextTick();
+    editorTitle.value?.focus();
 }
 
-watch(
-    () => props.item.id,
-    () => populate(),
-    { immediate: true },
-);
-
-function scoreFor(anggotaId, materiId) {
-    return scores.value.find((row) => row.anggotaId === anggotaId && row.materiId === materiId)?.nilai ?? '';
-}
-
-function setScore(anggotaId, materiId, value) {
-    const existing = scores.value.find((row) => row.anggotaId === anggotaId && row.materiId === materiId);
-
-    if (value === '') {
-        if (existing) scores.value = scores.value.filter((row) => row !== existing);
-        return;
-    }
-
-    const numeric = Math.min(100, Math.max(0, Number(value)));
-
-    if (existing) existing.nilai = numeric;
-    else scores.value.push({ anggotaId, materiId, nilai: numeric });
-}
-
-function averageFor(anggotaId) {
-    const values = materials.value
-        .map((material) => scores.value.find((row) => row.anggotaId === anggotaId && row.materiId === material.id)?.nilai)
-        .filter((value) => typeof value === 'number');
-
-    if (!values.length) return '—';
-    return (values.reduce((total, value) => total + value, 0) / values.length).toFixed(1);
-}
-
-function reset() {
-    populate();
-    showToast('Perubahan nilai dibatalkan.', 'info');
+async function cancel() {
+    const id = editing.value?.id;
+    editing.value = null;
+    draft.value = {};
+    error.value = '';
+    await nextTick();
+    if (id) document.getElementById(editButtonId(id))?.focus();
 }
 
 function save() {
-    updateProgram(props.item.id, { scores: scores.value.map((row) => ({ ...row })) });
-    snapshot.value = JSON.stringify(scores.value);
+    if (!editing.value) return;
+    const result = kaderisasi.simpanNilai(props.programId, editing.value.id, draft.value);
+    error.value = result.error ?? '';
+    if (!result.saved) return;
     showToast('Nilai peserta berhasil disimpan.', 'success');
+    cancel();
 }
 </script>
 
 <template>
-    <form class="space-y-5" novalidate @submit.prevent="save">
-        <div v-if="!hideHeading" class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h2 class="text-sm font-bold">Penilaian Peserta</h2>
-                <p class="mt-1 text-xs text-muted">Isi nilai 0–100 untuk setiap peserta dan materi.</p>
-            </div>
-            <span class="badge bg-brand-soft text-brand">{{ participants.length }} peserta</span>
-        </div>
+    <div class="space-y-4">
+        <p class="text-xs text-muted">Hanya peserta berstatus Disetujui yang dapat dinilai. Nilai akhir adalah rata-rata setelah seluruh materi memiliki nilai.</p>
 
-        <div v-if="!materials.length" class="rounded-xl border border-dashed border-line bg-elevated/30 p-6 text-center">
-            <i class="ph-light ph-book-open mx-auto block text-3xl text-muted" aria-hidden="true"></i>
-            <p class="mt-2 text-sm font-semibold">Materi belum tersedia</p>
-            <p class="text-xs text-muted">Tambahkan materi terlebih dahulu pada tab Materi.</p>
-        </div>
-        <div v-else-if="!participants.length" class="rounded-xl border border-dashed border-line bg-elevated/30 p-6 text-center">
-            <i class="ph-light ph-users-three mx-auto block text-3xl text-muted" aria-hidden="true"></i>
-            <p class="mt-2 text-sm font-semibold">Peserta belum tersedia</p>
-            <p class="text-xs text-muted">Event ini belum memiliki daftar peserta.</p>
-        </div>
+        <form v-if="editing" :aria-labelledby="`${prefix}-editor`" class="space-y-4 rounded-xl border border-line bg-elevated/40 p-4 sm:p-5" @submit.prevent="save">
+            <div>
+                <h3 :id="`${prefix}-editor`" ref="editorTitle" tabindex="-1" class="text-sm font-bold">Nilai {{ editing.name }}</h3>
+                <p class="mt-1 text-xs text-muted">Isi setiap komponen sesuai rentang. Untuk menghapus nilai satu materi, kosongkan seluruh komponennya.</p>
+            </div>
+            <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
+            <fieldset v-for="assignment in editing.assignments" :key="assignment.id" class="min-w-0 rounded-xl border border-line bg-surface p-3">
+                <legend class="px-1 text-xs font-semibold">{{ assignment.snapshot.kode }} · {{ namaMateri(assignment.snapshot, editing.gender) }}</legend>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div v-for="component in assignment.snapshot.components" :key="component.key">
+                        <label :for="scoreInputId(assignment.id, component.key)" class="label">{{ component.label }} <span class="font-normal text-muted">· bobot {{ component.weight }}%</span></label>
+                        <input
+                            :id="scoreInputId(assignment.id, component.key)"
+                            v-model.number="draft[assignment.id][component.key]"
+                            type="number"
+                            min="0"
+                            :max="component.maxScore"
+                            step="0.01"
+                            inputmode="decimal"
+                            class="input min-h-11 font-mono"
+                            :aria-describedby="`${scoreInputId(assignment.id, component.key)}-hint`"
+                        />
+                        <p :id="`${scoreInputId(assignment.id, component.key)}-hint`" class="mt-1 text-[11px] text-muted">Rentang 0–{{ formatNumber(component.maxScore) }}</p>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" class="btn-secondary min-h-11" @click="cancel">Batal</button>
+                <button type="submit" class="btn-primary min-h-11"><i class="ph-light ph-floppy-disk" aria-hidden="true"></i> Simpan Nilai</button>
+            </div>
+        </form>
+
+        <EmptyState v-if="!participants.length" icon="ph-users-three" title="Belum ada peserta disetujui" description="Klasifikasikan dan setujui pendaftaran dari tab Peserta terlebih dahulu." />
         <div v-else class="overflow-x-auto">
-            <table class="tbl" :style="{ minWidth: `${320 + materials.length * 130}px` }">
-                <caption class="sr-only">Matriks nilai peserta per materi</caption>
+            <table class="tbl" :style="{ minWidth: `${440 + assignments.length * 120}px` }">
+                <caption class="sr-only">Nilai per peserta dan materi yang ditugaskan</caption>
                 <thead class="bg-elevated/70">
                     <tr>
-                        <th scope="col" class="th sticky left-0 z-10 bg-elevated">Peserta</th>
-                        <th v-for="material in materials" :key="material.id" scope="col" class="th">{{ material.kode }} · {{ material.nama }}</th>
-                        <th scope="col" class="th">Rata-rata</th>
+                        <th scope="col" class="th">Peserta</th>
+                        <th v-for="assignment in assignments" :key="assignment.id" scope="col" class="th">
+                            {{ assignment.snapshot.nama }}
+                            <span class="block font-mono text-[10px] text-muted">{{ assignment.snapshot.kode }}</span>
+                        </th>
+                        <th scope="col" class="th">Nilai akhir</th>
+                        <th scope="col" class="th text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
-                    <tr v-for="member in participants" :key="member.id">
-                        <td class="td sticky left-0 z-10 bg-surface">
-                            <div class="flex items-center gap-2.5">
-                                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-soft font-mono text-[10px] font-bold text-brand">
-                                    {{ initials(member.nama) }}
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold">{{ member.nama }}</p>
-                                    <p class="text-[10px] text-muted">{{ member.nia }}</p>
-                                </div>
-                            </div>
+                    <tr v-for="row in participants" :key="row.entry.id">
+                        <td class="td">
+                            <p class="text-sm font-semibold">{{ row.member?.nama ?? 'Akun tidak ditemukan' }}</p>
+                            <p class="font-mono text-[11px] text-muted">{{ niaAnggota(row.entry.anggotaId) ?? '—' }}</p>
                         </td>
-                        <td v-for="material in materials" :key="material.id" class="td">
-                            <label :for="`nilai-${member.id}-${material.id}`" class="sr-only">Nilai {{ member.nama }} untuk {{ material.nama }}</label>
-                            <input
-                                :id="`nilai-${member.id}-${material.id}`"
-                                :value="scoreFor(member.id, material.id)"
-                                type="number"
-                                min="0"
-                                max="100"
-                                class="input h-11 w-24 font-mono text-xs"
-                                placeholder="—"
-                                @input="setScore(member.id, material.id, $event.target.value)"
-                            />
+                        <td v-for="assignment in assignments" :key="assignment.id" class="td font-mono text-xs tabular-nums">{{ labelScore(row.result.byAssignment[assignment.id]) }}</td>
+                        <td class="td">
+                            <p class="font-mono text-sm font-semibold tabular-nums">{{ labelScore(row.result.final) }}</p>
+                            <p v-if="row.result.predicate" class="text-xs font-semibold text-brand">{{ row.result.predicate }}</p>
+                            <p class="text-[11px] text-muted">{{ row.result.complete }}/{{ row.result.total }} materi</p>
                         </td>
-                        <td class="td font-mono text-sm font-semibold tabular-nums">{{ averageFor(member.id) }}</td>
+                        <td class="td text-right">
+                            <button :id="editButtonId(row.entry.id)" type="button" class="btn-ghost btn-sm min-h-11 whitespace-nowrap" :aria-label="`Ubah nilai ${row.member?.nama ?? 'peserta'}`" :disabled="!!editing || !row.member" @click="edit(row)">
+                                <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                Ubah nilai
+                            </button>
+                        </td>
                     </tr>
                 </tbody>
             </table>
         </div>
-
-        <div class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p class="flex items-center gap-2 text-[11px] text-muted">
-                <span :class="['h-1.5 w-1.5 rounded-full', dirty ? 'bg-accent' : 'bg-success']"></span>
-                {{ dirty ? 'Ada perubahan nilai yang belum disimpan.' : 'Semua perubahan nilai tersimpan.' }}
-            </p>
-            <div class="flex justify-end gap-2">
-                <button type="button" class="btn-secondary min-h-11" :disabled="!dirty" @click="reset">Batalkan</button>
-                <button type="submit" class="btn-primary min-h-11" :disabled="!dirty || !participants.length || !materials.length">
-                    <i class="ph-light ph-floppy-disk" aria-hidden="true"></i>
-                    Simpan Nilai
-                </button>
-            </div>
-        </div>
-    </form>
+    </div>
 </template>

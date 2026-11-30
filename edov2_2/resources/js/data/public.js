@@ -1,3 +1,8 @@
+import { AGGREGATES } from '@/data/aggregates';
+import { seedAlamat } from '@/data/reference';
+import { seedPimpinan } from '@/data/pimpinan';
+import { formatNumber } from '@/utils/format';
+
 export const publicFeatures = [
     {
         id: 'impersonate',
@@ -77,10 +82,9 @@ export const publicQuotes = [
 ];
 
 export const publicStats = [
-    { label: 'Anggota', value: '4.812', icon: 'ph-users-three' },
-    { label: 'Kader', value: '862', icon: 'ph-graduation-cap' },
-    { label: 'Pimpinan', value: '360', icon: 'ph-identification-card' },
-    { label: 'PAC', value: '21', icon: 'ph-buildings' },
+    { label: 'Anggota', value: formatNumber(AGGREGATES.anggota), icon: 'ph-users-three' },
+    { label: 'Pimpinan', value: formatNumber(AGGREGATES.pimpinan), icon: 'ph-identification-card' },
+    { label: 'PAC', value: formatNumber(AGGREGATES.pac), icon: 'ph-buildings' },
 ];
 
 export const publicLevelSummary = [
@@ -90,10 +94,10 @@ export const publicLevelSummary = [
 ];
 
 export const publicCompleteness = {
-    total: 360,
-    complete: 60,
-    need: 300,
-    percent: 17,
+    total: AGGREGATES.pimpinan,
+    complete: AGGREGATES.lengkap,
+    need: AGGREGATES.perluDilengkapi,
+    percent: AGGREGATES.kelengkapanPersen,
 };
 
 export const publicStatuses = [
@@ -131,39 +135,27 @@ const pacBaseline = [
     { org: 'IPPNU', wilayah: 'Panggul', periode: '29 Des 2024 - 29 Des 2026', ketua: '—', status: 'Perlu dilengkapi', percent: 0, complete: 0, total: 8, shortages: ['Ketua', 'Surat Pengesahan'] },
 ];
 
-function buildChildren(row, index) {
-    const suffix = String(index + 1).padStart(2, '0');
-    const completeChild = row.percent >= 30;
+const wilayahById = new Map(seedAlamat.map((row) => [row.id, row]));
+const kecamatanTrenggalek = new Map(seedAlamat.filter((row) => row.parentId === 'addr-3503' && row.tingkat === 'kecamatan')
+    .map((row) => [row.nama.replace(/^Kec\.\s*/i, ''), row.id]));
 
-    return [
-        {
-            id: `child-${suffix}-pr`,
-            level: 'PR',
-            nama: `PR ${row.org} ${row.wilayah}`,
-            periode: '2025 - 2027',
-            ketua: completeChild ? 'Pengurus PR' : '—',
-            status: completeChild ? 'Lengkap' : 'Perlu dilengkapi',
-            percent: completeChild ? 100 : 60,
-            complete: completeChild ? 5 : 3,
-            total: 5,
-        },
-        {
-            id: `child-${suffix}-pk`,
-            level: 'PK',
-            nama: `PK ${row.org} ${row.wilayah}`,
-            periode: '2025 - 2026',
-            ketua: 'Pengurus PK',
-            status: row.percent >= 20 ? 'Lengkap' : 'Perlu dilengkapi',
-            percent: row.percent >= 20 ? 80 : 40,
-            complete: row.percent >= 20 ? 4 : 2,
-            total: 5,
-        },
-    ];
+function kecamatanId(addressId) {
+    for (let address = wilayahById.get(addressId); address; address = wilayahById.get(address.parentId)) {
+        if (address.tingkat === 'kecamatan') return address.id;
+    }
+    return null;
 }
 
-export const pacStats = pacBaseline.map((row, index) => ({
-    id: `pac-${String(index + 1).padStart(2, '0')}`,
-    nama: `PAC ${row.org} ${row.wilayah}`,
-    ...row,
-    children: buildChildren(row, index),
-}));
+export const pacStats = pacBaseline.map((row, index) => {
+    const addressId = kecamatanTrenggalek.get(row.wilayah);
+    // Pilih cabang melalui hierarki alamat, bukan nama pimpinan atau jumlah agregat.
+    const children = addressId ? seedPimpinan.filter((child) => child.org === row.org &&
+        ['PR', 'PK'].includes(child.level) && kecamatanId(child.addressId) === addressId)
+        .map(({ id, level, nama, periode, ketua }) => ({ id, level, nama, periode, ketua })) : [];
+    return {
+        id: `pac-${String(index + 1).padStart(2, '0')}`,
+        nama: `PAC ${row.org} ${row.wilayah}`,
+        ...row,
+        children,
+    };
+});

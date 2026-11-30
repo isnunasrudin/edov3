@@ -1,17 +1,25 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import AppSidebar from '@/Components/AppSidebar.vue';
 import AppHeader from '@/Components/AppHeader.vue';
 import ToastStack from '@/Components/ToastStack.vue';
+import { isRuangPribadi } from '@/utils/pribadi';
+import { splashRuangAktif } from '@/utils/navigationSplash';
 
 defineOptions({ inheritAttrs: false });
 
 const page = usePage();
 const sidebarOpen = ref(false);
+const pribadi = computed(() => isRuangPribadi(page.url));
+const tabPages = new Set(['Dashboard/AnggotaDetail', 'Dashboard/PimpinanDetail', 'Dashboard/KaderisasiDetail', 'Dashboard/KaderisasiPengaturan', 'Dashboard/NomorSertifikat', 'Dashboard/NomorSertifikatPengaturan', 'Dashboard/PersuratanPengaturan', 'Dashboard/JenisSurat', 'Dashboard/PribadiData']);
+// Tab dan konteks detail di query string bukan perpindahan halaman.
+const pageTransitionKey = computed(() => tabPages.has(page.component)
+    ? new URL(page.url, 'http://localhost').pathname
+    : page.url);
 
 watch(
-    () => page.url,
+    pageTransitionKey,
     async () => {
         sidebarOpen.value = false;
         await nextTick();
@@ -55,14 +63,14 @@ onBeforeUnmount(() => {
             @click="sidebarOpen = false"
         ></div>
 
-        <AppSidebar :open="sidebarOpen" @close="sidebarOpen = false" />
+        <AppSidebar :open="sidebarOpen" :pribadi="pribadi" @close="sidebarOpen = false" />
 
         <div class="min-w-0 lg:pl-[18rem]">
-            <AppHeader :sidebar-open="sidebarOpen" @toggle-sidebar="sidebarOpen = !sidebarOpen" />
+            <AppHeader :sidebar-open="sidebarOpen" :pribadi="pribadi" @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
             <main id="main" tabindex="-1" class="px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-                <Transition name="page" mode="out-in">
-                    <div :key="page.url">
+                <Transition name="page" mode="out-in" :css="!splashRuangAktif">
+                    <div :key="pageTransitionKey">
                         <slot />
                     </div>
                 </Transition>
@@ -74,7 +82,7 @@ onBeforeUnmount(() => {
                     <p class="flex items-center gap-4">
                         <span class="inline-flex items-center gap-1">
                             <i class="ph-light ph-shield-check" aria-hidden="true"></i>
-                            Data internal
+                            {{ pribadi ? 'Ruang pribadi' : 'Data internal' }}
                         </span>
                         <span class="inline-flex items-center gap-1">
                             <i class="ph-light ph-code" aria-hidden="true"></i>

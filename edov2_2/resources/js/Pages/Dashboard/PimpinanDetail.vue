@@ -1,351 +1,232 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import LevelBadge from '@/Components/LevelBadge.vue';
 import OrgBadge from '@/Components/OrgBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import DetailTabBar from '@/Components/DetailTabBar.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import KeanggotaanFormModal from '@/Components/KeanggotaanFormModal.vue';
 import MasaKhidmatFormModal from '@/Components/MasaKhidmatFormModal.vue';
 import MovePeriodeModal from '@/Components/MovePeriodeModal.vue';
-import PimpinanFormModal from '@/Components/PimpinanFormModal.vue';
-import { LEVELS } from '@/data/pimpinan';
+import PimpinanBiodataForm from '@/Components/PimpinanBiodataForm.vue';
+import PimpinanPengkaderan from '@/Components/PimpinanPengkaderan.vue';
 import {
+    aktifkanPeriode,
     anggotaById,
     dashboard,
     detachJabatan,
     detachPeriode,
-    periodeById,
-    updateJabatan,
-    updatePimpinan,
+    jenisJabatanById,
+    jumlahPengurusPeriode,
+    ketuaPeriode,
+    niaAnggota,
+    periodeAktif,
+    periodePimpinan,
+    pimpinanById,
+    pindahKeanggotaan,
+    sekretarisPeriode,
+    ubahStatusKeanggotaan,
 } from '@/stores/dashboard';
-import { formatDate, initials } from '@/utils/format';
+import { deskripsiPeriode, labelPeriode, labelStatusKeanggotaan, rentangPeriode, romawiKepengurusan, statusPeriode } from '@/utils/pimpinan';
+import { downloadFile } from '@/utils/export';
+import { initials } from '@/utils/format';
 import { showToast } from '@/composables/useToast';
 
+const props = defineProps({ id: { type: String, required: true } });
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const page = usePage();
-const logo = '/images/edo.png';
-const id = computed(() =>
-    (page.url || '').split('?')[0].replace(/\/+$/, '').split('/').pop(),
-);
-const item = computed(() => dashboard.pimpinan.find((row) => row.id === id.value) ?? null);
+const item = computed(() => pimpinanById(props.id));
+const periodLabel = computed(() => item.value?.org === 'IPPNU' ? 'Masa Bakti' : 'Masa Khidmat');
+const periods = computed(() => periodePimpinan(props.id));
+const activePeriod = computed(() => periodeAktif(props.id));
+const query = computed(() => new URL(page.url, 'http://localhost').searchParams);
+const periodParam = computed(() => query.value.get('period') ?? '');
+const viewedPeriod = computed(() => periods.value.find((row) => row.id === periodParam.value) ?? activePeriod.value ?? periods.value[0] ?? null);
+const viewedPeriodId = computed(() => viewedPeriod.value?.id ?? '');
 
-const tab = ref('biodata');
 const tabs = [
-    { key: 'biodata', label: 'Biodata', icon: 'ph-user' },
+    { key: 'informasi', label: 'Informasi', icon: 'ph-info' },
     { key: 'periode', label: 'Periode', icon: 'ph-calendar-blank' },
-    { key: 'struktur', label: 'Keanggotaan', icon: 'ph-users-three' },
+    { key: 'keanggotaan', label: 'Keanggotaan', icon: 'ph-users-three' },
+    { key: 'pengkaderan', label: 'Pengkaderan', icon: 'ph-graduation-cap' },
 ];
+const tab = computed(() => tabs.find((entry) => entry.key === query.value.get('tab'))?.key ?? 'informasi');
 
-function setTab(event, index) {
-    tab.value = tabs[index].key;
-
-    nextTick(() => {
-        event.currentTarget?.parentElement
-            ?.querySelectorAll('[role="tab"]')[index]?.focus();
-    });
+function changeContext({ periodId = periodParam.value, panel = tab.value }, afterChange) {
+    const url = new URL(page.url, window.location.origin);
+    if (periodId) url.searchParams.set('period', periodId);
+    else url.searchParams.delete('period');
+    if (panel !== 'informasi') url.searchParams.set('tab', panel);
+    else url.searchParams.delete('tab');
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    if (path === page.url) {
+        afterChange?.();
+        return;
+    }
+    router.replace({ url: path, preserveState: true, preserveScroll: true, onSuccess: afterChange });
 }
 
-function cycleTab(event, step) {
-    const index = tabs.findIndex((row) => row.key === tab.value);
-    setTab(event, (index + step + tabs.length) % tabs.length);
+function viewMemberships(periodId) {
+    changeContext({ periodId, panel: 'keanggotaan' }, () => nextTick(() => document.getElementById('panel-keanggotaan')?.focus()));
 }
 
-
-const editOpen = ref(false);
-const membershipOpen = ref(false);
-const editingMembership = ref(null);
-const deletingMembership = ref(null);
-const periodOpen = ref(false);
+const periodModal = ref(false);
 const editingPeriod = ref(null);
 const deletingPeriod = ref(null);
-const selectedMemberships = ref([]);
-const moveOpen = ref(false);
+const activatingPeriod = ref(null);
+const membershipModal = ref(false);
+const editingMembership = ref(null);
+const deletingMembership = ref(null);
+const statusAction = ref(null);
+const selectedIds = ref([]);
+const moving = ref(false);
+const moveError = ref('');
 
+const positions = computed(() => dashboard.jabatan
+    .filter((row) => row.pimpinanId === props.id && row.periodeId === viewedPeriodId.value)
+    .map((row) => {
+        const anggota = anggotaById(row.anggotaId);
+        return {
+            ...row,
+            anggota,
+            role: jenisJabatanById(row.roleId),
+            namaTampil: anggota?.nama ?? row.namaEksternal ?? '—',
+        };
+    })
+    .sort((a, b) => (a.role?.urutan ?? 999) - (b.role?.urutan ?? 999)));
+const selectable = computed(() => positions.value.filter((row) => row.anggota));
 const allSelected = computed({
-    get: () =>
-        positions.value.length > 0 &&
-        positions.value.every((row) => selectedMemberships.value.includes(row.id)),
-    set: (value) => {
-        selectedMemberships.value = value ? positions.value.map((row) => row.id) : [];
-    },
+    get: () => selectable.value.length > 0 && selectable.value.every((row) => selectedIds.value.includes(row.id)),
+    set: (checked) => { selectedIds.value = checked ? selectable.value.map((row) => row.id) : []; },
 });
+const moveOptions = computed(() => periods.value.filter((row) => row.id !== viewedPeriodId.value).map((row) => ({
+    value: row.id,
+    label: labelPeriode(row),
+    description: deskripsiPeriode(row),
+})));
 
-const activePeriodeId = computed(
-    () =>
-        periods.value.find((row) => row.status === 'Aktif')?.id ??
-        periods.value[0]?.id ??
-        '',
-);
-
-const moveOptions = computed(() =>
-    periods.value
-        .filter((row) => row.id !== activePeriodeId.value)
-        .map((row) => ({
-            value: row.id,
-            label: row.nama,
-            description: `${formatDate(row.mulai)} – ${formatDate(row.selesai)}${row.status === 'Aktif' ? ' · Aktif' : ''}`,
-        })),
-);
-
-watch(id, () => {
-    editOpen.value = false;
-    membershipOpen.value = false;
+watch([() => props.id, viewedPeriodId], () => {
+    selectedIds.value = [];
+    moving.value = false;
+    moveError.value = '';
+    membershipModal.value = false;
     editingMembership.value = null;
     deletingMembership.value = null;
-    periodOpen.value = false;
+    statusAction.value = null;
+});
+watch(() => props.id, () => {
+    periodModal.value = false;
     editingPeriod.value = null;
     deletingPeriod.value = null;
-    selectedMemberships.value = [];
-    moveOpen.value = false;
+    activatingPeriod.value = null;
 });
 
-function openCreateMembership() {
-    editingMembership.value = null;
-    membershipOpen.value = true;
-}
-
-function openEditMembership(position) {
-    editingMembership.value =
-        dashboard.jabatan.find((row) => row.id === position.id) ?? position;
-    membershipOpen.value = true;
-}
-
-function onMembershipSaved({ item: saved, mode }) {
-    membershipOpen.value = false;
-    editingMembership.value = null;
-    selectedMemberships.value = selectedMemberships.value.filter(
-        (memberId) => memberId !== saved.id,
-    );
-
-    if (mode === 'attached') {
-        const alreadyMember = dashboard.jabatan.some(
-            (row) =>
-                row.id !== saved.id &&
-                row.anggotaId === saved.anggotaId &&
-                row.pimpinanId === saved.pimpinanId,
-        );
-
-        if (!alreadyMember) {
-            updatePimpinan(item.value.id, {
-                members: Number(item.value.members ?? 0) + 1,
-            });
-        }
-    }
-
-    const member = anggotaById(saved.anggotaId);
-    showToast(
-        mode === 'attached'
-            ? `${member?.nama ?? 'Anggota'} ditambahkan ke struktur ${item.value?.nama ?? 'pimpinan'}.`
-            : `Keanggotaan ${member?.nama ?? 'anggota'} berhasil diperbarui.`,
-    );
-}
-
-function confirmDeleteMembership() {
-    if (!deletingMembership.value) return;
-
-    const member = anggotaById(deletingMembership.value.anggotaId);
-    const detachingId = deletingMembership.value.id;
-    const remainingRoles = dashboard.jabatan.some(
-        (row) =>
-            row.id !== detachingId &&
-            row.anggotaId === deletingMembership.value.anggotaId &&
-            row.pimpinanId === item.value.id,
-    );
-    detachJabatan(detachingId);
-
-    if (!remainingRoles) {
-        updatePimpinan(item.value.id, {
-            members: Math.max(0, Number(item.value.members ?? 0) - 1),
-        });
-    }
-    selectedMemberships.value = selectedMemberships.value.filter(
-        (memberId) => memberId !== deletingMembership.value.id,
-    );
-    deletingMembership.value = null;
-    showToast(`${member?.nama ?? 'Pengurus'} dilepas dari struktur.`);
-}
-
-function openCreatePeriod() {
-    editingPeriod.value = null;
-    periodOpen.value = true;
-}
-
-function openEditPeriod(period) {
+function openPeriod(period = null) {
     editingPeriod.value = period;
-    periodOpen.value = true;
+    periodModal.value = true;
 }
 
 function onPeriodSaved(saved) {
-    periodOpen.value = false;
-    editingPeriod.value = null;
-
-    if (saved.status !== 'Aktif' && !periods.value.some((row) => row.status === 'Aktif')) {
-        updatePimpinan(item.value.id, { periode: saved.nama });
-    }
-
-    showToast(`${periodLabel.value} ${saved.nama} berhasil disimpan.`);
+    changeContext({ periodId: saved.id, panel: 'periode' });
+    showToast(`${periodLabel.value} ${labelPeriode(saved)} berhasil disimpan.`);
 }
 
-function remainingPeriode() {
-    return (
-        dashboard.periode.find(
-            (row) => row.pimpinanId === id.value && row.status === 'Aktif',
-        ) ??
-        dashboard.periode.find((row) => row.pimpinanId === id.value) ??
-        null
-    );
+function confirmActivatePeriod() {
+    const period = activatingPeriod.value;
+    activatingPeriod.value = null;
+    if (!period) return;
+    if (!aktifkanPeriode(props.id, period.id)) {
+        showToast('Periode tidak dapat diaktifkan.', 'error');
+        return;
+    }
+    showToast(`${periodLabel.value} ${labelPeriode(period)} diaktifkan.`);
 }
 
 function confirmDeletePeriod() {
-    if (!deletingPeriod.value) return;
-
-    const deleted = detachPeriode(deletingPeriod.value.id);
-
-    if (!deleted) {
-        showToast('Periode masih memiliki jabatan. Pindahkan atau lepas pengurus terlebih dahulu.', 'error');
-        deletingPeriod.value = null;
-        return;
-    }
-
-    const remaining = remainingPeriode();
-    updatePimpinan(item.value.id, { periode: remaining?.nama ?? '—' });
-    showToast(`Masa khidmat ${deletingPeriod.value.nama} dihapus.`);
+    const period = deletingPeriod.value;
     deletingPeriod.value = null;
-}
-
-function moveMemberships(periodeId) {
-    const target = periodeById(periodeId);
-    if (!target) return;
-
-    const count = selectedMemberships.value.length;
-    const selectedRows = dashboard.jabatan.filter((row) =>
-        selectedMemberships.value.includes(row.id),
-    );
-    const conflict = selectedRows.some((row) =>
-        dashboard.jabatan.some(
-            (other) =>
-                other.id !== row.id &&
-                other.anggotaId === row.anggotaId &&
-                other.pimpinanId === row.pimpinanId &&
-                other.periodeId === target.id,
-        ),
-    );
-
-    if (conflict) {
-        showToast(
-            'Ada pengurus yang sudah terdaftar pada periode tujuan. Periksa kembali pilihan.',
-            'error',
-        );
+    if (!period) return;
+    if (!detachPeriode(period.id)) {
+        showToast('Periode masih memiliki keanggotaan atau sudah tidak tersedia.', 'error');
         return;
     }
-
-    selectedMemberships.value.forEach((membershipId) => {
-        updateJabatan(membershipId, {
-            periodeId: target.id,
-            mulai: target.mulai,
-            selesai: target.selesai,
-        });
-    });
-
-    selectedMemberships.value = [];
-    moveOpen.value = false;
-    showToast(`${count} pengurus dipindahkan ke periode ${target.nama}.`);
+    if (periodParam.value === period.id) changeContext({ periodId: '' });
+    showToast(`Periode ${labelPeriode(period)} dihapus.`);
 }
 
-const periodLabel = computed(() => (item.value?.org === 'IPPNU' ? 'Masa Bakti' : 'Masa Khidmat'));
-
-const periods = computed(() =>
-    dashboard.periode.filter((row) => row.pimpinanId === id.value),
-);
-
-const sortedPeriods = computed(() =>
-    [...periods.value].sort(
-        (a, b) =>
-            Number(b.status === 'Aktif') - Number(a.status === 'Aktif') ||
-            b.mulai.localeCompare(a.mulai),
-    ),
-);
-
-const positions = computed(() =>
-    dashboard.jabatan
-        .filter((row) => row.pimpinanId === id.value)
-        .map((row) => ({
-            ...row,
-            anggota: anggotaById(row.anggotaId),
-            periode: periodeById(row.periodeId),
-        })),
-);
-
-function levelLabel(code) {
-    return LEVELS.find((level) => level.code === code)?.label ?? code;
+function unduhSuratPengesahan(period) {
+    const file = period.suratPengesahan;
+    if (file) downloadFile(file.name, file, file.type);
 }
 
-function jabatanCount(periodeId) {
-    return dashboard.jabatan.filter((row) => row.periodeId === periodeId).length;
+function openMembership(row = null) {
+    editingMembership.value = row;
+    membershipModal.value = true;
 }
 
-const identityFields = computed(() => {
-    if (!item.value) return [];
+function onMembershipSaved({ item: saved, mode }) {
+    selectedIds.value = selectedIds.value.filter((id) => id !== saved.id);
+    showToast(mode === 'attached' ? 'Keanggotaan ditambahkan dan menunggu konfirmasi.' : 'Jabatan keanggotaan diperbarui.');
+}
 
-    return [
-        { label: 'Organisasi', value: item.value.org },
-        { label: 'Level', value: `${item.value.level} — ${levelLabel(item.value.level)}` },
-        { label: 'Wilayah', value: item.value.region },
-        { label: 'Induk kepengurusan', value: item.value.parent },
-        { label: 'Status', value: item.value.status },
-    ];
-});
+function confirmStatus() {
+    const entry = statusAction.value;
+    statusAction.value = null;
+    if (!entry) return;
+    const saved = ubahStatusKeanggotaan(props.id, entry.row.id, entry.action);
+    if (!saved) {
+        showToast('Status keanggotaan tidak dapat diubah.', 'error');
+        return;
+    }
+    showToast(`Status keanggotaan: ${labelStatusKeanggotaan(saved.status)}.`);
+}
 
-const leadershipFields = computed(() => {
-    if (!item.value) return [];
+function confirmDetach() {
+    const row = deletingMembership.value;
+    deletingMembership.value = null;
+    if (!row) return;
+    if (!detachJabatan(row.id)) {
+        showToast('Keanggotaan tidak dapat dilepas.', 'error');
+        return;
+    }
+    selectedIds.value = selectedIds.value.filter((id) => id !== row.id);
+    showToast(`${row.namaTampil} dilepas dari periode ini.`);
+}
 
-    return [
-        { label: 'Ketua', value: item.value.ketua },
-        { label: 'Sekretaris', value: item.value.sekretaris },
-        { label: 'Periode aktif', value: item.value.periode },
-        { label: 'Jumlah pengurus', value: String(item.value.members) },
-        { label: 'Nomor SK', value: item.value.sk },
-    ];
-});
+function moveMemberships(targetId) {
+    const result = pindahKeanggotaan(props.id, viewedPeriodId.value, targetId, selectedIds.value);
+    moveError.value = result.error ?? '';
+    if (result.error) return;
+
+    moving.value = false;
+    selectedIds.value = [];
+    showToast(`${result.count} keanggotaan dipindahkan.`);
+}
 </script>
 
 <template>
     <Head :title="item ? `${item.nama} · EDO v2` : 'Detail Pimpinan · EDO v2'" />
 
     <div v-if="item">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <Link href="/dashboard/pimpinan" class="btn-ghost btn-sm min-h-11">
-                    <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>
-                    Kembali
-                </Link>
-                <h1 class="text-sm font-semibold md:hidden">Detail Pimpinan</h1>
-                <span class="hidden truncate text-xs text-muted md:inline">Detail pimpinan</span>
-            </div>
-            <button class="btn-secondary min-h-11" @click="editOpen = true">
-                <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
-                Ubah Data
-            </button>
+        <div class="flex flex-wrap items-center gap-2">
+            <Link href="/dashboard/pimpinan" class="btn-ghost btn-sm min-h-11">
+                <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>Kembali
+            </Link>
+            <h1 class="text-sm font-semibold md:hidden">Detail Pimpinan</h1>
+            <span class="hidden text-xs text-muted md:inline">Detail pimpinan</span>
         </div>
 
-        <!-- Hero -->
         <div class="card mt-4 overflow-hidden">
-            <div class="relative bg-gradient-to-br from-[#06172f] via-[#0a2858] to-[#1e3a8a] p-6 text-white sm:p-8">
+            <div class="relative cover-gradient p-6 text-white sm:p-8">
                 <div class="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-brand/25 blur-3xl" aria-hidden="true"></div>
-
                 <div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center">
-                    <span class="grid h-20 w-20 aspect-square shrink-0 place-items-center rounded-2xl bg-white p-3 ring-1 ring-white/20 sm:h-24 sm:w-24">
-                        <img
-                            :src="logo"
-                            alt=""
-                            class="block h-full w-full select-none object-contain object-center"
-                        />
+                    <span class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-3 ring-1 ring-white/20 sm:h-24 sm:w-24">
+                        <img :src="item.picture || '/images/edo.png'" alt="" class="block h-auto max-h-full w-auto max-w-full select-none object-contain" />
                     </span>
-
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <LevelBadge :level="item.level" />
@@ -353,321 +234,219 @@ const leadershipFields = computed(() => {
                             <StatusBadge :status="item.status" />
                         </div>
                         <h2 class="mt-2 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">{{ item.nama }}</h2>
-                        <p class="mt-1 text-xs text-white/75">{{ item.region }} · {{ item.periode }}</p>
+                        <p class="mt-1 text-xs text-white/75">{{ item.region }}</p>
                     </div>
                 </div>
             </div>
-
-            <div class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
+            <div class="grid gap-4 p-5 sm:grid-cols-3">
                 <div class="stat-tile">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Pengurus</p>
-                    <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ item.members }}</p>
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">{{ periodLabel }} aktif</p>
+                    <p class="mt-1 font-mono text-lg font-semibold">{{ activePeriod ? labelPeriode(activePeriod) : 'Belum ada' }}</p>
                 </div>
                 <div class="stat-tile">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Periode</p>
-                    <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ periods.length }}</p>
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Keanggotaan periode yang dilihat</p>
+                    <p class="mt-1 font-mono text-lg font-semibold">{{ positions.length }}</p>
                 </div>
                 <div class="stat-tile">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Jabatan</p>
-                    <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ positions.length }}</p>
-                </div>
-                <div class="stat-tile">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Organisasi</p>
-                    <p class="mt-1 text-sm font-semibold">{{ item.org }}</p>
+                    <label for="pimpinan-periode-tampil" class="label">Periode yang dilihat</label>
+                    <select id="pimpinan-periode-tampil" :value="viewedPeriodId" :disabled="!periods.length" class="select h-11" @change="changeContext({ periodId: $event.target.value })">
+                        <option v-if="!periods.length" value="">Belum ada periode</option>
+                        <option v-for="period in periods" :key="period.id" :value="period.id">{{ labelPeriode(period) }} · {{ statusPeriode(period) }}</option>
+                    </select>
                 </div>
             </div>
         </div>
 
-        <!-- Tabs -->
         <div class="card mt-4 overflow-hidden">
-            <div class="flex overflow-x-auto border-b border-line px-3 pt-3" role="tablist" aria-label="Detail pimpinan">
-                <button
-                    v-for="itemTab in tabs"
-                    :id="`tab-${itemTab.key}`"
-                    :key="itemTab.key"
-                    role="tab"
-                    :aria-selected="tab === itemTab.key"
-                    :aria-controls="`panel-${itemTab.key}`"
-                    :tabindex="tab === itemTab.key ? 0 : -1"
-                    :class="[
-                        'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-t-xl px-3 text-xs font-bold transition sm:px-4',
-                        tab === itemTab.key ? 'border-b-2 border-brand text-brand' : 'text-muted hover:text-ink',
-                    ]"
-                    @click="tab = itemTab.key"
-                    @keydown.right.prevent="cycleTab($event, 1)"
-                    @keydown.left.prevent="cycleTab($event, -1)"
-                    @keydown.home.prevent="setTab($event, 0)"
-                    @keydown.end.prevent="setTab($event, tabs.length - 1)"
-                >
-                    <i :class="['ph-light text-base', itemTab.icon]" aria-hidden="true"></i>
-                    {{ itemTab.label }}
-                    <span v-if="itemTab.key === 'periode'" class="rounded-md bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-muted">{{ periods.length }}</span>
-                    <span v-else-if="itemTab.key === 'struktur'" class="rounded-md bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-muted">{{ positions.length }}</span>
-                </button>
-            </div>
+            <DetailTabBar :tabs="tabs" :active="tab" label="Detail pimpinan" @change="changeContext({ panel: $event })" />
 
             <div class="p-5 sm:p-6">
-                <!-- Biodata -->
-                <div v-if="tab === 'biodata'" id="panel-biodata" role="tabpanel" aria-labelledby="tab-biodata" tabindex="0">
-                    <div>
-                        <h2 class="text-sm font-bold">Biodata Pimpinan</h2>
-                        <p class="mt-1 text-xs text-muted">Identitas kepengurusan dan pimpinan harian.</p>
+                <div v-show="tab === 'informasi'" id="panel-informasi" role="tabpanel" aria-labelledby="tab-informasi" tabindex="0">
+                    <div class="mb-4">
+                        <h2 class="text-sm font-bold">Informasi Pimpinan</h2>
+                        <p class="mt-1 text-xs text-muted">Identitas mengikuti master wilayah. Logo, sekretariat, dan kanal resmi dapat diperbarui di sini.</p>
                     </div>
-
-                    <div class="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        <section>
-                            <div class="flex items-center gap-2.5 border-b border-line pb-3">
-                                <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft text-brand">
-                                    <i class="ph-light ph-identification-card text-lg" aria-hidden="true"></i>
-                                </span>
-                                <div>
-                                    <h3 class="text-sm font-bold">Identitas</h3>
-                                    <p class="text-[11px] text-muted">Organisasi dan wilayah kepengurusan.</p>
-                                </div>
-                            </div>
-
-                            <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div v-for="row in identityFields" :key="row.label" class="rounded-xl border border-line bg-elevated/40 p-3">
-                                    <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">{{ row.label }}</dt>
-                                    <dd class="mt-1 text-sm font-medium">{{ row.value }}</dd>
-                                </div>
-                            </dl>
-                        </section>
-
-                        <section class="lg:border-l lg:border-line lg:pl-6">
-                            <div class="flex items-center gap-2.5 border-b border-line pb-3">
-                                <span class="grid h-9 w-9 place-items-center rounded-xl bg-info-soft text-info">
-                                    <i class="ph-light ph-users-three text-lg" aria-hidden="true"></i>
-                                </span>
-                                <div>
-                                    <h3 class="text-sm font-bold">Pimpinan harian</h3>
-                                    <p class="text-[11px] text-muted">Pengurus inti dan administrasi.</p>
-                                </div>
-                            </div>
-
-                            <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div v-for="row in leadershipFields" :key="row.label" class="rounded-xl border border-line bg-elevated/40 p-3">
-                                    <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">{{ row.label }}</dt>
-                                    <dd class="mt-1 text-sm font-medium">{{ row.value }}</dd>
-                                </div>
-                            </dl>
-                        </section>
-                    </div>
-
-                    <section class="mt-4 rounded-xl border border-line bg-elevated/30 p-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="grid h-9 w-9 place-items-center rounded-xl bg-accent-soft text-accent">
-                                <i class="ph-light ph-map-pin text-lg" aria-hidden="true"></i>
-                            </span>
-                            <div>
-                                <h3 class="text-sm font-bold">Alamat sekretariat</h3>
-                                <p class="text-[11px] text-muted">{{ item.alamat }}</p>
-                            </div>
-                        </div>
-                    </section>
-
+                    <PimpinanBiodataForm :item="item" />
                 </div>
 
-                <!-- Periode -->
-                <div v-if="tab === 'periode'" id="panel-periode" role="tabpanel" aria-labelledby="tab-periode" tabindex="0">
+                <div v-show="tab === 'periode'" id="panel-periode" role="tabpanel" aria-labelledby="tab-periode" tabindex="0">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-sm font-bold">Rincian {{ periodLabel }}</h2>
-                            <p class="mt-1 text-xs text-muted">Masa khidmat, status, dan jumlah jabatan.</p>
+                            <h2 class="text-sm font-bold">{{ periodLabel }}</h2>
+                            <p class="mt-1 text-xs text-muted">Melihat periode tidak mengaktifkannya. Gunakan tindakan Aktifkan untuk mengganti periode aktif.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button class="btn-primary min-h-11" @click="openCreatePeriod">
-                                <i class="ph-light ph-plus" aria-hidden="true"></i>
-                                Tambah {{ periodLabel }}
-                            </button>
-                            <span class="badge bg-brand-soft text-brand">{{ periods.length }} periode</span>
-                        </div>
+                        <button class="btn-primary min-h-11" @click="openPeriod()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Periode</button>
                     </div>
 
-                    <div class="mt-5 overflow-x-auto">
-                        <table class="tbl min-w-[760px]">
-                            <caption class="sr-only">Daftar {{ periodLabel.toLowerCase() }} pimpinan</caption>
+                    <div v-if="periods.length" class="mt-4 overflow-x-auto">
+                        <table class="tbl min-w-[980px]">
+                            <caption class="sr-only">Daftar periode pimpinan</caption>
                             <thead class="bg-elevated/70">
                                 <tr>
                                     <th scope="col" class="th">Periode</th>
-                                    <th scope="col" class="th">Rentang</th>
+                                    <th scope="col" class="th">Ketua / Sekretaris</th>
+                                    <th scope="col" class="th">Keanggotaan</th>
+                                    <th scope="col" class="th">Surat Pengesahan</th>
                                     <th scope="col" class="th">Status</th>
-                                    <th scope="col" class="th">Jabatan</th>
                                     <th scope="col" class="th text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-line">
-                                <tr v-for="period in sortedPeriods" :key="period.id" class="transition-colors hover:bg-elevated/60">
+                                <tr v-for="period in periods" :key="period.id" :class="period.id === viewedPeriodId ? 'bg-brand-soft/40' : ''">
                                     <td class="td">
-                                        <p class="font-mono text-sm font-semibold">{{ period.nama }}</p>
-                                        <p class="mt-0.5 max-w-[16rem] truncate text-[11px] text-muted">{{ period.catatan }}</p>
+                                        <p class="font-mono text-sm font-semibold">{{ labelPeriode(period) }}</p>
+                                        <p class="mt-1 whitespace-nowrap text-xs text-muted">{{ rentangPeriode(period) }}</p>
+                                        <p class="mt-1 text-xs text-muted">
+                                            {{ period.urutanKepengurusan ? `Kepengurusan ke-${period.urutanKepengurusan} (${romawiKepengurusan(period.urutanKepengurusan)})` : 'Urutan kepengurusan belum diisi' }}
+                                        </p>
                                     </td>
-                                    <td class="td whitespace-nowrap text-xs text-muted">{{ formatDate(period.mulai) }} – {{ formatDate(period.selesai) }}</td>
-                                    <td class="td"><StatusBadge :status="period.status" /></td>
-                                    <td class="td font-mono text-xs">{{ jabatanCount(period.id) }}</td>
-                                    <td class="td text-right">
+                                    <td class="td text-xs"><p>{{ ketuaPeriode(period.id) }}</p><p class="mt-1 text-muted">{{ sekretarisPeriode(period.id) }}</p></td>
+                                    <td class="td">
+                                        <button type="button" class="btn-ghost btn-sm min-h-11" @click="viewMemberships(period.id)">Lihat ({{ jumlahPengurusPeriode(period.id) }})</button>
+                                    </td>
+                                    <td class="td text-xs">
+                                        <button v-if="period.suratPengesahan" type="button" class="btn-ghost btn-sm min-h-11" @click="unduhSuratPengesahan(period)">Unduh berkas</button>
+                                        <span v-else class="text-muted">Belum ada berkas</span>
+                                        <p v-if="period.skNomor && period.skNomor !== '—'" class="mt-1 font-mono text-[10px] text-muted" title="Nomor SK pada fixture lama">{{ period.skNomor }}</p>
+                                    </td>
+                                    <td class="td"><StatusBadge :status="statusPeriode(period)" /></td>
+                                    <td class="td">
                                         <div class="flex items-center justify-end gap-1">
-                                            <button class="icon-btn-sm h-11 w-11" :aria-label="`Ubah periode ${period.nama}`" title="Ubah periode" @click="openEditPeriod(period)">
-                                                <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
-                                            </button>
-                                            <button
-                                                class="icon-btn-sm h-11 w-11 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                                                :aria-label="`Hapus periode ${period.nama}`"
-                                                :title="jabatanCount(period.id) ? 'Masih ada jabatan pada periode ini' : 'Hapus periode'"
-                                                :disabled="jabatanCount(period.id) > 0"
-                                                @click="deletingPeriod = period"
-                                            >
-                                                <i class="ph-light ph-trash" aria-hidden="true"></i>
-                                            </button>
+                                            <button v-if="!period.isActive" class="btn-secondary btn-sm min-h-11" @click="activatingPeriod = period">Aktifkan</button>
+                                            <button class="icon-btn-sm h-11 w-11" :aria-label="`Ubah periode ${labelPeriode(period)}`" title="Ubah periode" @click="openPeriod(period)"><i class="ph-light ph-pencil-simple" aria-hidden="true"></i></button>
+                                            <button class="icon-btn-sm h-11 w-11 hover:text-danger disabled:opacity-40" :aria-label="`Hapus periode ${labelPeriode(period)}`" :title="jumlahPengurusPeriode(period.id) ? 'Masih ada keanggotaan' : 'Hapus periode'" :disabled="jumlahPengurusPeriode(period.id) > 0" @click="deletingPeriod = period"><i class="ph-light ph-trash" aria-hidden="true"></i></button>
                                         </div>
                                     </td>
-                                </tr>
-                                <tr v-if="!periods.length">
-                                    <td colspan="5"><EmptyState icon="ph-calendar-blank" title="Belum ada periode" description="Tambahkan masa khidmat pertama untuk pimpinan ini." /></td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-
-                    <p class="mt-4 text-[11px] text-muted">
-                        <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-                        {{ periodLabel }} dikelola langsung dari detail pimpinan.
-                    </p>
+                    <EmptyState v-else class="mt-4" icon="ph-calendar-blank" title="Belum ada periode" description="Tambahkan masa khidmat/bakti pertama untuk pimpinan ini." />
                 </div>
 
-                <!-- Keanggotaan -->
-                <div v-if="tab === 'struktur'" id="panel-struktur" role="tabpanel" aria-labelledby="tab-struktur" tabindex="0">
+                <div v-show="tab === 'keanggotaan'" id="panel-keanggotaan" role="tabpanel" aria-labelledby="tab-keanggotaan" tabindex="0">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-sm font-bold">Keanggotaan Kepengurusan</h2>
-                            <p class="mt-1 text-xs text-muted">Jabatan dan anggota yang mengisi struktur pimpinan.</p>
+                            <h2 class="text-sm font-bold">Keanggotaan · {{ labelPeriode(viewedPeriod) }}</h2>
+                            <p class="mt-1 text-xs text-muted">Menampilkan anggota dan pengurus dari periode yang dilihat saja.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button v-if="selectedMemberships.length && moveOptions.length" class="btn-secondary min-h-11" @click="moveOpen = true">
-                                <i class="ph-light ph-arrows-left-right" aria-hidden="true"></i>
-                                Pindah Periode ({{ selectedMemberships.length }})
-                            </button>
-                            <button class="btn-primary min-h-11" @click="openCreateMembership">
-                                <i class="ph-light ph-plus" aria-hidden="true"></i>
-                                Tambah Pengurus
-                            </button>
+                        <div v-if="viewedPeriod" class="flex flex-wrap gap-2">
+                            <button v-if="selectedIds.length && moveOptions.length" class="btn-secondary min-h-11" @click="moveError = ''; moving = true"><i class="ph-light ph-arrows-left-right" aria-hidden="true"></i> Pindah Periode ({{ selectedIds.length }})</button>
+                            <button class="btn-primary min-h-11" @click="openMembership()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Keanggotaan</button>
                         </div>
                     </div>
 
-                    <div class="mt-5 overflow-x-auto">
-                        <table class="tbl min-w-[980px]">
-                            <caption class="sr-only">Daftar keanggotaan pimpinan</caption>
+                    <div v-if="positions.length" class="mt-4 overflow-x-auto">
+                        <table class="tbl min-w-[760px]">
+                            <caption class="sr-only">Keanggotaan pada periode {{ labelPeriode(viewedPeriod) }}</caption>
                             <thead class="bg-elevated/70">
                                 <tr>
-                                    <th scope="col" class="th w-12">
-                                        <input v-model="allSelected" type="checkbox" class="h-4 w-4 rounded border-line text-brand focus:ring-brand/30" aria-label="Pilih semua pengurus" />
-                                    </th>
+                                    <th scope="col" class="th w-12"><input v-model="allSelected" type="checkbox" class="h-4 w-4 rounded border-line text-brand" aria-label="Pilih semua keanggotaan yang dapat dipindahkan" :disabled="!selectable.length" /></th>
                                     <th scope="col" class="th">Anggota</th>
                                     <th scope="col" class="th">Jabatan</th>
-                                    <th scope="col" class="th">Periode</th>
                                     <th scope="col" class="th">Status</th>
                                     <th scope="col" class="th text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-line">
-                                <tr v-for="position in positions" :key="position.id" class="transition-colors hover:bg-elevated/60">
+                                <tr v-for="row in positions" :key="row.id">
                                     <td class="td">
-                                        <label class="grid h-11 w-8 cursor-pointer place-items-center">
-                                            <input
-                                                v-model="selectedMemberships"
-                                                :value="position.id"
-                                                type="checkbox"
-                                                class="h-4 w-4 rounded border-line text-brand focus:ring-brand/30"
-                                                :aria-label="`Pilih ${position.anggota?.nama ?? 'pengurus'}`"
-                                            />
-                                        </label>
+                                        <input v-if="row.anggota" v-model="selectedIds" :value="row.id" type="checkbox" class="h-4 w-4 rounded border-line text-brand" :aria-label="`Pilih ${row.namaTampil}`" />
                                     </td>
                                     <td class="td">
-                                        <Link :href="`/dashboard/anggota/${position.anggotaId}`" class="flex items-center gap-2.5">
-                                            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft font-mono text-[10px] font-bold text-brand">
-                                                {{ initials(position.anggota?.nama ?? '—') }}
-                                            </span>
-                                            <span class="min-w-0">
-                                                <span class="block truncate text-sm font-semibold hover:text-brand">{{ position.anggota?.nama ?? '—' }}</span>
-                                                <span class="block truncate text-[11px] text-muted">{{ position.anggota?.nia ?? '—' }}</span>
-                                            </span>
+                                        <Link v-if="row.anggota" :href="`/dashboard/anggota/${row.anggotaId}`" class="flex items-center gap-2.5">
+                                            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft font-mono text-[10px] font-bold text-brand">{{ initials(row.namaTampil) }}</span>
+                                            <span><span class="block text-sm font-semibold hover:text-brand">{{ row.namaTampil }}</span><span class="block text-[11px] text-muted">{{ niaAnggota(row.anggotaId) ?? 'Belum ada NIA' }}</span></span>
                                         </Link>
+                                        <template v-else><p class="text-sm font-semibold">{{ row.namaTampil }}</p><p class="text-[11px] text-muted">Riwayat tanpa akun · baca saja</p></template>
                                     </td>
-                                    <td class="td"><span class="badge bg-brand-soft text-brand">{{ position.nama }}</span></td>
-                                    <td class="td whitespace-nowrap font-mono text-xs text-muted">{{ position.periode?.nama ?? '—' }}</td>
-                                    <td class="td"><StatusBadge :status="position.status" /></td>
-                                    <td class="td text-right">
-                                        <div class="flex items-center justify-end gap-1">
-                                            <button class="icon-btn-sm h-11 w-11" :aria-label="`Ubah keanggotaan ${position.anggota?.nama ?? ''}`" title="Ubah keanggotaan" @click="openEditMembership(position)">
-                                                <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
-                                            </button>
-                                            <button class="icon-btn-sm h-11 w-11 hover:text-danger" :aria-label="`Lepas ${position.anggota?.nama ?? ''}`" title="Lepas dari struktur" @click="deletingMembership = position">
-                                                <i class="ph-light ph-user-minus" aria-hidden="true"></i>
-                                            </button>
+                                    <td class="td"><span class="badge bg-brand-soft text-brand">{{ row.role?.nama ?? '—' }}</span></td>
+                                    <td class="td"><StatusBadge :status="labelStatusKeanggotaan(row.status)" /></td>
+                                    <td class="td">
+                                        <div v-if="row.anggota" class="flex items-center justify-end gap-1">
+                                            <button v-if="['SUBMITTED', 'INVITED'].includes(row.status)" class="btn-secondary btn-sm min-h-11" @click="statusAction = { action: 'approve', row }">Setujui</button>
+                                            <button v-else-if="row.status === 'OK'" class="btn-ghost btn-sm min-h-11" @click="statusAction = { action: 'submit', row }">Kembalikan ke pengajuan</button>
+                                            <button class="icon-btn-sm h-11 w-11" :aria-label="`Ubah jabatan ${row.namaTampil}`" title="Ubah jabatan" @click="openMembership(row)"><i class="ph-light ph-pencil-simple" aria-hidden="true"></i></button>
+                                            <button class="icon-btn-sm h-11 w-11 hover:text-danger" :aria-label="`Lepas ${row.namaTampil}`" title="Lepas keanggotaan" @click="deletingMembership = row"><i class="ph-light ph-user-minus" aria-hidden="true"></i></button>
                                         </div>
                                     </td>
-                                </tr>
-                                <tr v-if="!positions.length">
-                                    <td colspan="6"><EmptyState icon="ph-users-three" title="Belum ada pengurus" description="Tambahkan pengurus untuk mulai mengisi struktur." /></td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
+                    <EmptyState v-else class="mt-4" icon="ph-users-three" title="Belum ada keanggotaan" :description="viewedPeriod ? 'Belum ada anggota atau pengurus pada periode ini.' : 'Buat periode sebelum menambahkan keanggotaan.'" />
+                </div>
 
-                    <p class="mt-3 text-[11px] text-muted">
-                        Pilih pengurus dengan checkbox untuk memindahkan periode secara massal.
-                        <span v-if="selectedMemberships.length"> {{ selectedMemberships.length }} dipilih.</span>
-                    </p>
+                <div v-show="tab === 'pengkaderan'" id="panel-pengkaderan" role="tabpanel" aria-labelledby="tab-pengkaderan" tabindex="0">
+                    <PimpinanPengkaderan :pimpinan-id="item.id" />
                 </div>
             </div>
         </div>
 
-        <PimpinanFormModal :open="editOpen" :item="item" @close="editOpen = false" />
         <KeanggotaanFormModal
-            :open="membershipOpen"
+            :open="membershipModal"
             :item="editingMembership"
             :pimpinan-id="item.id"
-            @close="membershipOpen = false; editingMembership = null"
+            :periode-id="viewedPeriodId"
+            @close="membershipModal = false; editingMembership = null"
             @saved="onMembershipSaved"
         />
         <MasaKhidmatFormModal
-            :open="periodOpen"
+            :open="periodModal"
             :label="periodLabel"
             :item="editingPeriod"
             :pimpinan-id="item.id"
-            @close="periodOpen = false; editingPeriod = null"
+            @close="periodModal = false; editingPeriod = null"
             @saved="onPeriodSaved"
         />
         <MovePeriodeModal
-            :open="moveOpen"
-            :count="selectedMemberships.length"
+            :open="moving"
+            :count="selectedIds.length"
             :options="moveOptions"
-            :default-periode-id="activePeriodeId"
-            @close="moveOpen = false"
+            :source-label="labelPeriode(viewedPeriod)"
+            :error="moveError"
+            @close="moving = false; moveError = ''"
             @confirm="moveMemberships"
         />
         <ConfirmModal
+            :open="!!activatingPeriod"
+            title="Aktifkan periode?"
+            subtitle="Ini aksi terpisah dari melihat periode."
+            confirm-label="Aktifkan"
+            :danger="false"
+            :message="`Aktifkan ${labelPeriode(activatingPeriod)}? Periode aktif sebelumnya dinonaktifkan dan keanggotaan aktif pada periode yang lebih lama menjadi alumni.`"
+            @close="activatingPeriod = null"
+            @confirm="confirmActivatePeriod"
+        />
+        <ConfirmModal
+            :open="!!statusAction"
+            :title="statusAction?.action === 'approve' ? 'Setujui keanggotaan?' : 'Kembalikan ke pengajuan?'"
+            subtitle="Status hanya berlaku untuk keanggotaan pada periode ini."
+            :confirm-label="statusAction?.action === 'approve' ? 'Setujui' : 'Kembalikan'"
+            :danger="false"
+            :message="statusAction?.action === 'approve' ? `Setujui ${statusAction?.row.namaTampil ?? ''}? Jika periodenya lebih lama dari periode aktif, statusnya menjadi Alumni.` : `Kembalikan keanggotaan ${statusAction?.row.namaTampil ?? ''} ke Menunggu Konfirmasi?`"
+            @close="statusAction = null"
+            @confirm="confirmStatus"
+        />
+        <ConfirmModal
             :open="!!deletingMembership"
-            title="Lepas Pengurus"
+            title="Lepas Keanggotaan"
             confirm-label="Lepas"
-            :message="`Lepas ${deletingMembership?.anggota?.nama ?? 'pengurus'} dari struktur ${item.nama}? Jabatan dan relasi periode pada baris ini akan dihapus.`"
+            :message="`Lepas ${deletingMembership?.namaTampil ?? ''} dari periode ${labelPeriode(viewedPeriod)}? Biodata anggota tidak dihapus.`"
             @close="deletingMembership = null"
-            @confirm="confirmDeleteMembership"
+            @confirm="confirmDetach"
         />
         <ConfirmModal
             :open="!!deletingPeriod"
             title="Hapus Periode"
-            confirm-label="Hapus"
-            :message="`Hapus masa khidmat ${deletingPeriod?.nama ?? ''}? Tindakan ini hanya dapat dilakukan jika tidak ada jabatan di dalamnya.`"
+            :message="`Hapus periode ${labelPeriode(deletingPeriod)}? Periode hanya dapat dihapus jika tidak memiliki keanggotaan.`"
             @close="deletingPeriod = null"
             @confirm="confirmDeletePeriod"
         />
     </div>
 
-    <div v-else class="card p-10 text-center">
-        <i class="ph-light ph-identification-card mx-auto block text-4xl text-muted" aria-hidden="true"></i>
-        <h2 class="mt-3 text-lg font-bold">Pimpinan tidak ditemukan</h2>
-        <p class="mt-1 text-sm text-muted">Data pimpinan mungkin sudah dihapus.</p>
-        <Link href="/dashboard/pimpinan" class="btn-primary mt-5">Kembali ke daftar pimpinan</Link>
+    <div v-else class="card mt-4 p-6">
+        <EmptyState icon="ph-identification-card" title="Pimpinan tidak ditemukan" description="Data pimpinan mungkin sudah dihapus." />
+        <div class="mt-4 text-center"><Link href="/dashboard/pimpinan" class="btn-primary">Kembali ke daftar pimpinan</Link></div>
     </div>
 </template>

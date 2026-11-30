@@ -64,6 +64,7 @@ defineEmits(['toggle']);
     </tr>
 
     <template v-if="expanded">
+        <tr v-if="!row.children.length" class="bg-elevated/30"><td colspan="7" class="td text-xs text-muted">Belum ada PR atau PK yang tertaut ke kecamatan dan banom ini dalam data contoh.</td></tr>
         <tr v-for="child in row.children" :key="child.id" class="bg-elevated/30">
             <td class="td"></td>
             <td class="td">
@@ -75,14 +76,8 @@ defineEmits(['toggle']);
             <td class="td hidden whitespace-nowrap text-muted sm:table-cell">{{ child.periode }}</td>
             <td class="td hidden lg:table-cell">{{ child.ketua }}</td>
             <td class="td text-xs text-muted">—</td>
-            <td class="td"><StatusBadge :status="child.status" /></td>
-            <td class="td min-w-[170px]">
-                <div class="flex items-center gap-2">
-                    <ProgressBar :value="child.percent" class="flex-1" />
-                    <span class="font-mono text-xs font-semibold tabular-nums">{{ child.percent }}%</span>
-                </div>
-                <p class="mt-1 text-[10px] text-muted">{{ child.complete }}/{{ child.total }} lengkap</p>
-            </td>
+            <td class="td text-xs text-muted">—</td>
+            <td class="td min-w-[170px] text-xs text-muted">Belum ada data kelengkapan</td>
         </tr>
     </template>
 </template>

@@ -1,25 +1,35 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { kunjungiDenganSplash } from '@/utils/navigationSplash';
 import { showToast } from '@/composables/useToast';
+import { anggotaSaya, jabatanSaya, keluarDemo } from '@/stores/sessionDemo';
+import { initials } from '@/utils/format';
+import { BAGIAN_PRIBADI, PRIBADI_PATH } from '@/utils/pribadi';
+
+const props = defineProps({ pribadi: { type: Boolean, default: false } });
 
 const open = ref(false);
 const root = ref(null);
 
-const actions = [
-    { icon: 'ph-house', label: 'Beranda publik', message: 'Membuka beranda publik.', route: '/' },
-    { icon: 'ph-user', label: 'Profil saya', message: 'Membuka profil anggota.', route: '/dashboard/anggota/a1' },
-    { icon: 'ph-gear', label: 'Pengaturan', message: 'Menu Pengaturan masih dalam prototipe.' },
-    { icon: 'ph-sign-out', label: 'Keluar', message: 'Anda keluar dari sesi demo.', route: '/login', danger: true },
-];
+const actions = computed(() => [
+    { icon: 'ph-house', label: 'Beranda publik', route: '/' },
+    { icon: 'ph-user', label: 'Profil Saya', route: BAGIAN_PRIBADI.profil.href },
+    ...(props.pribadi
+        ? [{ icon: 'ph-buildings', label: 'Ruang Pimpinan', route: jabatanSaya.value ? '/dashboard' : `${PRIBADI_PATH}#konteks-pimpinan` }]
+        : [{ icon: 'ph-user-circle', label: 'Ruang Pribadi', route: PRIBADI_PATH }]),
+    ...(anggotaSaya.value
+        ? [{ icon: 'ph-sign-out', label: 'Keluar', route: '/login', danger: true }]
+        : [{ icon: 'ph-sign-in', label: 'Masuk Demo', route: '/login' }]),
+]);
+const shortName = computed(() => anggotaSaya.value?.nama.split(/\s+/).slice(0, 2).join(' ') ?? 'Akun demo');
 
 function run(action) {
     open.value = false;
-    showToast(action.message, 'info');
-
-    if (action.route) {
-        router.visit(action.route);
+    if (action.danger) {
+        keluarDemo();
+        showToast('Anda keluar dari sesi demo.', 'info');
     }
+    kunjungiDenganSplash(action.route);
 }
 
 function onDocumentClick(event) {
@@ -46,17 +56,17 @@ onBeforeUnmount(() => {
     <div ref="root" class="relative shrink-0">
         <button
             class="flex cursor-pointer items-center gap-2 rounded-full border border-line/70 bg-surface py-1.5 pl-1.5 pr-2 transition duration-500 hover:bg-elevated"
-            aria-label="Menu akun: Ahmad Fauzan"
+            :aria-label="`Menu akun: ${shortName}`"
             :aria-expanded="open"
             aria-controls="user-menu"
             @click="open = !open"
         >
             <span class="grid h-7 w-7 place-items-center rounded-full bg-brand-soft font-mono text-[10px] font-bold text-brand">
-                AF
+                {{ anggotaSaya ? initials(anggotaSaya.nama) : 'ED' }}
             </span>
-            <span class="hidden text-left sm:block">
-                <span class="block text-xs font-bold leading-tight">Ahmad Fauzan</span>
-                <span class="block text-[10px] text-muted">Sekretaris</span>
+            <span class="hidden min-w-0 text-left sm:block">
+                <span class="block max-w-32 truncate text-xs font-bold leading-tight">{{ shortName }}</span>
+                <span class="block max-w-32 truncate text-[10px] text-muted">{{ pribadi ? 'Ruang Pribadi' : jabatanSaya?.role.nama ?? 'Ruang Pimpinan' }}</span>
             </span>
             <i class="ph-light ph-caret-down hidden text-xs text-muted sm:block" aria-hidden="true"></i>
         </button>
@@ -67,8 +77,8 @@ onBeforeUnmount(() => {
             class="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-2xl border border-line/70 bg-surface p-1.5 shadow-[0_30px_70px_-34px_rgba(15,23,42,0.5)]"
         >
             <div class="border-b border-line px-3 py-2.5">
-                <p class="text-sm font-bold">Ahmad Fauzan Hidayat</p>
-                <p class="text-[11px] text-muted">Sekretaris PC IPNU Trenggalek</p>
+                <p class="break-words text-sm font-bold">{{ anggotaSaya?.nama ?? 'Belum ada akun demo aktif' }}</p>
+                <p class="text-[11px] text-muted">{{ !pribadi && jabatanSaya ? `${jabatanSaya.role.nama} · ${jabatanSaya.pimpinan.nama}` : 'Sesi prototipe' }}</p>
             </div>
             <button
                 v-for="action in actions"

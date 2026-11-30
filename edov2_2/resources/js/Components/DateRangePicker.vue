@@ -108,6 +108,7 @@ function measure() {
     const rect = trigger.value.getBoundingClientRect();
     const width = Math.min(380, window.innerWidth - 24);
     const height = 430;
+    const panelHeight = panel.value?.offsetHeight ?? height;
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
     const below = rect.bottom + 8;
     const above = rect.top - height - 8;
@@ -115,7 +116,13 @@ function measure() {
     position.width = width;
     position.left = left;
     const fallback = Math.min(below, window.innerHeight - height - 12);
-    position.top = Math.max(12, below + height > window.innerHeight - 12 && above > 12 ? above : fallback);
+    position.top = Math.max(
+        12,
+        Math.min(
+            Math.max(12, below + height > window.innerHeight - 12 && above > 12 ? above : fallback),
+            window.innerHeight - panelHeight - 12,
+        ),
+    );
 }
 
 async function openPanel() {
@@ -204,7 +211,7 @@ function moveMonth(step) {
 
 function preset(type) {
     const today = new Date();
-    const end = isoDate(today);
+    let end = isoDate(today);
     let start = end;
 
     if (type === 'last7') {
@@ -303,8 +310,11 @@ onBeforeUnmount(() => {
                 :id="id"
                 ref="trigger"
                 type="button"
-                class="input flex min-h-11 w-full items-center justify-between gap-2 pr-10 text-left"
-                :class="error ? 'border-danger focus:border-danger focus:ring-danger/20' : ''"
+                class="input relative flex min-h-11 w-full items-center justify-between gap-2 text-left"
+                :class="[
+                    display && !disabled ? 'pr-[4.5rem]' : 'pr-10',
+                    error ? 'border-danger focus:border-danger focus:ring-danger/20' : '',
+                ]"
                 :disabled="disabled"
                 :aria-labelledby="labelId"
                 aria-haspopup="dialog"
@@ -314,8 +324,11 @@ onBeforeUnmount(() => {
                 :aria-invalid="!!error"
                 @click="togglePanel"
             >
-                <span :class="['truncate', !display ? 'text-muted' : '']">{{ display || placeholder }}</span>
-                <i class="ph-light ph-calendar-blank text-base text-muted" aria-hidden="true"></i>
+                <span :class="['min-w-0 flex-1 truncate', !display ? 'text-muted' : '']">{{ display || placeholder }}</span>
+                <i
+                    class="ph-light ph-calendar-blank pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base text-muted"
+                    aria-hidden="true"
+                ></i>
             </button>
 
             <button

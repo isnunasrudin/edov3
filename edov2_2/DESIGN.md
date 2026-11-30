@@ -3,6 +3,8 @@
 > **Status:** Prototipe produksi internal · **Versi:** 2.0 · **Bahasa UI:** Indonesia
 > **Source of truth:** `resources/css/app.css` + `resources/js/` (token, komponen, dan perilaku aktual)
 > **Dokumen ini:** acuan untuk manusia dan agen yang akan menambah halaman/komponen.
+>
+> **Legacy:** `index.html` di root hanyalah prototipe statis lama (4 view, CDN). Aplikasi aktif ada di `edov2_2/`; dokumen ini sudah mengikuti struktur Laravel + Inertia + Vue.
 
 ---
 
@@ -48,13 +50,13 @@ Semua warna didefinisikan sebagai **RGB triplet** di CSS variable, lalu dipetaka
 | `brand-deep` | `#1D4ED8` | Hover aksi utama |
 | `brand-soft` | `#EFF6FF` | Latar badge/chip aktif, tile ikon |
 | `brand-fg` | `#FFFFFF` | Teks di atas `brand` |
-| `accent` | `#B45309` | Peringatan / Diproses / Cuti / Kader Utama |
+| `accent` | `#B45309` | Peringatan / Diproses / Cuti |
 | `accent-soft` | `#FEF3C7` | Latar status peringatan |
 | `success` | `#047857` | Selesai / Aktif / Berjalan |
 | `success-soft` | `#D1FAE5` | Latar status sukses |
 | `info` | `#0E7490` | Pendaftaran / IPPNU / Anggota |
 | `info-soft` | `#CFFAFE` | Latar status informasi |
-| `violet` | `#6D28D9` | Anggota Muda, aksen KPI |
+| `violet` | `#6D28D9` | Aksen KPI |
 | `violet-soft` | `#EDE9FE` | Latar aksen violet |
 | `danger` | `#B91C1C` | Aksi destruktif, error |
 | `danger-soft` | `#FEE2E2` | Latar error |
@@ -93,9 +95,9 @@ Dark mode **bukan inversi**. Palet diturunkan dari tema `aura-dark-blue` milik `
 - **Satu aksen utama:** biru. Tidak ada aksen kedua untuk CTA.
 - **Semantik status wajib konsisten:**
   - `success` → Selesai, Aktif, Berjalan
-  - `accent` → Diproses, Cuti, Kader Utama
-  - `info` → Pendaftaran, IPPNU, Anggota
-  - `violet` → Anggota Muda
+  - `accent` → Diproses, Cuti
+  - `info` → Pendaftaran, IPPNU
+  - `violet` → Aksen KPI, Duplikat
   - `muted + elevated` → Menunggu, Non-aktif, Dijadwalkan
   - `danger` → error/destruktif saja
 - **Jangan menyampaikan arti hanya lewat warna** — selalu ada teks/label status.
@@ -103,6 +105,22 @@ Dark mode **bukan inversi**. Palet diturunkan dari tema `aura-dark-blue` milik `
 - Pasangan utama yang sudah aman: `#0F172A` di `#FFFFFF` (≈17:1), `#475569` di `#FFFFFF` (≈7:1), `#FFFFFF` di `#2563EB` (≈5.2:1), `#60A5FA` di `#09090B` (≈8:1), `#A1A1AA` di `#18181B` (≈7:1).
 - Jangan memakai `#000000`; gunakan `#09090B`.
 - Jangan memakai glow neon atau gradient text.
+
+### 2.4 Cover Gradient Tokens
+
+Permukaan gelap (hero detail, KTA, quote, footer, auth) memakai token tetap, bukan hex mentah:
+
+| Token | RGB | Peran |
+|---|---|---|
+| `--cover-deep` | `5 13 31` | Latar auth & footer |
+| `--cover-mid` | `7 27 58` | Panel gelap, QR KTA |
+| `--cover-royal` | `11 42 94` | Ujung gradient auth |
+| `--cover-a` | `6 23 47` | Awal gradient hero |
+| `--cover-b` | `10 40 88` | Tengah gradient hero |
+| `--cover-c` | `30 58 138` | Akhir gradient hero |
+
+Kelas siap pakai: `cover-gradient`, `cover-gradient-deep`, `cover-panel`, `cover-deep`.
+Jangan menulis `from-[#...]` / `via-[#...]` / `to-[#...]` baru di komponen.
 
 ---
 
@@ -218,7 +236,7 @@ Bayangan selalu **diffused dan tinted** ke arah warna latar. Tidak ada drop shad
 └──────────────────────────────────────────────────────┘
 ```
 
-- **Sidebar** — `fixed`, 264px, hanya mengambang di `lg` (`inset-y-3 left-3 rounded-[1.75rem]`). Di mobile menjadi drawer penuh dengan overlay.
+- **Sidebar** — `fixed`, 264px, hanya mengambang di `lg` (`inset-y-3 left-3 rounded-[1.75rem]`). Di mobile menjadi drawer penuh dengan overlay. Ruang Pimpinan memakai gradasi biru EDO dengan teks dan indikator aktif terang dalam kedua mode; Ruang Pribadi tetap memakai warna permukaan sesuai tema.
 - **Header** — `sticky top-0`, pill `rounded-full`, `bg-surface/75` + `backdrop-blur-2xl`, margin atas 12px. Bukan edge-to-edge bar.
 - **Main** — fluid, tanpa `max-width` global; padding bertingkat. Tabel mengatur lebarnya sendiri.
 
@@ -226,11 +244,10 @@ Bayangan selalu **diffused dan tinted** ke arah warna latar. Tidak ada drop shad
 
 | Blok | Grid |
 |---|---|
-| KPI | `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4` |
-| Chart + funnel | `lg:grid-cols-3`; chart `lg:col-span-2`, funnel `1` |
+| KPI Ringkasan | `grid-cols-1 sm:grid-cols-3` |
+| Chart + pengkaderan anggota | `lg:grid-cols-3`; chart `lg:col-span-2`, ringkasan `1` |
 | Surat terbaru + agenda | `lg:grid-cols-3`; surat `lg:col-span-2`, agenda `1` |
-| Statistik kaderisasi | `grid-cols-2 lg:grid-cols-4` |
-| Pipeline jenjang | `sm:grid-cols-2 xl:grid-cols-4` |
+| Statistik Kaderisasi | 4 kartu satu baris, dapat digeser dalam wadahnya pada layar sempit |
 | Program | `grid-cols-1 lg:grid-cols-2` |
 
 Pola asimetris **8/4** dan **7/5** adalah default. Jangan membuat deretan 3 kartu sama besar tanpa alasan.
@@ -243,7 +260,7 @@ Pola asimetris **8/4** dan **7/5** adalah default. Jangan membuat deretan 3 kart
 | `sm` | 640px | 2 kolom KPI/statistik; sebagian kolom tabel muncul |
 | `md` | 768px | Judul header muncul; kolom PAC muncul |
 | `lg` | 1024px | Sidebar mengambang; grid 3 kolom; chart 2/1 |
-| `xl` | 1280px | KPI 4 kolom; pipeline 4 kolom |
+| `xl` | 1280px | Ruang tambahan untuk tabel dan ringkasan statistik |
 
 ### 5.4 Aturan Responsif
 
@@ -387,11 +404,12 @@ Bukan sekadar "No data".
 ## 7. Iconography
 
 - **Satu keluarga ikon: Phosphor Light** (`ph-light`). Tidak ada emoji sebagai ikon struktural.
+- Ikon di-`import` dari paket `@phosphor-icons/web/light` di `resources/js/app.js` (self-host, bukan CDN).
 - Ukuran: `text-base` (16px) untuk inline, `text-lg` (18px) untuk nav, `text-xl` (20px) untuk tile.
 - Ikon dekoratif di samping teks wajib `aria-hidden="true"`.
 - Ikon tanpa teks wajib punya `aria-label` (contoh: tombol close, mata, unduh).
 - Jangan memakai FontAwesome, Material Icons, atau stroke tebal.
-- Logo resmi EDO memakai aset resmi (`layout/images/edo.png`) yang di-embed base64. Jangan menggambar ulang logo.
+- Logo resmi EDO memakai aset resmi (`public/images/edo.png`). Jangan menggambar ulang logo.
 
 ---
 
@@ -425,7 +443,7 @@ Bukan sekadar "No data".
 - `IntersectionObserver`: `threshold: 0.08`, `rootMargin: "0px 0px -48px 0px"`.
 - Stagger: `55ms × index`, maksimum `330ms`.
 - Jangan memakai `window.addEventListener('scroll')`.
-- `prefers-reduced-motion: reduce` → semua transisi/animasi 0.001ms dan elemen langsung terlihat.
+- Animasi tetap berjalan; `prefers-reduced-motion: reduce` sengaja diabaikan sesuai keputusan produk.
 
 ### 8.4 Micro-Interactions
 
@@ -478,7 +496,7 @@ Bukan sekadar "No data".
 - Chart: `role="img"` + `aria-label` + tabel alternatif `sr-only`.
 - Status tidak boleh hanya dibedakan lewat warna.
 - Target sentuh utama ≥ **44×44px**.
-- Hormati `prefers-reduced-motion` dan pembesaran teks.
+- Animasi selalu aktif; `prefers-reduced-motion` sengaja diabaikan sesuai keputusan produk.
 - Jangan menonaktifkan zoom (`user-scalable=no` dilarang).
 
 ### Keyboard Map
@@ -520,10 +538,10 @@ edov2_2/
 
 **Source of truth** ada di dua tempat:
 
-1. `resources/css/app.css` — blok `:root` (light), `.dark`, dan `@theme inline` (pemetaan Tailwind v4).
-2. `resources/js/` — struktur komponen, halaman, store, dan perilaku UI.
+1. `resources/css/app.css` — blok `:root` (light), `.dark`, `@theme inline` (pemetaan Tailwind v4), serta token cover dan kelas komponen.
+2. `resources/js/` — struktur komponen, halaman, store, data agregat, dan perilaku UI.
 
-Tidak ada model/controller untuk prototipe ini. Route memakai `Route::inertia()`.
+Tidak ada model/controller untuk prototipe ini. Route statis memakai `Route::inertia()`; tiga route detail memakai `Route::get()` + `Inertia::render()` agar `{id}` dikirim sebagai prop, bukan dibaca dari URL.
 
 ### 11.2 Menambah Halaman Baru
 
@@ -563,11 +581,21 @@ Gunakan maksimal **satu** tombol primary per layar. Aksi sekunder memakai `btn-s
 
 - Stack: Laravel 13 · Inertia 3 · Vue 3.5 · Tailwind CSS 4 · Vite 8.
 - Font Plus Jakarta Sans & JetBrains Mono dimuat lewat plugin `bunny()` di `vite.config.js`.
-- Ikon Phosphor Light dimuat via CDN di `resources/views/app.blade.php`; self-host saat produksi.
-- Data masih dummy di `resources/js/data/dashboard.js` dan `stores/dashboard.js`.
+- Ikon Phosphor Light di-self-host dari paket npm `@phosphor-icons/web` dan di-import di `app.js`.
+- Headline angka memakai `resources/js/data/aggregates.js`; tabel detail memakai baris contoh dari `stores/dashboard.js` dan diberi label “data contoh”.
+- Tanggal organisasi dihitung dengan zona `Asia/Jakarta` (`utils/format.js: todayISO`), bukan UTC.
+- Data masih dummy di `resources/js/data/` dan `stores/dashboard.js`.
 - Belum ada model/controller/migration untuk fitur dashboard; sambungkan ke API saat backend siap.
 - Jangan menambah dependensi animasi berat tanpa alasan; motion saat ini cukup dengan CSS + IntersectionObserver.
 - Simpan `DESIGN.md` di root project Laravel dan perbarui saat token/komponen berubah.
+
+### 11.6 Model Data Pimpinan
+
+- `pimpinan` menyimpan identitas organisasi + kontak/sosial + alamat sekretariat. Tidak ada Ketua, Sekretaris, jumlah pengurus, atau SK di level ini.
+- `periode` menyimpan masa khidmat dan metadata SK: `skNomor`, `skTanggal`, `skBerkas`.
+- `jabatan` adalah sumber tunggal Ketua/Sekretaris per periode. Jabatan historis tanpa data anggota memakai `anggotaId: null` + `namaEksternal`.
+- Ketua/Sekretaris dan jumlah pengurus diturunkan lewat helper di `stores/dashboard.js` (`periodeAktif`, `ketuaPeriode`, `sekretarisPeriode`, `jumlahPengurusPeriode`, `ketuaPimpinan`, `jumlahPengurusPimpinan`). Jangan menyimpan ulang field tersebut di `pimpinan`.
+- Pimpinan baru otomatis mendapat periode pertama berstatus `Dijadwalkan`; pengurus dan SK diisi dari tab Periode/Keanggotaan.
 
 ---
 
@@ -626,7 +654,7 @@ Sebelum mengirim layar/komponen baru:
 - [ ] Card memakai double-bezel dan `data-reveal`.
 - [ ] CTA utama memakai pola button-in-button.
 - [ ] Motion memakai `--ease-spring` / `--ease-out-quint`, bukan linear.
-- [ ] `prefers-reduced-motion` aman.
+- [x] `prefers-reduced-motion` sengaja diabaikan; animasi tetap aktif.
 - [ ] Modal: focus trap, Escape, fokus kembali.
 - [ ] Empty/error/loading state tersedia.
 - [ ] Copywriting Indonesia, tanpa klise AI.

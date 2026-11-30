@@ -22,9 +22,7 @@
             })();
         </script>
 
-        <link rel="preconnect" href="https://unpkg.com" crossorigin />
-        <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/light/style.css" />
-
+        @include('partials.navigation-splash-styles')
         @vite('resources/js/app.js')
 
         {{-- Font self-hosted dari manifest plugin bunny() --}}
@@ -33,6 +31,22 @@
         <x-inertia::head />
     </head>
     <body class="min-h-dvh font-sans text-ink antialiased">
+        @php
+            $splashTitle = match (true) {
+                request()->routeIs('persuratan.tulis-baru') => 'Editor Surat Baru',
+                request()->routeIs('persuratan.tulis') => 'Editor Surat',
+                request()->routeIs('persuratan.template-surat.editor') => 'Editor Template Surat',
+                request()->routeIs('persuratan.template-surat.tulis', 'template-surat.tulis') => 'Surat dari Template',
+                default => null,
+            };
+            $splash = $splashTitle ? [
+                'path' => '/'.request()->path(),
+                'label' => 'Persuratan EDO',
+                'title' => $splashTitle,
+                'hint' => 'Membuka editor…',
+            ] : null;
+        @endphp
+        @include('partials.navigation-splash', ['splash' => $splash])
         <x-inertia::app />
     </body>
 </html>

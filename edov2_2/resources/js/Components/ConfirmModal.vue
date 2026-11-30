@@ -4,6 +4,7 @@ import BaseModal from './BaseModal.vue';
 defineProps({
     open: { type: Boolean, default: false },
     title: { type: String, default: 'Konfirmasi' },
+    subtitle: { type: String, default: 'Tindakan ini tidak dapat dibatalkan.' },
     message: { type: String, default: '' },
     confirmLabel: { type: String, default: 'Hapus' },
     danger: { type: Boolean, default: true },
@@ -13,7 +14,7 @@ defineEmits(['close', 'confirm']);
 </script>
 
 <template>
-    <BaseModal :open="open" :title="title" subtitle="Tindakan ini tidak dapat dibatalkan." size="md" @close="$emit('close')">
+    <BaseModal :open="open" :title="title" :subtitle="subtitle" size="md" @close="$emit('close')">
         <div class="p-5">
             <div class="flex items-start gap-3">
                 <span

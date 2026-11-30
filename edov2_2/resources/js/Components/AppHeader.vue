@@ -5,9 +5,13 @@ import SearchPalette from './SearchPalette.vue';
 import ThemeToggle from './ThemeToggle.vue';
 import NotificationMenu from './NotificationMenu.vue';
 import UserMenu from './UserMenu.vue';
+import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
+
+import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
 defineProps({
     sidebarOpen: { type: Boolean, default: false },
+    pribadi: { type: Boolean, default: false },
 });
 
 defineEmits(['toggle-sidebar']);
@@ -16,24 +20,35 @@ const page = usePage();
 
 const titles = {
     '/dashboard': 'Ringkasan Organisasi',
-    '/dashboard/persuratan': 'Persuratan',
+    [ARSIP_SURAT.masuk.href]: ARSIP_SURAT.masuk.label,
+    [ARSIP_SURAT.keluar.href]: ARSIP_SURAT.keluar.label,
+    [TEMPLATE_SURAT_PATH]: 'Template Surat',
+    [NOMOR_SERTIFIKAT_PATH]: 'Nomor Sertifikat',
+    [PENGATURAN_SERTIFIKAT_PATH]: 'Pengaturan Nomor Sertifikat',
+    [PENGATURAN_PERSURATAN_PATH]: 'Pengaturan Persuratan',
+    '/dashboard/persuratan/tulis': 'Tulis Surat',
     '/dashboard/anggota': 'Data Anggota',
+    ...Object.fromEntries(Object.values(BAGIAN_PRIBADI).map(({ href, label }) => [href, label])),
     '/dashboard/pimpinan': 'Manajemen Pimpinan',
     '/dashboard/kaderisasi': 'Kaderisasi',
+    '/dashboard/kaderisasi/pengaturan': 'Pengaturan Pengkaderan',
     '/dashboard/impersonate': 'Impersonate',
     '/dashboard/sinkronisasi': 'Sinkronisasi SISTA & Sirekan',
     '/dashboard/kta': 'Kartu Tanda Anggota',
     '/dashboard/jenis-jabatan': 'Jenis Jabatan',
+    [JENIS_SURAT_PATH]: 'Jenis Surat',
     '/dashboard/alamat': 'Alamat',
 };
 
-const currentPath = computed(() => (page.url || '/').split('?')[0]);
+const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
 const pageTitle = computed(() => {
+    if (currentPath.value === PERSURATAN_PATH) return (ARSIP_SURAT[page.props.jenis] ?? ARSIP_SURAT.masuk).label;
+    if (titles[currentPath.value]) return titles[currentPath.value];
     if (currentPath.value.startsWith('/dashboard/pimpinan/')) return 'Detail Pimpinan';
     if (currentPath.value.startsWith('/dashboard/anggota/')) return 'Detail Anggota';
     if (currentPath.value.startsWith('/dashboard/kaderisasi/')) return 'Detail Kaderisasi';
 
-    return titles[currentPath.value] ?? 'EDO v2';
+    return 'EDO v2';
 });
 </script>
 
@@ -53,17 +68,18 @@ const pageTitle = computed(() => {
             </button>
 
             <div class="hidden min-w-0 md:block">
-                <p class="truncate text-[11px] text-muted">EDO v2 · PC IPNU &amp; IPPNU Trenggalek</p>
+                <p class="truncate text-[11px] text-muted">EDO v2 · {{ pribadi ? 'Ruang Pribadi' : 'Ruang Pimpinan' }}</p>
                 <h1 class="truncate text-sm font-bold">{{ pageTitle }}</h1>
             </div>
 
-            <SearchPalette />
+            <SearchPalette v-if="!pribadi" />
+            <div v-else class="flex-1" aria-hidden="true"></div>
 
             <ThemeToggle />
 
-            <NotificationMenu />
+            <NotificationMenu v-if="!pribadi" />
 
-            <UserMenu />
+            <UserMenu :pribadi="pribadi" />
         </div>
     </header>
 </template>

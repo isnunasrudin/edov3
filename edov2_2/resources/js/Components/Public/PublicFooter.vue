@@ -1,5 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import { TEMPLATE_SURAT_PUBLIK_PATH } from '@/utils/persuratan';
 
 const logo = '/images/edo.png';
 const year = new Date().getFullYear();
@@ -9,6 +10,7 @@ const navigation = [
     { label: 'Fitur', href: '/#features' },
     { label: 'Pengkaderan', href: '/#pengkaderan' },
     { label: 'Statistik Pimpinan', href: '/statistik/pimpinan', inertia: true },
+    { label: 'Template Surat', href: TEMPLATE_SURAT_PUBLIK_PATH, inertia: true },
 ];
 
 const access = [
@@ -20,7 +22,7 @@ const access = [
 </script>
 
 <template>
-    <footer class="mt-16 bg-[#050d1f] text-white sm:mt-24">
+    <footer class="mt-16 cover-deep text-white sm:mt-24">
         <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
             <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
                 <div class="lg:col-span-5">

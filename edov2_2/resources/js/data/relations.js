@@ -1,4 +1,6 @@
-export const seedPeriode = [
+import { seedPimpinan } from './pimpinan';
+
+const explicitPeriode = [
     { id: 'per-01', pimpinanId: 'pim-07', nama: '2025–2027', mulai: '2025-01-01', selesai: '2027-12-31', status: 'Aktif', catatan: 'Periode kepengurusan PC IPNU Trenggalek.' },
     { id: 'per-02', pimpinanId: 'pim-08', nama: '2025–2027', mulai: '2025-01-01', selesai: '2027-12-31', status: 'Aktif', catatan: 'Periode kepengurusan PC IPPNU Trenggalek.' },
     { id: 'per-03', pimpinanId: 'pim-09', nama: '2025–2027', mulai: '2025-02-01', selesai: '2027-01-31', status: 'Aktif', catatan: 'PAC Pogalan IPNU.' },
@@ -13,7 +15,50 @@ export const seedPeriode = [
     { id: 'per-12', pimpinanId: 'pim-03', nama: '2024–2028', mulai: '2024-01-01', selesai: '2028-12-31', status: 'Aktif', catatan: 'PW IPNU Jawa Timur.' },
 ];
 
-export const seedJabatan = [
+const parseYears = (label, fallback = new Date().getFullYear()) => {
+    const match = String(label ?? '').match(/(\d{4})\D+(\d{4})/);
+    return match ? [Number(match[1]), Number(match[2])] : [fallback, fallback + 2];
+};
+
+const explicitPimpinanIds = new Set(explicitPeriode.map((row) => row.pimpinanId));
+
+const generatedPeriode = seedPimpinan
+    .filter((pimpinan) => !explicitPimpinanIds.has(pimpinan.id))
+    .map((pimpinan) => {
+        const [start, end] = parseYears(pimpinan.periode);
+
+        return {
+            id: `per-auto-${pimpinan.id}`,
+            pimpinanId: pimpinan.id,
+            nama: pimpinan.periode || `${start}–${end}`,
+            mulai: `${start}-01-01`,
+            selesai: `${end}-12-31`,
+            status:
+                pimpinan.status === 'Aktif'
+                    ? 'Aktif'
+                    : pimpinan.status === 'Periode Berakhir'
+                      ? 'Berakhir'
+                      : 'Dijadwalkan',
+            catatan: 'Periode awal (migrasi data).',
+        };
+    });
+
+/**
+ * Fixture historis tetap punya periode contoh. Pimpinan yang dibuat dari form
+ * tidak mendapat periode otomatis. Nomor SK lama tetap metadata fixture.
+ */
+export const seedPeriode = [...explicitPeriode, ...generatedPeriode].map((periode) => {
+    const pimpinan = seedPimpinan.find((row) => row.id === periode.pimpinanId);
+
+    return {
+        ...periode,
+        skNomor: periode.skNomor ?? pimpinan?.sk ?? '—',
+        skTanggal: periode.skTanggal ?? periode.mulai,
+        skBerkas: periode.skBerkas ?? '—',
+    };
+});
+
+const explicitJabatan = [
     { id: 'jab-01', anggotaId: 'a1', pimpinanId: 'pim-07', periodeId: 'per-01', nama: 'Ketua', status: 'Aktif', mulai: '2025-01-01', selesai: '2027-12-31' },
     { id: 'jab-02', anggotaId: 'a2', pimpinanId: 'pim-07', periodeId: 'per-01', nama: 'Sekretaris', status: 'Aktif', mulai: '2025-01-01', selesai: '2027-12-31' },
     { id: 'jab-03', anggotaId: 'a9', pimpinanId: 'pim-08', periodeId: 'per-02', nama: 'Ketua', status: 'Aktif', mulai: '2025-01-01', selesai: '2027-12-31' },
@@ -33,6 +78,42 @@ export const seedJabatan = [
     { id: 'jab-17', anggotaId: 'a1', pimpinanId: 'pim-01', periodeId: 'per-11', nama: 'Koordinator Departemen', status: 'Aktif', mulai: '2024-01-01', selesai: '2028-12-31' },
     { id: 'jab-18', anggotaId: 'a3', pimpinanId: 'pim-03', periodeId: 'per-12', nama: 'Koordinator Departemen', status: 'Aktif', mulai: '2024-01-01', selesai: '2028-12-31' },
 ];
+
+/**
+ * Ketua/Sekretaris lama yang belum punya baris jabatan (mis. pimpinan tanpa
+ * periode atau periode yang baru dimigrasi) dipertahankan sebagai pengurus
+ * eksternal. Dengan begitu tab Keanggotaan tetap menjadi sumber tunggal.
+ */
+const generatedJabatan = [];
+
+for (const periode of seedPeriode) {
+    const pimpinan = seedPimpinan.find((row) => row.id === periode.pimpinanId);
+    if (!pimpinan) continue;
+
+    for (const role of ['Ketua', 'Sekretaris']) {
+        const exists = explicitJabatan.some(
+            (row) => row.periodeId === periode.id && row.nama === role,
+        );
+        if (exists) continue;
+
+        const namaEksternal = pimpinan[role.toLowerCase()];
+        if (!namaEksternal) continue;
+
+        generatedJabatan.push({
+            id: `jab-auto-${periode.id}-${role.toLowerCase()}`,
+            anggotaId: null,
+            namaEksternal,
+            pimpinanId: periode.pimpinanId,
+            periodeId: periode.id,
+            nama: role,
+            status: periode.status === 'Aktif' ? 'Aktif' : 'Selesai',
+            mulai: periode.mulai,
+            selesai: periode.selesai,
+        });
+    }
+}
+
+export const seedJabatan = [...explicitJabatan, ...generatedJabatan];
 
 export const seedPendidikan = [
     { id: 'pend-01', anggotaId: 'a1', jenjang: 'S1', institusi: 'Universitas Brawijaya', jurusan: 'Teknik Informatika', tahunMulai: 2017, tahunSelesai: 2021, status: 'Lulus', alamat: 'Kota Malang' },

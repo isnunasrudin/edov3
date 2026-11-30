@@ -6,9 +6,10 @@ import PageHeader from '@/Components/PageHeader.vue';
 import StatCard from '@/Components/StatCard.vue';
 import BarChart from '@/Components/BarChart.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
-import ProgressBar from '@/Components/ProgressBar.vue';
 import { agenda } from '@/data/dashboard';
-import { dashboard, totalAnggota } from '@/stores/dashboard';
+import { AGGREGATES } from '@/data/aggregates';
+import { dashboard, kaderisasi, persuratan, totalAnggota } from '@/stores/dashboard';
+import { ARSIP_SURAT } from '@/utils/persuratan';
 import { downloadCSV } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatDate, formatNumber } from '@/utils/format';
@@ -18,7 +19,7 @@ defineOptions({ layout: AppLayout, inheritAttrs: false });
 const kpis = [
     {
         label: 'Surat Masuk',
-        value: 128,
+        value: AGGREGATES.suratMasuk,
         hint: 'Nov 2026 · 2 menunggu',
         icon: 'ph-envelope-simple',
         tone: 'brand',
@@ -27,7 +28,7 @@ const kpis = [
     },
     {
         label: 'Surat Keluar',
-        value: 96,
+        value: AGGREGATES.suratKeluar,
         hint: 'Nov 2026 · 1 draf',
         icon: 'ph-paper-plane-tilt',
         tone: 'info',
@@ -35,7 +36,7 @@ const kpis = [
         spark: 'M0 24 L15 25 L30 19 L45 21 L60 14 L75 16 L90 9 L105 11 L120 5',
     },
     {
-        label: 'Anggota Aktif',
+        label: 'Jumlah Anggota',
         value: formatNumber(totalAnggota),
         hint: 'IPNU 2.746 · IPPNU 2.066',
         icon: 'ph-users-three',
@@ -43,27 +44,13 @@ const kpis = [
         delta: '3,4%',
         spark: 'M0 27 L15 24 L30 25 L45 20 L60 18 L75 15 L90 12 L105 10 L120 7',
     },
-    {
-        label: 'Kader Aktif',
-        value: 862,
-        hint: '3 program berjalan',
-        icon: 'ph-graduation-cap',
-        tone: 'accent',
-        delta: '5,1%',
-        spark: 'M0 28 L15 26 L30 22 L45 23 L60 17 L75 19 L90 13 L105 14 L120 8',
-    },
 ];
 
-const funnel = [
-    { label: 'Anggota Muda', value: 1284, pct: 27, tone: 'brand-30' },
-    { label: 'Anggota', value: 2518, pct: 52, tone: 'brand-55' },
-    { label: 'Kader', value: 862, pct: 18, tone: 'brand-80' },
-    { label: 'Kader Utama', value: 148, pct: 6, tone: 'brand' },
-];
+const pengkaderan = computed(() => kaderisasi.jumlahAnggotaPerPengkaderan());
 
 const recentSurat = computed(() =>
-    [...dashboard.surat]
-        .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+    [...persuratan.arsip]
+        .sort((a, b) => b.tanggalArsip.localeCompare(a.tanggalArsip))
         .slice(0, 5),
 );
 
@@ -76,11 +63,10 @@ const agendaTones = {
 function exportOverview() {
     downloadCSV('ringkasan-pc-ipnu-ippnu-trenggalek.csv', [
         ['Metrik', 'Nilai'],
-        ['Surat Masuk (Nov 2026)', 128],
-        ['Surat Keluar (Nov 2026)', 96],
-        ['Anggota Aktif', totalAnggota],
-        ['Kader Aktif', 862],
-        ['Program Kaderisasi Berjalan', 3],
+        ['Surat Masuk (Nov 2026)', AGGREGATES.suratMasuk],
+        ['Surat Keluar (Nov 2026)', AGGREGATES.suratKeluar],
+        ['Jumlah Anggota (contoh)', totalAnggota],
+        ...pengkaderan.value.map(({ label, value }) => [`Anggota dengan pendaftaran ${label} disetujui (prototipe)`, value]),
     ]);
 
     showToast('Ringkasan diekspor sebagai CSV.');
@@ -109,7 +95,7 @@ function exportOverview() {
         </template>
     </PageHeader>
 
-    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
             v-for="kpi in kpis"
             :key="kpi.label"
@@ -127,20 +113,15 @@ function exportOverview() {
         <BarChart :data="dashboard.pacData" :total="totalAnggota" />
 
         <article v-reveal class="card card-lift p-5">
-            <h3 class="text-sm font-bold">Jenjang Kaderisasi</h3>
-            <p class="text-xs text-muted">Komposisi anggota menurut jenjang</p>
+            <h3 class="text-sm font-bold">Pengkaderan Anggota</h3>
+            <p class="mt-1 text-xs text-muted">Anggota dengan pendaftaran disetujui · data prototipe</p>
 
-            <div class="mt-5 space-y-4">
-                <div v-for="row in funnel" :key="row.label">
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="font-medium">{{ row.label }}</span>
-                        <span class="font-mono font-semibold tabular-nums">{{ formatNumber(row.value) }}</span>
-                    </div>
-                    <div class="mt-1.5">
-                        <ProgressBar :value="row.pct" :tone="row.tone" />
-                    </div>
+            <dl class="mt-4 divide-y divide-line">
+                <div v-for="row in pengkaderan" :key="row.label" class="flex items-center justify-between gap-2 py-2.5 text-xs">
+                    <dt class="font-medium">{{ row.label }}</dt>
+                    <dd class="font-mono font-semibold tabular-nums">{{ formatNumber(row.value) }}</dd>
                 </div>
-            </div>
+            </dl>
 
             <Link
                 href="/dashboard/kaderisasi"
@@ -159,9 +140,9 @@ function exportOverview() {
                     <h3 class="text-sm font-bold">Surat Terbaru</h3>
                     <p class="text-xs text-muted">5 aktivitas terakhir</p>
                 </div>
-                <Link href="/dashboard/persuratan" class="text-xs font-bold text-brand hover:underline">
-                    Lihat semua
-                </Link>
+                <div class="flex flex-wrap justify-end gap-3">
+                    <Link v-for="jenis in ARSIP_SURAT" :key="jenis.href" :href="jenis.href" class="text-xs font-bold text-brand hover:underline">{{ jenis.label }}</Link>
+                </div>
             </div>
 
             <ul class="divide-y divide-line">
@@ -185,14 +166,14 @@ function exportOverview() {
                         ></i>
                     </span>
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-semibold">{{ surat.perihal }}</p>
+                        <Link :href="ARSIP_SURAT[surat.jenis].href" :data="{ q: surat.nomor }" class="block truncate text-sm font-semibold hover:text-brand hover:underline">{{ surat.perihal }}</Link>
                         <p class="truncate text-[11px] text-muted">
-                            {{ surat.pihak }} ·
+                            {{ persuratan.namaPihak(surat.jenis === 'masuk' ? surat.pengirim : surat.penerima) }} ·
                             <span class="font-mono">{{ surat.nomor }}</span>
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-3">
-                        <span class="hidden text-[11px] text-muted sm:block">{{ formatDate(surat.tanggal) }}</span>
+                        <span class="hidden text-[11px] text-muted sm:block">{{ formatDate(surat.tanggalArsip) }}</span>
                         <StatusBadge :status="surat.status" />
                     </div>
                 </li>

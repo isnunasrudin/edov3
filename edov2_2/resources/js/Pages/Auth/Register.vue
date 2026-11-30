@@ -5,8 +5,22 @@ import AuthLayout from '@/Layouts/AuthLayout.vue';
 import AuthBrandHeader from '@/Components/AuthBrandHeader.vue';
 import PasswordField from '@/Components/PasswordField.vue';
 import { showToast } from '@/composables/useToast';
+import { usePageQuery } from '@/composables/usePageQuery';
+import { AGGREGATES } from '@/data/aggregates';
+import { buatAkunDemo, kaderisasi } from '@/stores/dashboard';
+import { anggotaSaya, masukDemo } from '@/stores/sessionDemo';
+import { BAGIAN_PRIBADI } from '@/utils/pribadi';
+import { formatLongDate, formatNumber } from '@/utils/format';
+import { judulKegiatan, registrationLabel, registrationOpen } from '@/utils/kaderisasi';
 
 defineOptions({ layout: AuthLayout, inheritAttrs: false });
+
+const { query } = usePageQuery();
+const trainingId = computed(() => query.value.get('t'));
+const event = computed(() => trainingId.value === null ? null : kaderisasi.programById(trainingId.value));
+const blocked = computed(() => trainingId.value !== null && !registrationOpen(event.value));
+const loginHref = computed(() => trainingId.value === null ? '/login' : `/login?t=${encodeURIComponent(trainingId.value)}`);
+const registerAsSelfHref = computed(() => `${BAGIAN_PRIBADI.pengkaderan.href}?t=${encodeURIComponent(trainingId.value)}`);
 
 const form = reactive({
     name: '',
@@ -22,6 +36,7 @@ const errors = reactive({
     gender: '',
     password: '',
     agreement: '',
+    registration: '',
 });
 
 const loading = ref(false);
@@ -45,7 +60,7 @@ function validIdentifier(value) {
 }
 
 function validate() {
-    errors.name = form.name.trim() ? '' : 'Nama lengkap wajib diisi.';
+    errors.name = !form.name.trim() ? 'Nama lengkap wajib diisi.' : form.name.trim().length > 60 ? 'Nama lengkap maksimal 60 karakter.' : '';
     errors.identifier = !form.identifier.trim()
         ? 'Email / No. WhatsApp wajib diisi.'
         : !validIdentifier(form.identifier)
@@ -63,7 +78,9 @@ function validate() {
 }
 
 async function submit() {
+    if (loading.value || blocked.value) return;
     showSummary.value = false;
+    errors.registration = '';
 
     if (!validate()) {
         showSummary.value = true;
@@ -72,12 +89,24 @@ async function submit() {
         return;
     }
 
-    loading.value = true;
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    loading.value = false;
+    const result = buatAkunDemo({ nama: form.name, gender: form.gender, programId: trainingId.value });
+    if (!result.anggota) {
+        errors.registration = result.error;
+        showSummary.value = true;
+        await nextTick();
+        summaryEl.value?.focus();
+        return;
+    }
 
-    showToast('Akun demo berhasil dibuat. Silakan masuk.', 'success');
-    router.visit('/login');
+    masukDemo(result.anggota.id);
+    form.password = '';
+    form.identifier = '';
+    loading.value = true;
+    const enrolled = trainingId.value !== null;
+    showToast(enrolled ? 'Pendaftaran event demo tercatat dan menunggu konfirmasi.' : 'Akun demo dibuat. Lengkapi biodata di Profil Saya.', 'success');
+    router.visit(enrolled ? BAGIAN_PRIBADI.pengkaderan.href : BAGIAN_PRIBADI.profil.href, {
+        onFinish: () => { loading.value = false; },
+    });
 }
 
 function chooseGender(gender) {
@@ -129,12 +158,24 @@ onMounted(() => nameInput.value?.focus());
                             <i class="ph-light ph-user-plus text-base" aria-hidden="true"></i>
                         </span>
                         <div>
-                            <p class="text-sm font-bold">Buat akun baru</p>
-                            <p class="text-[11px] text-muted">Lengkapi data keanggotaan Anda.</p>
+                            <p class="text-sm font-bold">{{ trainingId === null ? 'Buat akun baru' : 'Pendaftaran Pengkaderan' }}</p>
+                            <p class="text-[11px] text-muted">{{ trainingId === null ? 'Lengkapi identitas untuk membuat akun demo.' : 'Buat akun demo dan ajukan pendaftaran event.' }}</p>
                         </div>
                     </div>
 
-                    <form class="space-y-4" :aria-busy="loading" novalidate @submit.prevent="submit">
+                    <div v-if="trainingId !== null" class="mb-5 space-y-2 rounded-xl border border-line bg-elevated p-4" aria-live="polite">
+                        <template v-if="event">
+                            <p class="text-sm font-semibold">{{ judulKegiatan(event) }}</p>
+                            <p class="text-xs text-muted">{{ kaderisasi.labelPelaksana(event) }} · {{ formatLongDate(event.tanggal) }}<span v-if="event.lokasi"> · {{ event.lokasi }}</span></p>
+                            <p :class="['text-xs font-semibold', blocked ? 'text-danger' : 'text-brand']">{{ registrationLabel(event) }}</p>
+                            <p v-if="!blocked" class="text-[11px] text-muted">Pengajuan menunggu konfirmasi. Panitia menentukan klasifikasi dan ketersediaan kuota.</p>
+                        </template>
+                        <p v-else class="text-sm font-semibold">Event tidak tersedia di sesi prototipe ini.</p>
+                        <Link v-if="blocked" href="/register" class="inline-flex min-h-11 items-center text-xs font-semibold text-brand underline">Buat akun tanpa event</Link>
+                        <Link v-else-if="anggotaSaya" :href="registerAsSelfHref" class="inline-flex min-h-11 items-center text-xs font-semibold text-brand underline">Lanjutkan sebagai {{ anggotaSaya.nama }} (Demo)</Link>
+                    </div>
+
+                    <form v-if="!blocked" class="space-y-4" :aria-busy="loading" novalidate @submit.prevent="submit">
                         <div
                             v-if="showSummary"
                             ref="summaryEl"
@@ -158,7 +199,8 @@ onMounted(() => nameInput.value?.focus());
                                 v-model="form.name"
                                 class="input h-11"
                                 autocomplete="name"
-                                placeholder="Nama sesuai KTA"
+                                placeholder="Nama lengkap"
+                                maxlength="60"
                                 :aria-invalid="!!errors.name"
                                 :aria-describedby="errors.name ? 'register-name-error' : undefined"
                                 :class="errors.name ? 'border-danger focus:border-danger focus:ring-danger/20' : ''"
@@ -200,10 +242,10 @@ onMounted(() => nameInput.value?.focus());
                                     type="button"
                                     :class="[
                                         'min-h-10 cursor-pointer rounded-lg text-xs font-semibold transition duration-500',
-                                        form.gender === 'Laki-laki' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
+                                        form.gender === 'L' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
                                     ]"
-                                    :aria-pressed="form.gender === 'Laki-laki'"
-                                    @click="chooseGender('Laki-laki')"
+                                    :aria-pressed="form.gender === 'L'"
+                                    @click="chooseGender('L')"
                                 >
                                     Laki-laki
                                 </button>
@@ -211,10 +253,10 @@ onMounted(() => nameInput.value?.focus());
                                     type="button"
                                     :class="[
                                         'min-h-10 cursor-pointer rounded-lg text-xs font-semibold transition duration-500',
-                                        form.gender === 'Perempuan' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
+                                        form.gender === 'P' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
                                     ]"
-                                    :aria-pressed="form.gender === 'Perempuan'"
-                                    @click="chooseGender('Perempuan')"
+                                    :aria-pressed="form.gender === 'P'"
+                                    @click="chooseGender('P')"
                                 >
                                     Perempuan
                                 </button>
@@ -260,7 +302,7 @@ onMounted(() => nameInput.value?.focus());
                                 <span>Memproses…</span>
                             </template>
                             <template v-else>
-                                <span>Buat Akun</span>
+                                <span>{{ trainingId === null ? 'Buat Akun' : 'Buat Akun dan Daftar' }}</span>
                                 <span class="btn-trail" aria-hidden="true">
                                     <i class="ph-light ph-arrow-right text-sm"></i>
                                 </span>
@@ -270,26 +312,22 @@ onMounted(() => nameInput.value?.focus());
 
                     <p class="mt-4 text-center text-xs text-muted">
                         Sudah punya akun?
-                        <Link href="/login" class="font-semibold text-brand hover:underline">Masuk</Link>
+                        <Link :href="loginHref" class="font-semibold text-brand hover:underline">Masuk Demo</Link>
                     </p>
 
                     <p class="mt-4 flex items-start gap-2 rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
                         <i class="ph-light ph-shield-check mt-0.5 text-base" aria-hidden="true"></i>
-                        Mode prototipe: pendaftaran belum tersambung ke backend. Data tidak dikirim ke mana pun.
+Mode prototipe: profil dan pendaftaran hanya tersimpan di sesi halaman ini. Email, nomor WhatsApp, dan kata sandi tidak disimpan atau dikirim.
                     </p>
                 </div>
 
-                <div class="mt-7 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-center backdrop-blur-sm">
+                <div class="mt-7 grid grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-center backdrop-blur-sm">
                     <div class="px-2">
-                        <p class="font-mono text-base font-semibold tabular-nums text-white">4.812</p>
+                        <p class="font-mono text-base font-semibold tabular-nums text-white">{{ formatNumber(AGGREGATES.anggota) }}</p>
                         <p class="mt-0.5 text-[10px] text-white/60">Anggota</p>
                     </div>
                     <div class="px-2">
-                        <p class="font-mono text-base font-semibold tabular-nums text-white">862</p>
-                        <p class="mt-0.5 text-[10px] text-white/60">Kader</p>
-                    </div>
-                    <div class="px-2">
-                        <p class="font-mono text-base font-semibold tabular-nums text-white">21</p>
+                        <p class="font-mono text-base font-semibold tabular-nums text-white">{{ formatNumber(AGGREGATES.pac) }}</p>
                         <p class="mt-0.5 text-[10px] text-white/60">PAC</p>
                     </div>
                 </div>

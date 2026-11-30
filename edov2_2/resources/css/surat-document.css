@@ -1,0 +1,50 @@
+/* Shared geometry: the editable sheet and the standalone print/export use this layout. */
+.document-sheet {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+    overflow: hidden;
+    overflow: clip;
+    background: white;
+}
+.document-sheet :where(.document-band, .document-body) {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 1px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    color: rgb(15 23 42);
+    font-size: 12pt;
+}
+.document-sheet .document-band { min-height: 0; color: rgb(71 85 105); }
+.document-sheet .document-body { flex: 1 0 0; min-height: 0; isolation: isolate; overflow: visible; }
+.document-sheet p { margin: 0; }
+.document-sheet :is(p, li):empty::before { content: '\200b'; }
+.document-sheet :is(h1, h2, h3, h4, h5, h6) { margin: 0; font-weight: 700; }
+.document-sheet h1 { font-size: 22pt; line-height: 1.2; }
+.document-sheet h2 { font-size: 17pt; line-height: 1.25; }
+.document-sheet h3 { font-size: 14pt; line-height: 1.3; }
+.document-sheet :is(ul, ol) { margin: 0; padding: 0 0 0 1.5em; }
+.document-sheet ul { list-style: disc; }
+.document-sheet ol { list-style: decimal; }
+.document-sheet blockquote { margin: 0; padding: 0 0 0 1em; border-left: 3px solid rgb(203 213 225); color: rgb(71 85 105); }
+.document-sheet a { color: rgb(var(--brand-deep, 22 101 52)); text-decoration: underline; }
+.document-sheet img { display: block; max-width: 100%; height: auto; vertical-align: middle; }
+.document-sheet .image-left { float: left; margin: .2em 1em .7em 0; }
+.document-sheet .image-right { float: right; margin: .2em 0 .7em 1em; }
+.document-sheet .image-square { float: left; margin: .2em .65em .4em 0; }
+.document-sheet .image-square[data-wrap-side="right"] { float: right; margin: .2em 0 .4em .65em; }
+.document-sheet .image-center { display: block; margin: .75em auto; }
+.document-sheet .image-top-bottom { display: block; clear: both; margin: .65em auto; }
+.document-sheet .image-inline { display: inline-block; vertical-align: top; margin: 0 .35em .15em; }
+.document-sheet .editor-tab { display: inline-block; height: 0; vertical-align: baseline; overflow: hidden; white-space: nowrap; }
+.document-sheet .image-behind { position: absolute; z-index: -1; }
+.document-sheet .image-front { position: absolute; z-index: 5; }
+.document-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; text-indent: 0; }
+.document-sheet :is(th, td) { border: 1px solid rgb(203 213 225); padding: 6px 8px; vertical-align: top; text-align: inherit; }
+.document-sheet th { background: rgb(241 245 249); font-weight: 700; }
+.document-sheet hr { height: 0; margin: 0; border: 0; border-top: 1px solid; }
+.document-sheet [data-manual-break] { display: none !important; }

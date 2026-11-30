@@ -1,5 +1,4 @@
 <script setup>
-import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import SectionHeading from '@/Components/Public/SectionHeading.vue';
@@ -9,13 +8,22 @@ import QuoteCard from '@/Components/Public/QuoteCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ProgressBar from '@/Components/ProgressBar.vue';
 import { publicFeatures, publicQuotes, publicStats } from '@/data/public';
-import { dashboard } from '@/stores/dashboard';
+import { seedPrograms, statistikEventContoh } from '@/data/kaderisasi';
 import { showToast } from '@/composables/useToast';
 import { formatLongDate } from '@/utils/format';
+import { judulKegiatan, totalKuota } from '@/utils/kaderisasi';
 
 defineOptions({ layout: PublicLayout, inheritAttrs: false });
 
-const programs = computed(() => dashboard.programs.slice(0, 3));
+// Kartu publik adalah cuplikan contoh, bukan proyeksi peserta dan berkas sesi admin.
+const programs = seedPrograms.slice(0, 3).map((program) => ({
+    id: program.id,
+    nama: program.nama,
+    judul: judulKegiatan(program),
+    tanggal: program.tanggal,
+    kuota: totalKuota(program),
+    ...statistikEventContoh[program.id],
+}));
 
 function handleFeature(feature) {
     if (feature.action === 'login') {
@@ -110,7 +118,7 @@ function percentage(program) {
                 </div>
             </div>
 
-            <div v-reveal class="card mt-12 grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4">
+            <div v-reveal class="card mt-12 grid grid-cols-1 gap-px overflow-hidden bg-line sm:grid-cols-3">
                 <div v-for="stat in publicStats" :key="stat.label" class="flex items-center gap-3 bg-surface p-5">
                     <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
                         <i :class="['ph-light text-lg', stat.icon]" aria-hidden="true"></i>
@@ -128,7 +136,7 @@ function percentage(program) {
             <SectionHeading
                 eyebrow="Pengkaderan"
                 title="Program kaderisasi terdekat"
-                description="Ikuti jenjang pendidikan dan pelatihan kader PC IPNU & IPPNU Trenggalek."
+                description="Ikuti pendidikan dan pelatihan anggota PC IPNU &amp; IPPNU Trenggalek."
                 icon="ph-graduation-cap"
             >
                 <template #actions>
@@ -153,11 +161,11 @@ function percentage(program) {
                     </div>
                     <h3 class="mt-4 text-sm font-bold">{{ program.nama }}</h3>
                     <p class="mt-1 text-xs leading-relaxed text-muted">
-                        {{ program.fullName || program.jenjang || 'Program kaderisasi' }} · {{ formatLongDate(program.tanggal) }}
+                        {{ program.judul }} · {{ formatLongDate(program.tanggal) }}
                     </p>
                     <div class="mt-auto pt-5">
                         <div class="flex items-center justify-between text-xs">
-                            <span class="text-muted">Peserta</span>
+                            <span class="text-muted">Peserta · data contoh</span>
                             <span class="font-mono font-semibold tabular-nums">{{ program.peserta }}/{{ program.kuota }}</span>
                         </div>
                         <div class="mt-2">

@@ -217,71 +217,7 @@ export const seedJenisJabatan = [
     },
 ];
 
-const village = (id, parentId, code, name) => ({
-    id,
-    parentId,
-    kode: code,
-    tingkat: 'desa',
-    nama: name,
-});
-
-export const seedAlamat = [
-    { id: 'addr-35', parentId: null, kode: '35', tingkat: 'provinsi', nama: 'Jawa Timur' },
-
-    { id: 'addr-3503', parentId: 'addr-35', kode: '3503', tingkat: 'kabupaten', nama: 'Kab. Trenggalek' },
-    { id: 'addr-350301', parentId: 'addr-3503', kode: '350301', tingkat: 'kecamatan', nama: 'Kec. Trenggalek' },
-    village('addr-3503012001', 'addr-350301', '3503012001', 'Desa Sumbergedong, Trenggalek'),
-    village('addr-3503012002', 'addr-350301', '3503012002', 'Desa Tamanan, Trenggalek'),
-    { id: 'addr-350302', parentId: 'addr-3503', kode: '350302', tingkat: 'kecamatan', nama: 'Kec. Pogalan' },
-    village('addr-3503022001', 'addr-350302', '3503022001', 'Desa Ngantru, Pogalan'),
-    village('addr-3503022002', 'addr-350302', '3503022002', 'Desa Bendorejo, Pogalan'),
-    { id: 'addr-350303', parentId: 'addr-3503', kode: '350303', tingkat: 'kecamatan', nama: 'Kec. Karangan' },
-    village('addr-3503032001', 'addr-350303', '3503032001', 'Desa Karangan, Karangan'),
-    village('addr-3503032002', 'addr-350303', '3503032002', 'Desa Jatiprahu, Karangan'),
-    { id: 'addr-350304', parentId: 'addr-3503', kode: '350304', tingkat: 'kecamatan', nama: 'Kec. Watulimo' },
-    village('addr-3503042001', 'addr-350304', '3503042001', 'Desa Prigi, Watulimo'),
-    village('addr-3503042002', 'addr-350304', '3503042002', 'Desa Karanggandu, Watulimo'),
-    { id: 'addr-350305', parentId: 'addr-3503', kode: '350305', tingkat: 'kecamatan', nama: 'Kec. Panggul' },
-    village('addr-3503052001', 'addr-350305', '3503052001', 'Desa Panggul, Panggul'),
-    { id: 'addr-350306', parentId: 'addr-3503', kode: '350306', tingkat: 'kecamatan', nama: 'Kec. Pule' },
-    village('addr-3503062001', 'addr-350306', '3503062001', 'Desa Pule, Pule'),
-    { id: 'addr-350307', parentId: 'addr-3503', kode: '350307', tingkat: 'kecamatan', nama: 'Kec. Durenan' },
-    village('addr-3503072001', 'addr-350307', '3503072001', 'Desa Durenan, Durenan'),
-    { id: 'addr-350308', parentId: 'addr-3503', kode: '350308', tingkat: 'kecamatan', nama: 'Kec. Gandusari' },
-    village('addr-3503082001', 'addr-350308', '3503082001', 'Desa Gandusari, Gandusari'),
-    { id: 'addr-350309', parentId: 'addr-3503', kode: '350309', tingkat: 'kecamatan', nama: 'Kec. Kampak' },
-    village('addr-3503092001', 'addr-350309', '3503092001', 'Desa Kampak, Kampak'),
-    { id: 'addr-350310', parentId: 'addr-3503', kode: '350310', tingkat: 'kecamatan', nama: 'Kec. Bendungan' },
-    village('addr-3503102001', 'addr-350310', '3503102001', 'Desa Bendungan, Bendungan'),
-    { id: 'addr-350311', parentId: 'addr-3503', kode: '350311', tingkat: 'kecamatan', nama: 'Kec. Munjungan' },
-    village('addr-3503112001', 'addr-350311', '3503112001', 'Desa Munjungan, Munjungan'),
-    { id: 'addr-350312', parentId: 'addr-3503', kode: '350312', tingkat: 'kecamatan', nama: 'Kec. Suruh' },
-    village('addr-3503122001', 'addr-350312', '3503122001', 'Desa Suruh, Suruh'),
-    { id: 'addr-350313', parentId: 'addr-3503', kode: '350313', tingkat: 'kecamatan', nama: 'Kec. Tugu' },
-    village('addr-3503132001', 'addr-350313', '3503132001', 'Desa Tugu, Tugu'),
-    { id: 'addr-350314', parentId: 'addr-3503', kode: '350314', tingkat: 'kecamatan', nama: 'Kec. Dongko' },
-    village('addr-3503142001', 'addr-350314', '3503142001', 'Desa Dongko, Dongko'),
-
-    { id: 'addr-3573', parentId: 'addr-35', kode: '3573', tingkat: 'kabupaten', nama: 'Kota Malang' },
-    { id: 'addr-357301', parentId: 'addr-3573', kode: '357301', tingkat: 'kecamatan', nama: 'Kec. Klojen' },
-    village('addr-3573011001', 'addr-357301', '3573011001', 'Kel. Klojen, Klojen'),
-    village('addr-3573011002', 'addr-357301', '3573011002', 'Kel. Rampal Celaket, Klojen'),
-    { id: 'addr-357302', parentId: 'addr-3573', kode: '357302', tingkat: 'kecamatan', nama: 'Kec. Lowokwaru' },
-    village('addr-3573021001', 'addr-357302', '3573021001', 'Kel. Tulusrejo, Lowokwaru'),
-    village('addr-3573021002', 'addr-357302', '3573021002', 'Kel. Mojolangu, Lowokwaru'),
-
-    { id: 'addr-3578', parentId: 'addr-35', kode: '3578', tingkat: 'kabupaten', nama: 'Kota Surabaya' },
-    { id: 'addr-357801', parentId: 'addr-3578', kode: '357801', tingkat: 'kecamatan', nama: 'Kec. Gubeng' },
-    village('addr-3578011001', 'addr-357801', '3578011001', 'Kel. Airlangga, Gubeng'),
-    village('addr-3578011002', 'addr-357801', '3578011002', 'Kel. Gubeng, Gubeng'),
-    { id: 'addr-357802', parentId: 'addr-3578', kode: '357802', tingkat: 'kecamatan', nama: 'Kec. Tegalsari' },
-    village('addr-3578021001', 'addr-357802', '3578021001', 'Kel. Tegalsari, Tegalsari'),
-
-    { id: 'addr-3509', parentId: 'addr-35', kode: '3509', tingkat: 'kabupaten', nama: 'Kota Jember' },
-    { id: 'addr-350901', parentId: 'addr-3509', kode: '350901', tingkat: 'kecamatan', nama: 'Kec. Kaliwates' },
-    village('addr-3509012001', 'addr-350901', '3509012001', 'Desa Kaliwates, Kaliwates'),
-    village('addr-3509012002', 'addr-350901', '3509012002', 'Desa Mangli, Kaliwates'),
-];
+export { default as seedAlamat } from '../../data/alamat.json';
 
 export const ADDRESS_LEVELS = [
     { value: 'provinsi', label: 'Provinsi' },

@@ -26,8 +26,8 @@ defineEmits(['close']);
                     :key="row.label"
                     class="flex items-start justify-between gap-4 border-b border-line pb-2 last:border-0 last:pb-0"
                 >
-                    <dt class="text-xs font-semibold text-muted">{{ row.label }}</dt>
-                    <dd class="text-right text-xs font-medium">{{ row.value }}</dd>
+                    <dt class="w-28 shrink-0 text-xs font-semibold text-muted">{{ row.label }}</dt>
+                    <dd class="min-w-0 whitespace-pre-wrap break-words text-right text-xs font-medium">{{ row.value }}</dd>
                 </div>
             </dl>
 

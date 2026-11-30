@@ -6,7 +6,7 @@ defineOptions({ inheritAttrs: false });
 </script>
 
 <template>
-    <div class="relative min-h-dvh overflow-hidden bg-[#050d1f] font-sans antialiased">
+    <div class="relative min-h-dvh overflow-hidden cover-deep font-sans antialiased">
         <!-- Atmosfer -->
         <div
             class="pointer-events-none fixed inset-0"
@@ -14,7 +14,7 @@ defineOptions({ inheritAttrs: false });
             style="background:
                 radial-gradient(48rem 32rem at 50% -8%, rgba(37, 99, 235, 0.32), transparent 62%),
                 radial-gradient(36rem 28rem at 108% 108%, rgba(34, 211, 238, 0.12), transparent 60%),
-                linear-gradient(160deg, #050d1f 0%, #071b3a 52%, #0b2a5e 100%);"
+                linear-gradient(160deg, rgb(var(--cover-deep)) 0%, rgb(var(--cover-mid)) 52%, rgb(var(--cover-royal)) 100%);"
         ></div>
 
         <div

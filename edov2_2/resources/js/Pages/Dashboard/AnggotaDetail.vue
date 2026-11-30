@@ -1,48 +1,43 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import LevelBadge from '@/Components/LevelBadge.vue';
 import OrgBadge from '@/Components/OrgBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
-import ProgressBar from '@/Components/ProgressBar.vue';
+import DetailTabBar from '@/Components/DetailTabBar.vue';
+import EmptyState from '@/Components/EmptyState.vue';
 import AnggotaBiodataForm from '@/Components/AnggotaBiodataForm.vue';
+import AnggotaKontak from '@/Components/AnggotaKontak.vue';
+import AnggotaPendidikan from '@/Components/AnggotaPendidikan.vue';
+import AnggotaPengkaderan from '@/Components/AnggotaPengkaderan.vue';
+import KtaPreview from '@/Components/KtaPreview.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import KeanggotaanFormModal from '@/Components/KeanggotaanFormModal.vue';
-import { anggotaById, dashboard, detachJabatan, periodeById, pimpinanById, updatePimpinan } from '@/stores/dashboard';
-import { formatDate, initials } from '@/utils/format';
+import { anggotaById, dashboard, detachJabatan, jenisJabatanById, pendidikanAnggota, periodeById, pimpinanById, ringkasanAnggota } from '@/stores/dashboard';
+import { useQueryTab } from '@/composables/usePageQuery';
+import { initials } from '@/utils/format';
+import { labelPeriode, labelStatusKeanggotaan, rentangPeriode } from '@/utils/pimpinan';
 import { showToast } from '@/composables/useToast';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const page = usePage();
-const id = computed(() =>
-    (page.url || '').split('?')[0].replace(/\/+$/, '').split('/').pop(),
-);
-const item = computed(() => dashboard.anggota.find((row) => row.id === id.value) ?? null);
+const props = defineProps({
+    id: { type: String, default: null },
+});
+const item = computed(() => anggotaById(props.id));
+const id = computed(() => item.value?.id ?? null);
+const ringkasan = computed(() => item.value ? ringkasanAnggota(item.value) : null);
+const nickname = computed(() => item.value?.nama.split(/\s+/)[0] ?? '');
+const pageTitle = 'Detail Anggota';
 
-const tab = ref('biodata');
 const tabs = [
-    { key: 'biodata', label: 'Biodata' },
-    { key: 'pendidikan', label: 'Pendidikan' },
-    { key: 'jabatan', label: 'Keanggotaan' },
-    { key: 'pimpinan', label: 'Pimpinan' },
+    { key: 'biodata', label: 'Biodata', icon: 'ph-user' },
+    { key: 'pendidikan', label: 'Pendidikan', icon: 'ph-student' },
+    { key: 'keanggotaan', label: 'Keanggotaan', icon: 'ph-users-three' },
+    { key: 'pengkaderan', label: 'Pengkaderan', icon: 'ph-graduation-cap' },
+    { key: 'kta', label: 'KTA', icon: 'ph-identification-badge' },
 ];
-
-function setTab(event, index) {
-    tab.value = tabs[index].key;
-
-    nextTick(() => {
-        event.currentTarget?.parentElement
-            ?.querySelectorAll('[role="tab"]')[index]?.focus();
-    });
-}
-
-function cycleTab(event, step) {
-    const index = tabs.findIndex((row) => row.key === tab.value);
-    setTab(event, (index + step + tabs.length) % tabs.length);
-}
-
+const { tab, setTab } = useQueryTab(tabs, { jabatan: 'keanggotaan', pimpinan: 'keanggotaan' });
 
 const membershipOpen = ref(false);
 const editingMembership = ref(null);
@@ -71,25 +66,10 @@ function onMembershipSaved({ item: saved, mode }) {
 
     const pimpinan = pimpinanById(saved.pimpinanId);
 
-    if (mode === 'attached' && pimpinan) {
-        const alreadyMember = dashboard.jabatan.some(
-            (row) =>
-                row.id !== saved.id &&
-                row.anggotaId === saved.anggotaId &&
-                row.pimpinanId === saved.pimpinanId,
-        );
-
-        if (!alreadyMember) {
-            updatePimpinan(pimpinan.id, {
-                members: Number(pimpinan.members ?? 0) + 1,
-            });
-        }
-    }
-
     showToast(
         mode === 'attached'
-            ? `Keanggotaan pada ${pimpinan?.nama ?? 'pimpinan'} berhasil ditambahkan.`
-            : 'Keanggotaan berhasil diperbarui.',
+            ? `Keanggotaan pada ${pimpinan?.nama ?? 'pimpinan'} menunggu konfirmasi.`
+            : 'Jabatan keanggotaan berhasil diperbarui.',
     );
 }
 
@@ -98,27 +78,15 @@ function confirmDeleteMembership() {
 
     const pimpinan = pimpinanById(deletingMembership.value.pimpinanId);
     const detachingId = deletingMembership.value.id;
-    const remainingRoles = dashboard.jabatan.some(
-        (row) =>
-            row.id !== detachingId &&
-            row.anggotaId === deletingMembership.value.anggotaId &&
-            row.pimpinanId === deletingMembership.value.pimpinanId,
-    );
-    detachJabatan(detachingId);
-
-    if (pimpinan && !remainingRoles) {
-        updatePimpinan(pimpinan.id, {
-            members: Math.max(0, Number(pimpinan.members ?? 0) - 1),
-        });
-    }
-
     deletingMembership.value = null;
+    if (!detachJabatan(detachingId)) {
+        showToast('Keanggotaan tidak dapat dilepas.', 'error');
+        return;
+    }
     showToast(`Keanggotaan pada ${pimpinan?.nama ?? 'pimpinan'} dilepas.`);
 }
 
-const education = computed(() =>
-    dashboard.pendidikan.filter((row) => row.anggotaId === id.value),
-);
+const education = computed(() => pendidikanAnggota(id.value));
 
 const positions = computed(() =>
     dashboard.jabatan
@@ -127,38 +95,29 @@ const positions = computed(() =>
             ...row,
             pimpinan: pimpinanById(row.pimpinanId),
             periode: periodeById(row.periodeId),
+            role: jenisJabatanById(row.roleId),
         })),
 );
 
-const pimpinanHistory = computed(() => {
-    const map = new Map();
-
-    positions.value.forEach((row) => {
-        if (row.pimpinan) map.set(row.pimpinan.id, row.pimpinan);
-    });
-
-    return [...map.values()];
-});
-
+const pimpinanCount = computed(() => new Set(positions.value.filter((row) => row.pimpinan).map((row) => row.pimpinanId)).size);
 
 </script>
 
 <template>
-    <Head :title="item ? `${item.nama} · EDO v2` : 'Detail Anggota · EDO v2'" />
+    <Head :title="`${item?.nama ?? pageTitle} · EDO v2`" />
 
-    <div v-if="item">
+    <div v-if="item" :key="item.id">
         <div class="flex flex-wrap items-center gap-2">
             <Link href="/dashboard/anggota" class="btn-ghost btn-sm min-h-11">
                 <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>
                 Kembali
             </Link>
-            <h1 class="text-sm font-semibold md:hidden">Detail Anggota</h1>
-            <span class="hidden truncate text-xs text-muted md:inline">Detail anggota</span>
+            <p class="text-sm font-semibold md:text-xs md:text-muted">{{ pageTitle }}</p>
         </div>
 
         <!-- Hero -->
         <div class="card mt-4 overflow-hidden">
-            <div class="relative bg-gradient-to-br from-[#06172f] via-[#0a2858] to-[#1e3a8a] p-6 text-white sm:p-8">
+            <div class="relative cover-gradient p-6 text-white sm:p-8">
                 <div class="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-brand/25 blur-3xl" aria-hidden="true"></div>
 
                 <div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center">
@@ -169,15 +128,11 @@ const pimpinanHistory = computed(() => {
 
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <OrgBadge :org="item.org" />
-                            <StatusBadge :status="item.status" />
-                            <span class="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white/70">
-                                {{ item.jenjang }}
-                            </span>
+                            <OrgBadge v-if="ringkasan.banom" :org="ringkasan.banom" />
                         </div>
                         <h2 class="mt-2 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">{{ item.nama }}</h2>
                         <p class="mt-1 text-xs text-white/75">
-                            {{ item.nickname }} · {{ item.nia }} · PAC {{ item.pac }}
+                            {{ nickname }} · {{ ringkasan.nia ?? 'Belum ada NIA' }}<span v-if="ringkasan.kecamatan"> · {{ ringkasan.kecamatan.nama }}</span>
                         </p>
                     </div>
                 </div>
@@ -194,147 +149,87 @@ const pimpinanHistory = computed(() => {
                 </div>
                 <div class="stat-tile">
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Pimpinan</p>
-                    <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ pimpinanHistory.length }}</p>
+                    <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ pimpinanCount }}</p>
                 </div>
                 <div class="stat-tile">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Progres</p>
-                    <div class="mt-2 flex items-center gap-2">
-                        <ProgressBar :value="item.progress" class="flex-1" />
-                        <span class="font-mono text-xs font-semibold">{{ item.progress }}%</span>
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Tahun masuk</p>
+                    <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ item.joined ?? '—' }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4 overflow-hidden">
+            <DetailTabBar :tabs="tabs" :active="tab" :label="pageTitle" @change="setTab" />
+
+            <div class="p-5 sm:p-6">
+                <div v-show="tab === 'biodata'" id="panel-biodata" role="tabpanel" aria-labelledby="tab-biodata" tabindex="0">
+                    <div class="mb-4">
+                        <h2 class="text-sm font-bold">Biodata Anggota</h2>
+                        <p class="mt-1 text-xs text-muted">Perbarui identitas dan domisili. Nomor anggota dan keanggotaan dikelola terpisah.</p>
                     </div>
+                    <AnggotaKontak :anggota-id="item.id" class="mb-5 border-b border-line pb-5" />
+                    <AnggotaBiodataForm :item="item" />
                 </div>
-            </div>
-        </div>
 
-        <!-- Tabs -->
-        <div class="mt-4 flex flex-wrap items-center gap-1 rounded-xl bg-elevated p-1" role="tablist" aria-label="Detail anggota">
-            <button
-                v-for="itemTab in tabs"
-                :id="`tab-${itemTab.key}`"
-                :key="itemTab.key"
-                role="tab"
-                :aria-selected="tab === itemTab.key"
-                :aria-controls="`panel-${itemTab.key}`"
-                :tabindex="tab === itemTab.key ? 0 : -1"
-                :class="[
-                    'inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2.5 text-xs font-bold transition sm:px-4',
-                    tab === itemTab.key ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
-                ]"
-                @click="tab = itemTab.key"
-                @keydown.right.prevent="cycleTab($event, 1)"
-                @keydown.left.prevent="cycleTab($event, -1)"
-                @keydown.home.prevent="setTab($event, 0)"
-                @keydown.end.prevent="setTab($event, tabs.length - 1)"
-            >
-                {{ itemTab.label }}
-            </button>
-        </div>
-
-        <!-- Biodata -->
-        <div v-show="tab === 'biodata'" id="panel-biodata" role="tabpanel" aria-labelledby="tab-biodata" tabindex="0" class="card mt-4 p-5 sm:p-6">
-            <div class="mb-5">
-                <h2 class="text-sm font-bold">Biodata Anggota</h2>
-                <p class="mt-1 text-xs text-muted">Perbarui data induk, domisili, dan profil anggota.</p>
-            </div>
-            <AnggotaBiodataForm :item="item" />
-        </div>
-
-        <!-- Pendidikan -->
-        <div v-if="tab === 'pendidikan'" id="panel-pendidikan" role="tabpanel" aria-labelledby="tab-pendidikan" tabindex="0" class="card mt-4 p-5 sm:p-6">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-sm font-bold">Riwayat Pendidikan</h2>
-                    <p class="mt-1 text-xs text-muted">Pendidikan formal dan pesantren.</p>
+                <div v-show="tab === 'pendidikan'" id="panel-pendidikan" role="tabpanel" aria-labelledby="tab-pendidikan" tabindex="0">
+                    <AnggotaPendidikan :anggota-id="item.id" />
                 </div>
-                <span class="badge bg-brand-soft text-brand">{{ education.length }} data</span>
-            </div>
 
-            <div v-if="education.length" class="mt-4 space-y-3">
-                <article v-for="row in education" :key="row.id" class="rounded-xl border border-line p-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="badge bg-brand-soft text-brand">{{ row.jenjang }}</span>
-                            <p class="text-sm font-bold">{{ row.institusi }}</p>
+                <div v-show="tab === 'keanggotaan'" id="panel-keanggotaan" role="tabpanel" aria-labelledby="tab-keanggotaan" tabindex="0">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold">Riwayat Keanggotaan</h2>
+                            <p class="mt-1 text-xs text-muted">Pimpinan, jabatan, dan periode yang pernah/sedang diikuti.</p>
                         </div>
-                        <StatusBadge :status="row.status" />
-                    </div>
-                    <p class="mt-1 text-xs text-muted">{{ row.jurusan || '—' }} · {{ row.tahunMulai }}–{{ row.tahunSelesai }}</p>
-                    <p class="mt-1 text-[11px] text-muted">{{ row.alamat }}</p>
-                </article>
-            </div>
-            <p v-else class="mt-4 rounded-xl bg-elevated p-4 text-xs text-muted">Belum ada riwayat pendidikan.</p>
-        </div>
-
-        <!-- Jabatan -->
-        <div v-if="tab === 'jabatan'" id="panel-jabatan" role="tabpanel" aria-labelledby="tab-jabatan" tabindex="0" class="card mt-4 p-5 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-sm font-bold">Riwayat Keanggotaan</h2>
-                    <p class="mt-1 text-xs text-muted">Pimpinan, jabatan, dan periode yang pernah/sedang diikuti.</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <button class="btn-primary min-h-11" @click="openCreateMembership">
-                        <i class="ph-light ph-plus" aria-hidden="true"></i>
-                        Tambah
-                    </button>
-                </div>
-            </div>
-
-            <div v-if="positions.length" class="mt-4 space-y-2">
-                <div v-for="row in positions" :key="row.id" class="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-center">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="badge bg-brand-soft text-brand">{{ row.nama }}</span>
-                            <Link :href="`/dashboard/pimpinan/${row.pimpinanId}`" class="text-sm font-semibold hover:text-brand">
-                                {{ row.pimpinan?.nama ?? '—' }}
-                            </Link>
-                        </div>
-                        <p class="mt-1 text-[11px] text-muted">
-                            {{ row.periode?.nama ?? '—' }} · {{ row.mulai ? formatDate(row.mulai) : '—' }} – {{ row.selesai ? formatDate(row.selesai) : '—' }}
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 sm:justify-end">
-                        <StatusBadge :status="row.status" />
-                        <button class="icon-btn-sm h-11 w-11" :aria-label="`Ubah keanggotaan di ${row.pimpinan?.nama ?? 'pimpinan'}`" title="Ubah keanggotaan" @click="openEditMembership(row)">
-                            <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
-                        </button>
-                        <button class="icon-btn-sm h-11 w-11 hover:text-danger" :aria-label="`Lepas keanggotaan di ${row.pimpinan?.nama ?? 'pimpinan'}`" title="Lepas keanggotaan" @click="deletingMembership = row">
-                            <i class="ph-light ph-trash" aria-hidden="true"></i>
+                        <button class="btn-primary min-h-11" @click="openCreateMembership">
+                            <i class="ph-light ph-plus" aria-hidden="true"></i>
+                            Tambah Keanggotaan
                         </button>
                     </div>
+
+                    <div v-if="positions.length" class="mt-4 space-y-2">
+                        <div v-for="row in positions" :key="row.id" class="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-center">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="badge bg-brand-soft text-brand">{{ row.role?.nama ?? '—' }}</span>
+                                    <Link :href="`/dashboard/pimpinan/${row.pimpinanId}?period=${encodeURIComponent(row.periodeId)}&tab=keanggotaan`" class="text-sm font-semibold hover:text-brand">
+                                        {{ row.pimpinan?.nama ?? '—' }}
+                                    </Link>
+                                </div>
+                                <p class="mt-1 text-[11px] text-muted">
+                                    {{ labelPeriode(row.periode) }} · {{ rentangPeriode(row.periode) }}
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                                <StatusBadge :status="labelStatusKeanggotaan(row.status)" />
+                                <button class="icon-btn-sm h-11 w-11" :aria-label="`Ubah jabatan di ${row.pimpinan?.nama ?? 'pimpinan'}`" title="Ubah jabatan" @click="openEditMembership(row)">
+                                    <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                </button>
+                                <button class="icon-btn-sm h-11 w-11 hover:text-danger" :aria-label="`Lepas keanggotaan di ${row.pimpinan?.nama ?? 'pimpinan'}`" title="Lepas keanggotaan" @click="deletingMembership = row">
+                                    <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <EmptyState v-else class="mt-4" icon="ph-users-three" title="Belum ada keanggotaan" description="Tambahkan jabatan untuk menghubungkan anggota dengan pimpinan." />
+                </div>
+
+                <div v-show="tab === 'pengkaderan'" id="panel-pengkaderan" role="tabpanel" aria-labelledby="tab-pengkaderan" tabindex="0">
+                    <AnggotaPengkaderan :anggota-id="item.id" />
+                </div>
+
+                <div v-show="tab === 'kta'" id="panel-kta" role="tabpanel" aria-labelledby="tab-kta" tabindex="0">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold">Kartu Tanda Anggota</h2>
+                            <p class="mt-1 text-xs text-muted">Pratinjau mengikuti NIA anggota. Pengajuan dan penerbitan resmi belum tersedia.</p>
+                        </div>
+                        <Link v-if="ringkasan.nia" :href="`/dashboard/kta?anggota=${encodeURIComponent(item.id)}`" class="btn-secondary min-h-11">Buka Layanan KTA</Link>
+                    </div>
+                    <KtaPreview v-if="ringkasan.nia" class="mt-4 max-w-lg" :member="{ ...item, ...ringkasan }" />
+                    <EmptyState v-else class="mt-4" icon="ph-identification-badge" title="Belum ada NIA" description="KTA tidak dipratinjau sebelum anggota memiliki nomor anggota." />
                 </div>
             </div>
-            <p v-else class="mt-4 rounded-xl bg-elevated p-4 text-xs text-muted">Belum ada riwayat keanggotaan. Tambahkan jabatan untuk menghubungkan anggota dengan pimpinan.</p>
-        </div>
-
-        <!-- Pimpinan -->
-        <div v-if="tab === 'pimpinan'" id="panel-pimpinan" role="tabpanel" aria-labelledby="tab-pimpinan" tabindex="0" class="card mt-4 p-5 sm:p-6">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-sm font-bold">Pimpinan Terkait</h2>
-                    <p class="mt-1 text-xs text-muted">Pimpinan tempat anggota pernah/sedang menjabat.</p>
-                </div>
-                <span class="badge bg-brand-soft text-brand">{{ pimpinanHistory.length }} pimpinan</span>
-            </div>
-
-            <div v-if="pimpinanHistory.length" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Link
-                    v-for="pimpinan in pimpinanHistory"
-                    :key="pimpinan.id"
-                    :href="`/dashboard/pimpinan/${pimpinan.id}`"
-                    class="card card-lift flex items-center gap-3 p-4"
-                >
-                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
-                        <i class="ph-light ph-identification-card text-lg" aria-hidden="true"></i>
-                    </span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm font-semibold">{{ pimpinan.nama }}</span>
-                        <span class="block truncate text-[11px] text-muted">{{ pimpinan.level }} · {{ pimpinan.org }} · {{ pimpinan.region }}</span>
-                    </span>
-                    <LevelBadge :level="pimpinan.level" />
-                </Link>
-            </div>
-            <p v-else class="mt-4 rounded-xl bg-elevated p-4 text-xs text-muted">Belum terhubung dengan pimpinan.</p>
         </div>
 
         <KeanggotaanFormModal
@@ -348,7 +243,7 @@ const pimpinanHistory = computed(() => {
             :open="!!deletingMembership"
             title="Lepas Keanggotaan"
             confirm-label="Lepas"
-            :message="`Lepas keanggotaan di ${deletingMembership?.pimpinan?.nama ?? 'pimpinan'}? Relasi jabatan dan periode pada baris ini akan dihapus.`"
+            :message="`Lepas keanggotaan di ${deletingMembership?.pimpinan?.nama ?? 'pimpinan'}? Hanya keanggotaan pada periode ini yang dilepas.`"
             @close="deletingMembership = null"
             @confirm="confirmDeleteMembership"
         />

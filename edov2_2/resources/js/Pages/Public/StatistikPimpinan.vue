@@ -161,7 +161,7 @@ function resetFilters() {
             <div>
                 <h2 class="text-xl font-semibold tracking-[-0.025em]">Checklist Kelengkapan</h2>
                 <p class="mt-1 text-xs text-muted">
-                    Seluruh PAC ditampilkan. Buka baris PAC untuk memuat PR dan PK sesuai banomnya.
+                    Buka baris PAC untuk melihat PR dan PK yang tertaut melalui data wilayah dan banom contoh. Angka ringkasan tetap menggunakan cuplikan statistik.
                 </p>
             </div>
             <span class="badge bg-brand-soft text-brand">{{ filteredPacs.length }} PAC</span>

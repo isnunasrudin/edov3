@@ -1,411 +1,238 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import NavigationSplashLink from '@/Components/NavigationSplashLink.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import SuratFormModal from '@/Components/SuratFormModal.vue';
 import DetailModal from '@/Components/DetailModal.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
-import { dashboard, deleteSurat } from '@/stores/dashboard';
-import { downloadCSV, downloadSurat } from '@/utils/export';
+import { persuratan, pimpinanById } from '@/stores/dashboard';
+import { downloadCSV, downloadFile } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatDate, formatLongDate, readQuery } from '@/utils/format';
+import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH, STATUS_SURAT, kodeArsipSurat, labelKodeSurat } from '@/utils/persuratan';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
-
+const props = defineProps({ jenis: { type: String, required: true } });
+const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
 const page = usePage();
 const query = ref(readQuery(page.url));
-const initialJenis = readQuery(page.url, 'jenis');
-const tab = ref(initialJenis === 'keluar' ? 'keluar' : 'masuk');
-const status = ref('semua');
+const status = ref('');
+const kode = ref('');
 const currentPage = ref(1);
-const pageSize = 6;
-
-const suratModalOpen = ref(false);
+const pageSize = 8;
+const editorOpen = ref(false);
 const editingSurat = ref(null);
 const deletingSurat = ref(null);
 const selectedSurat = ref(null);
-const selectedIds = ref([]);
 
-watch(
-    () => page.url,
-    (url) => {
-        query.value = readQuery(url);
-        const jenis = readQuery(url, 'jenis');
-        if (jenis === 'masuk' || jenis === 'keluar') tab.value = jenis;
-        currentPage.value = 1;
-    },
+const arsip = computed(() => persuratan.arsip.filter((row) => row.jenis === props.jenis));
+const pilihanKode = computed(() => [...new Set(arsip.value.map(kodeArsipSurat).filter(Boolean))].sort());
+const filtered = computed(() => arsip.value
+    .filter((row) => (!status.value || row.status === status.value) && (!kode.value || kodeArsipSurat(row) === kode.value))
+    .filter((row) => persuratan.cocokArsip(row, query.value))
+    .sort((a, b) => b.tanggalArsip.localeCompare(a.tanggalArsip)),
 );
-
-watch([query, tab, status], () => {
-    currentPage.value = 1;
-});
-
-const filtered = computed(() => {
-    const term = query.value.toLowerCase().trim();
-
-    return dashboard.surat
-        .filter((surat) => surat.jenis === tab.value)
-        .filter((surat) => status.value === 'semua' || surat.status === status.value)
-        .filter(
-            (surat) =>
-                !term ||
-                `${surat.nomor} ${surat.perihal} ${surat.pihak}`.toLowerCase().includes(term),
-        )
-        .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
-});
-
 const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
+const offset = computed(() => (currentPage.value - 1) * pageSize);
+const rows = computed(() => filtered.value.slice(offset.value, offset.value + pageSize));
 
-watch(pages, (value) => {
-    if (currentPage.value > value) currentPage.value = value;
-});
-
-const rows = computed(() => {
-    const start = (currentPage.value - 1) * pageSize;
-    return filtered.value.slice(start, start + pageSize);
-});
-
-const masukCount = computed(() => dashboard.surat.filter((surat) => surat.jenis === 'masuk').length);
-const keluarCount = computed(() => dashboard.surat.filter((surat) => surat.jenis === 'keluar').length);
-
-const allSelected = computed({
-    get: () => rows.value.length > 0 && rows.value.every((row) => selectedIds.value.includes(row.id)),
-    set: (checked) => {
-        if (checked) {
-            const ids = new Set([...selectedIds.value, ...rows.value.map((row) => row.id)]);
-            selectedIds.value = [...ids];
-        } else {
-            selectedIds.value = selectedIds.value.filter(
-                (id) => !rows.value.some((row) => row.id === id),
-            );
-        }
-    },
-});
-
-const detailRows = computed(() => {
-    if (!selectedSurat.value) return [];
-
-    const surat = selectedSurat.value;
-    const pimpinan = surat.pimpinanId
-        ? dashboard.pimpinan.find((item) => item.id === surat.pimpinanId)?.nama
-        : null;
-
-    return [
-        { label: 'Jenis', value: surat.jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar' },
-        { label: 'Nomor', value: surat.nomor },
-        { label: 'Perihal', value: surat.perihal },
-        { label: 'Asal / Tujuan', value: surat.pihak },
-        { label: 'Pimpinan terkait', value: pimpinan ?? '—' },
-        { label: 'Tanggal', value: formatLongDate(surat.tanggal) },
-        { label: 'Status', value: surat.status },
-    ];
-});
-
-const showingFrom = computed(() =>
-    filtered.value.length === 0 ? 0 : (currentPage.value - 1) * pageSize + 1,
-);
-
-const showingTo = computed(() =>
-    Math.min(currentPage.value * pageSize, filtered.value.length),
-);
+watch(() => page.url, (url) => { query.value = readQuery(url); });
+watch([query, status, kode, () => props.jenis], () => { currentPage.value = 1; });
+watch(pilihanKode, (list) => { if (kode.value && !list.includes(kode.value)) kode.value = ''; });
+watch(pages, (count) => { currentPage.value = Math.min(currentPage.value, count); });
 
 function resetFilters() {
     query.value = '';
-    status.value = 'semua';
+    status.value = '';
+    kode.value = '';
     currentPage.value = 1;
-    showToast('Filter persuratan direset.', 'info');
 }
 
-function exportSurat() {
-    const data = [['Jenis', 'Nomor', 'Perihal', 'Asal/Tujuan', 'Tanggal', 'Status']];
-    filtered.value.forEach((surat) =>
-        data.push([surat.jenis, surat.nomor, surat.perihal, surat.pihak, surat.tanggal, surat.status]),
-    );
+function detailSurat(surat) {
+    return [
+        { label: 'Nomor surat', value: surat.nomor },
+        { label: 'Kode indeks', value: labelKodeSurat(surat) },
+        ...(surat.penomoran?.alokasi ?? []).map((row) => ({
+            label: `Seri ${pimpinanById(row.penerbitId)?.org ?? 'penerbit'}`,
+            value: String(row.urut).padStart(row.digit, '0'),
+        })),
+        { label: 'Pengirim', value: persuratan.namaPihak(surat.pengirim) },
+        { label: 'Penerima', value: persuratan.namaPihak(surat.penerima) },
+        { label: 'Tanggal surat', value: formatLongDate(surat.tanggalSurat) || '—' },
+        { label: jenisArsip.value.labelTanggal, value: formatLongDate(surat.tanggalArsip) },
+        { label: 'Status arsip', value: surat.status },
+        { label: 'Kop surat / panitia', value: surat.kop || '—' },
+        { label: 'Keterangan', value: surat.keterangan || '—' },
+        { label: 'Berkas PDF', value: surat.berkas?.name ?? 'Belum ada' },
+    ];
+}
+const detailRows = computed(() => selectedSurat.value ? detailSurat(selectedSurat.value) : []);
 
-    downloadCSV(`arsip-surat-${tab.value}.csv`, data);
+function exportSurat() {
+    const headings = ['Nomor surat', 'Kode indeks', 'Perihal', 'Pengirim', 'Penerima', 'Tanggal surat', jenisArsip.value.labelTanggal, 'Status', 'Kop surat / panitia', 'Keterangan'];
+    const data = filtered.value.map((surat) => [
+        surat.nomor, kodeArsipSurat(surat), surat.perihal, persuratan.namaPihak(surat.pengirim), persuratan.namaPihak(surat.penerima),
+        surat.tanggalSurat, surat.tanggalArsip, surat.status, surat.kop, surat.keterangan,
+    ].map((value) => /^\s*[=+\-@]/.test(value) ? `'${value}` : value));
+    downloadCSV(`arsip-surat-${props.jenis}.csv`, [headings, ...data]);
     showToast('Arsip surat diekspor sebagai CSV.');
 }
 
-function handleDownload(surat) {
-    downloadSurat(surat);
-    showToast('Surat diunduh sebagai file teks.');
+function unduhSurat(surat) {
+    if (surat.berkas) {
+        downloadFile(surat.berkas.name, surat.berkas, 'application/pdf');
+        return;
+    }
+    const text = [jenisArsip.value.label, `Perihal: ${surat.perihal}`, ...detailSurat(surat).map(({ label, value }) => `${label}: ${value}`)].join('\n');
+    downloadFile(`${surat.nomor.replace(/[\\/:*?"<>|]/g, '-')}.txt`, text);
 }
 
-function openCreate() {
-    editingSurat.value = null;
-    suratModalOpen.value = true;
-}
-
-function openEdit(surat) {
+function bukaForm(surat = null) {
     editingSurat.value = surat;
-    suratModalOpen.value = true;
+    editorOpen.value = true;
+}
+
+function tutupForm() {
+    editorOpen.value = false;
+    editingSurat.value = null;
+}
+
+function onSaved() {
+    tutupForm();
+    resetFilters();
 }
 
 function confirmDelete() {
     if (!deletingSurat.value) return;
-
-    deleteSurat(deletingSurat.value.id);
+    persuratan.hapusArsip(deletingSurat.value.id);
     deletingSurat.value = null;
-    selectedSurat.value = null;
-    showToast('Surat berhasil dihapus.', 'success');
-}
-
-function onSaved(item) {
-    tab.value = item.jenis;
-    query.value = '';
-    status.value = 'semua';
-    currentPage.value = 1;
-    suratModalOpen.value = false;
-    editingSurat.value = null;
+    showToast('Surat dihapus dari arsip demo.');
 }
 </script>
 
 <template>
-    <Head title="Persuratan · EDO v2" />
-
+    <Head :title="`${jenisArsip.label} · EDO v2`" />
     <PageHeader
-        eyebrow="Administrasi"
-        title="Persuratan"
-        description="Kelola surat masuk dan keluar, disposisi, serta arsip digital."
-        icon="ph-envelope-simple"
+        eyebrow="Persuratan"
+        :title="jenisArsip.label"
+        :description="jenis === 'masuk' ? 'Catat surat yang diterima beserta pengirim, penerima, dan berkasnya.' : 'Catat surat yang dikirim beserta pengirim, penerima, dan berkasnya.'"
+        :icon="jenisArsip.icon"
     >
         <template #actions>
-            <button class="btn-secondary" @click="exportSurat">
-                <i class="ph-light ph-download-simple text-base" aria-hidden="true"></i>
-                Ekspor CSV
-            </button>
-            <button class="btn-primary group" @click="openCreate">
-                <span>Buat Surat</span>
-                <span class="btn-trail" aria-hidden="true">
-                    <i class="ph-light ph-plus text-sm"></i>
-                </span>
+            <button type="button" class="btn-primary group min-h-11" @click="bukaForm()">
+                Catat {{ jenisArsip.label }}
+                <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
             </button>
         </template>
     </PageHeader>
 
-    <div v-reveal class="card mt-6 overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-            <div class="flex items-center gap-1 rounded-xl bg-elevated p-1" role="tablist" aria-label="Jenis surat">
-                <button
-                    role="tab"
-                    :aria-selected="tab === 'masuk'"
-                    :class="[
-                        'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors',
-                        tab === 'masuk' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
-                    ]"
-                    @click="tab = 'masuk'"
-                >
-                    <i class="ph-light ph-tray text-base" aria-hidden="true"></i>
-                    Surat Masuk
-                    <span class="rounded-md bg-brand-soft px-1.5 font-mono text-[10px] text-brand">{{ masukCount }}</span>
-                </button>
-                <button
-                    role="tab"
-                    :aria-selected="tab === 'keluar'"
-                    :class="[
-                        'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors',
-                        tab === 'keluar' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
-                    ]"
-                    @click="tab = 'keluar'"
-                >
-                    <i class="ph-light ph-paper-plane-tilt text-base" aria-hidden="true"></i>
-                    Surat Keluar
-                    <span class="rounded-md bg-surface px-1.5 font-mono text-[10px] text-muted">{{ keluarCount }}</span>
+    <section v-reveal class="card mt-6 overflow-hidden" aria-label="Arsip surat">
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
+            <div>
+                <h3 class="text-sm font-bold">Arsip {{ jenisArsip.label.toLowerCase() }}</h3>
+                <p class="mt-0.5 text-xs text-muted">{{ arsip.length }} surat tercatat di sesi demo</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <NavigationSplashLink :href="EDITOR_SURAT_BARU_PATH" class="btn-secondary btn-sm min-h-10">
+                    <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Editor Surat Baru
+                </NavigationSplashLink>
+                <NavigationSplashLink :href="EDITOR_SURAT_PATH" class="btn-ghost btn-sm min-h-10">Editor lama</NavigationSplashLink>
+                <button type="button" class="btn-secondary btn-sm min-h-10" :disabled="!filtered.length" @click="exportSurat">
+                    <i class="ph-light ph-download-simple text-base" aria-hidden="true"></i> Ekspor CSV
                 </button>
             </div>
-
-            <p class="text-xs text-muted">
-                Arsip tahun <span class="font-semibold text-ink">2026</span>
-            </p>
         </div>
 
-        <div class="flex flex-col gap-2 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+        <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
             <div class="relative w-full sm:max-w-xs">
-                <label for="filter-surat-q" class="sr-only">Cari surat</label>
-                <i
-                    class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted"
-                    aria-hidden="true"
-                ></i>
-                <input
-                    id="filter-surat-q"
-                    v-model="query"
-                    type="search"
-                    class="input h-9 pl-9"
-                    placeholder="Cari nomor, perihal, pengirim…"
-                    autocomplete="off"
-                />
+                <label for="filter-surat-q" class="sr-only">Cari arsip surat</label>
+                <i class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted" aria-hidden="true"></i>
+                <input id="filter-surat-q" v-model="query" type="search" class="input pl-9" placeholder="Cari nomor, perihal, atau pihak…" autocomplete="off" />
             </div>
-
-            <label for="filter-surat-status" class="sr-only">Filter status surat</label>
-            <select id="filter-surat-status" v-model="status" class="select h-9 w-full sm:w-44">
-                <option value="semua">Semua status</option>
-                <option value="Menunggu">Menunggu</option>
-                <option value="Diproses">Diproses</option>
-                <option value="Selesai">Selesai</option>
+            <label for="filter-surat-kode" class="sr-only">Filter kode indeks</label>
+            <select id="filter-surat-kode" v-model="kode" class="select w-full sm:w-40">
+                <option value="">Semua kode</option>
+                <option v-for="value in pilihanKode" :key="value" :value="value">{{ value }}</option>
             </select>
-
-            <button class="btn-ghost btn-sm sm:ml-auto" @click="resetFilters">
-                <i class="ph-light ph-arrow-counter-clockwise text-base" aria-hidden="true"></i>
-                Reset
+            <label for="filter-surat-status" class="sr-only">Filter status arsip</label>
+            <select id="filter-surat-status" v-model="status" class="select w-full sm:w-36">
+                <option value="">Semua status</option>
+                <option v-for="item in STATUS_SURAT" :key="item" :value="item">{{ item }}</option>
+            </select>
+            <button type="button" class="btn-ghost btn-sm min-h-10 sm:ml-auto" @click="resetFilters">
+                <i class="ph-light ph-arrow-counter-clockwise text-base" aria-hidden="true"></i> Reset
             </button>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="tbl min-w-[720px]">
-                <caption class="sr-only">
-                    Daftar surat masuk dan keluar PC IPNU &amp; IPPNU Trenggalek
-                </caption>
+        <div v-if="rows.length" class="overflow-x-auto" role="region" :aria-label="`Tabel ${jenisArsip.label}`" tabindex="0">
+            <table class="tbl w-full min-w-[940px]">
+                <caption class="sr-only">Arsip {{ jenisArsip.label }}</caption>
                 <thead class="bg-elevated/70">
                     <tr>
-                        <th scope="col" class="th w-10">
-                            <input
-                                v-model="allSelected"
-                                type="checkbox"
-                                class="h-4 w-4 cursor-pointer rounded border-line accent-[rgb(var(--brand))]"
-                                aria-label="Pilih semua surat"
-                            />
-                        </th>
-                        <th scope="col" class="th">Nomor Surat</th>
+                        <th scope="col" class="th">Nomor &amp; kode</th>
                         <th scope="col" class="th">Perihal</th>
-                        <th scope="col" class="th hidden lg:table-cell">Asal / Tujuan</th>
-                        <th scope="col" class="th hidden sm:table-cell">Tanggal</th>
+                        <th scope="col" class="th">Pengirim</th>
+                        <th scope="col" class="th">Penerima</th>
+                        <th scope="col" class="th">{{ jenisArsip.labelTanggal }}</th>
                         <th scope="col" class="th">Status</th>
                         <th scope="col" class="th text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
-                    <template v-if="rows.length">
-                        <tr
-                            v-for="surat in rows"
-                            :key="surat.id"
-                            class="transition-colors hover:bg-elevated/60"
-                        >
-                            <td class="td w-10">
-                                <input
-                                    v-model="selectedIds"
-                                    :value="surat.id"
-                                    type="checkbox"
-                                    class="h-4 w-4 cursor-pointer rounded border-line accent-[rgb(var(--brand))]"
-                                    :aria-label="`Pilih surat ${surat.nomor}`"
-                                />
-                            </td>
-                            <td class="td">
-                                <span class="font-mono text-xs text-muted">{{ surat.nomor }}</span>
-                            </td>
-                            <td class="td">
-                                <p class="font-semibold">{{ surat.perihal }}</p>
-                                <p class="mt-0.5 text-[11px] text-muted lg:hidden">
-                                    {{ surat.jenis === 'masuk' ? 'Pengirim' : 'Tujuan' }}:
-                                    {{ surat.pihak }}
-                                </p>
-                            </td>
-                            <td class="td hidden text-muted lg:table-cell">{{ surat.pihak }}</td>
-                            <td class="td hidden whitespace-nowrap text-muted sm:table-cell">
-                                {{ formatDate(surat.tanggal) }}
-                            </td>
-                            <td class="td"><StatusBadge :status="surat.status" /></td>
-                            <td class="td text-right">
-                                <div class="flex items-center justify-end gap-1">
-                                    <button
-                                        class="icon-btn-sm"
-                                        :aria-label="`Lihat detail ${surat.nomor}`"
-                                        title="Lihat detail"
-                                        @click="selectedSurat = surat"
-                                    >
-                                        <i class="ph-light ph-eye" aria-hidden="true"></i>
-                                    </button>
-                                    <button
-                                        class="icon-btn-sm"
-                                        :aria-label="`Unduh ${surat.nomor}`"
-                                        title="Unduh surat"
-                                        @click="handleDownload(surat)"
-                                    >
-                                        <i class="ph-light ph-download-simple" aria-hidden="true"></i>
-                                    </button>
-                                    <button
-                                        class="icon-btn-sm"
-                                        :aria-label="`Ubah surat ${surat.nomor}`"
-                                        title="Ubah surat"
-                                        @click="openEdit(surat)"
-                                    >
-                                        <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
-                                    </button>
-                                    <button
-                                        class="icon-btn-sm hover:text-danger"
-                                        :aria-label="`Hapus surat ${surat.nomor}`"
-                                        title="Hapus surat"
-                                        @click="deletingSurat = surat"
-                                    >
-                                        <i class="ph-light ph-trash" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    </template>
-                    <tr v-else>
-                        <td colspan="7">
-                            <EmptyState
-                                icon="ph-envelope-simple"
-                                title="Tidak ada surat yang cocok"
-                                description="Coba ubah kata kunci atau filter status."
-                            />
+                    <tr v-for="surat in rows" :key="surat.id" class="hover:bg-elevated/60">
+                        <td class="td max-w-56">
+                            <p class="break-all font-mono text-xs font-semibold">{{ surat.nomor }}</p>
+                            <span v-if="kodeArsipSurat(surat)" class="badge mt-1 whitespace-normal bg-elevated text-muted">{{ labelKodeSurat(surat) }}</span>
+                        </td>
+                        <td class="td max-w-60">
+                            <button type="button" class="min-h-9 cursor-pointer break-words text-left text-sm font-semibold hover:text-brand hover:underline" @click="selectedSurat = surat">{{ surat.perihal }}</button>
+                        </td>
+                        <td v-for="pihak in ['pengirim', 'penerima']" :key="pihak" class="td max-w-48">
+                            <p :title="persuratan.namaPihak(surat[pihak])" class="line-clamp-3 break-words text-xs text-muted">{{ persuratan.namaPihak(surat[pihak]) }}</p>
+                        </td>
+                        <td class="td whitespace-nowrap">
+                            <span class="text-xs font-medium">{{ formatDate(surat.tanggalArsip) }}</span>
+                            <p v-if="surat.tanggalSurat" class="mt-1 text-[11px] text-muted">Surat: {{ formatDate(surat.tanggalSurat) }}</p>
+                        </td>
+                        <td class="td"><StatusBadge :status="surat.status" /></td>
+                        <td class="td">
+                            <div class="flex justify-end gap-1">
+                                <button v-if="surat.berkas" type="button" class="icon-btn-sm" :aria-label="`Unduh PDF ${surat.nomor}`" title="Unduh PDF" @click="unduhSurat(surat)">
+                                    <i class="ph-light ph-download-simple" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="icon-btn-sm" :aria-label="`Ubah surat ${surat.nomor}`" title="Ubah surat" @click="bukaForm(surat)">
+                                    <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus surat ${surat.nomor}`" title="Hapus surat" @click="deletingSurat = surat">
+                                    <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
-
-        <div class="flex flex-col gap-2 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p class="text-xs text-muted" aria-live="polite">
-                <template v-if="filtered.length">
-                    Menampilkan {{ showingFrom }}–{{ showingTo }} dari {{ filtered.length }} surat
-                </template>
-                <template v-else>Tidak ada hasil</template>
-            </p>
+        <EmptyState v-else :icon="jenisArsip.icon" :title="arsip.length ? 'Surat tidak ditemukan' : 'Belum ada surat tercatat'"
+            :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : 'Gunakan tombol Catat Surat untuk menambahkan arsip.'" />
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
+            <p class="text-xs text-muted" aria-live="polite">{{ filtered.length ? `Menampilkan ${offset + 1}–${offset + rows.length} dari ${filtered.length} surat` : '0 surat' }}</p>
             <Pagination v-model:page="currentPage" :pages="pages" />
         </div>
-    </div>
+    </section>
 
-    <p class="mt-4 text-[11px] text-muted">
-        <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Surat berstatus <span class="font-semibold text-ink">Menunggu</span> perlu disposisi sebelum diproses.
-    </p>
-
-    <SuratFormModal
-        :open="suratModalOpen"
-        :item="editingSurat"
-        @close="suratModalOpen = false; editingSurat = null"
-        @saved="onSaved"
-    />
-
-    <ConfirmModal
-        :open="!!deletingSurat"
-        title="Hapus surat?"
-        :message="`Surat “${deletingSurat?.perihal ?? ''}” akan dihapus dari arsip.`"
-        confirm-label="Hapus surat"
-        @close="deletingSurat = null"
-        @confirm="confirmDelete"
-    />
-
-    <DetailModal
-        :open="!!selectedSurat"
-        :title="selectedSurat?.perihal ?? 'Detail Surat'"
-        :subtitle="selectedSurat?.nomor ?? ''"
-        :rows="detailRows"
-        @close="selectedSurat = null"
-    >
+    <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" @close="tutupForm" @saved="onSaved" />
+    <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan dihapus dari arsip demo.`"
+        confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
+    <DetailModal :open="!!selectedSurat" :title="selectedSurat?.perihal ?? 'Detail surat'" :subtitle="jenisArsip.label" :rows="detailRows" @close="selectedSurat = null">
         <template #actions>
-            <button
-                v-if="selectedSurat"
-                class="btn-primary mt-4 w-full"
-                @click="handleDownload(selectedSurat)"
-            >
+            <button v-if="selectedSurat" type="button" class="btn-primary mt-4 w-full" @click="unduhSurat(selectedSurat)">
                 <i class="ph-light ph-download-simple" aria-hidden="true"></i>
-                Unduh surat (.txt)
+                {{ selectedSurat.berkas ? 'Unduh berkas PDF' : 'Unduh ringkasan (.txt)' }}
             </button>
         </template>
     </DetailModal>

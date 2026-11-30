@@ -6,6 +6,7 @@ import PageHeader from '@/Components/PageHeader.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { formatNumber } from '@/utils/format';
 import { showToast } from '@/composables/useToast';
+import { AGGREGATES } from '@/data/aggregates';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
@@ -18,19 +19,19 @@ const sources = [
         description: 'Sistem Informasi Anggota IPNU & IPPNU.',
         icon: 'ph-database',
         tone: 'bg-brand-soft text-brand',
-        records: 4812,
+        records: AGGREGATES.anggota,
     },
     {
         name: 'Sirekan',
         description: 'Sistem rekap keanggotaan Nahdlatul Ulama.',
         icon: 'ph-cloud-check',
         tone: 'bg-info-soft text-info',
-        records: 4812,
+        records: AGGREGATES.anggota,
     },
 ];
 
 const logs = ref([
-    { id: 1, time: '22 Nov 2026 · 09.40', source: 'SISTA', status: 'Berhasil', records: 4812, note: 'Sinkronisasi otomatis' },
+    { id: 1, time: '22 Nov 2026 · 09.40', source: 'SISTA', status: 'Berhasil', records: AGGREGATES.anggota, note: 'Sinkronisasi otomatis' },
     { id: 2, time: '21 Nov 2026 · 21.00', source: 'Sirekan', status: 'Berhasil', records: 4801, note: 'Sinkronisasi otomatis' },
     { id: 3, time: '20 Nov 2026 · 09.40', source: 'SISTA', status: 'Sebagian', records: 4780, note: '12 data perlu verifikasi' },
 ]);
@@ -68,7 +69,7 @@ async function sync(source = 'Semua') {
         time,
         source,
         status: 'Berhasil',
-        records: 4812,
+        records: AGGREGATES.anggota,
         note: 'Sinkronisasi manual (demo)',
     });
 
@@ -104,7 +105,7 @@ async function sync(source = 'Semua') {
     <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div v-reveal class="card p-4">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Total anggota</p>
-            <p class="mt-1 font-mono text-2xl font-semibold tabular-nums">4.812</p>
+            <p class="mt-1 font-mono text-2xl font-semibold tabular-nums">{{ formatNumber(AGGREGATES.anggota) }}</p>
         </div>
         <div v-reveal class="card p-4">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Data cocok</p>

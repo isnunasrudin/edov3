@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import ThemeToggle from '@/Components/ThemeToggle.vue';
+import { TEMPLATE_SURAT_PUBLIK_PATH } from '@/utils/persuratan';
 
 const logo = '/images/edo.png';
 const page = usePage();
@@ -14,6 +15,7 @@ const navLinks = [
     { label: 'Fitur', href: '/#features', type: 'anchor' },
     { label: 'Pengkaderan', href: '/#pengkaderan', type: 'anchor' },
     { label: 'Statistik Pimpinan', href: '/statistik/pimpinan', type: 'link' },
+    { label: 'Template Surat', href: TEMPLATE_SURAT_PUBLIK_PATH, type: 'link' },
     { label: 'Hubungi Kami', href: 'https://wa.me/6282233441765', type: 'external' },
 ];
 
@@ -44,11 +46,12 @@ watch(
                 </span>
             </Link>
 
-            <nav class="ml-5 hidden items-center gap-0.5 lg:flex" aria-label="Navigasi publik">
+            <nav class="ml-5 hidden items-center gap-0.5 xl:flex" aria-label="Navigasi publik">
                 <template v-for="link in navLinks" :key="link.label">
                     <Link
                         v-if="link.type === 'link'"
                         :href="link.href"
+                        :aria-current="currentPath === link.href ? 'page' : undefined"
                         :class="[
                             'rounded-full px-3 py-2 text-sm font-medium transition duration-500',
                             currentPath === link.href
@@ -77,7 +80,7 @@ watch(
                     Buat Akun
                 </Link>
                 <button
-                    class="icon-btn lg:hidden"
+                    class="icon-btn xl:hidden"
                     aria-label="Buka menu navigasi"
                     :aria-expanded="open"
                     aria-controls="public-mobile-menu"
@@ -97,14 +100,15 @@ watch(
             <div
                 v-if="open"
                 id="public-mobile-menu"
-                class="mx-auto mt-2 max-w-7xl overflow-hidden rounded-3xl border border-line/70 bg-surface p-3 shadow-[0_30px_70px_-34px_rgba(15,23,42,0.5)] lg:hidden"
+                class="mx-auto mt-2 max-w-7xl overflow-hidden rounded-3xl border border-line/70 bg-surface p-3 shadow-[0_30px_70px_-34px_rgba(15,23,42,0.5)] xl:hidden"
             >
                 <nav class="space-y-1" aria-label="Navigasi publik mobile">
                     <template v-for="link in navLinks" :key="link.label">
                         <Link
                             v-if="link.type === 'link'"
                             :href="link.href"
-                            class="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-muted hover:bg-elevated hover:text-ink"
+                            :aria-current="currentPath === link.href ? 'page' : undefined"
+                            :class="['flex min-h-11 items-center rounded-xl px-3 text-sm font-medium', currentPath === link.href ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-elevated hover:text-ink']"
                             @click="close"
                         >
                             {{ link.label }}

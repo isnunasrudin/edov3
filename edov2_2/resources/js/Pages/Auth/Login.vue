@@ -5,8 +5,16 @@ import AuthLayout from '@/Layouts/AuthLayout.vue';
 import AuthBrandHeader from '@/Components/AuthBrandHeader.vue';
 import PasswordField from '@/Components/PasswordField.vue';
 import { showToast } from '@/composables/useToast';
+import { usePageQuery } from '@/composables/usePageQuery';
+import { jabatanSaya, masukDemo } from '@/stores/sessionDemo';
+import { BAGIAN_PRIBADI, PRIBADI_PATH } from '@/utils/pribadi';
+import { AGGREGATES } from '@/data/aggregates';
+import { formatNumber } from '@/utils/format';
 
 defineOptions({ layout: AuthLayout, inheritAttrs: false });
+const { query } = usePageQuery();
+const trainingId = computed(() => query.value.get('t'));
+const registerHref = computed(() => trainingId.value === null ? '/register' : `/register?t=${encodeURIComponent(trainingId.value)}`);
 
 const form = reactive({
     identifier: '',
@@ -69,8 +77,14 @@ async function submit() {
     await new Promise((resolve) => setTimeout(resolve, 900));
     loading.value = false;
 
-    showToast('Login demo berhasil. Mengalihkan ke dashboard…', 'success');
-    router.visit('/dashboard');
+    if (!masukDemo()) {
+        showToast('Akun contoh tidak tersedia. Buat akun demo untuk melanjutkan.', 'error');
+        return;
+    }
+    showToast('Masuk ke sesi demo.', 'success');
+    router.visit(trainingId.value === null
+        ? (jabatanSaya.value ? '/dashboard' : PRIBADI_PATH)
+        : `${BAGIAN_PRIBADI.pengkaderan.href}?t=${encodeURIComponent(trainingId.value)}`);
 }
 
 function googleLogin() {
@@ -229,7 +243,7 @@ onMounted(() => identifierInput.value?.focus());
 
                     <p class="mt-4 text-center text-xs text-muted">
                         Belum punya akun?
-                        <Link href="/register" class="font-semibold text-brand hover:underline">Buat akun</Link>
+                        <Link :href="registerHref" class="font-semibold text-brand hover:underline">Buat akun</Link>
                     </p>
 
                     <p class="mt-4 flex items-start gap-2 rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
@@ -238,17 +252,13 @@ onMounted(() => identifierInput.value?.focus());
                     </p>
                 </div>
 
-                <div class="mt-7 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-center backdrop-blur-sm">
+                <div class="mt-7 grid grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-center backdrop-blur-sm">
                     <div class="px-2">
-                        <p class="font-mono text-base font-semibold tabular-nums text-white">4.812</p>
+                        <p class="font-mono text-base font-semibold tabular-nums text-white">{{ formatNumber(AGGREGATES.anggota) }}</p>
                         <p class="mt-0.5 text-[10px] text-white/60">Anggota</p>
                     </div>
                     <div class="px-2">
-                        <p class="font-mono text-base font-semibold tabular-nums text-white">862</p>
-                        <p class="mt-0.5 text-[10px] text-white/60">Kader</p>
-                    </div>
-                    <div class="px-2">
-                        <p class="font-mono text-base font-semibold tabular-nums text-white">21</p>
+                        <p class="font-mono text-base font-semibold tabular-nums text-white">{{ formatNumber(AGGREGATES.pac) }}</p>
                         <p class="mt-0.5 text-[10px] text-white/60">PAC</p>
                     </div>
                 </div>

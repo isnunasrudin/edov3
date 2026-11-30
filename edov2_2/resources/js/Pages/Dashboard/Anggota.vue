@@ -4,14 +4,13 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import OrgBadge from '@/Components/OrgBadge.vue';
-import JenjangBadge from '@/Components/JenjangBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import AnggotaFormModal from '@/Components/AnggotaFormModal.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
-import { PAC_LIST } from '@/data/dashboard';
-import { dashboard, totalAnggota, deleteAnggota } from '@/stores/dashboard';
+import { AGGREGATES } from '@/data/aggregates';
+import { dashboard, totalAnggota, deleteAnggota, kaderisasi, ringkasanAnggota } from '@/stores/dashboard';
 import { downloadCSV } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatNumber, initials, readQuery } from '@/utils/format';
@@ -20,7 +19,7 @@ defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const page = usePage();
 const query = ref(readQuery(page.url));
-const pac = ref('semua');
+const domisili = ref('semua');
 const status = ref('semua');
 const org = ref('semua');
 const currentPage = ref(1);
@@ -34,29 +33,30 @@ watch(
     () => page.url,
     (url) => {
         query.value = readQuery(url);
-        pac.value = 'semua';
+        domisili.value = 'semua';
         status.value = 'semua';
         org.value = 'semua';
         currentPage.value = 1;
     },
 );
 
-watch([query, pac, status, org], () => {
+watch([query, domisili, status, org], () => {
     currentPage.value = 1;
 });
+
+const domisiliOptions = computed(() => dashboard.alamat
+    .filter((item) => item.tingkat === 'kecamatan')
+    .sort((a, b) => a.nama.localeCompare(b.nama, 'id')));
 
 const filtered = computed(() => {
     const term = query.value.toLowerCase().trim();
 
     return dashboard.anggota
-        .filter((item) => org.value === 'semua' || item.org === org.value)
-        .filter((item) => pac.value === 'semua' || item.pac === pac.value)
-        .filter((item) => status.value === 'semua' || item.status === status.value)
-        .filter(
-            (item) =>
-                !term ||
-                `${item.nama} ${item.nia} ${item.pac}`.toLowerCase().includes(term),
-        );
+        .map((item) => ({ ...item, ...ringkasanAnggota(item) }))
+        .filter((item) => org.value === 'semua' || item.banom === org.value)
+        .filter((item) => domisili.value === 'semua' || item.kecamatan?.id === domisili.value)
+        .filter((item) => status.value === 'semua' || item.demoStatus === status.value)
+        .filter((item) => !term || `${item.nama} ${item.nia ?? ''} ${item.kecamatan?.nama ?? ''}`.toLowerCase().includes(term));
 });
 
 const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
@@ -94,7 +94,7 @@ const showingTo = computed(() =>
 
 function resetFilters() {
     query.value = '';
-    pac.value = 'semua';
+    domisili.value = 'semua';
     status.value = 'semua';
     org.value = 'semua';
     currentPage.value = 1;
@@ -102,9 +102,9 @@ function resetFilters() {
 }
 
 function exportAnggota() {
-    const data = [['Nama', 'NIA', 'Organisasi', 'PAC', 'Jenjang', 'Status', 'Tahun Gabung']];
+    const data = [['Nama', 'NIA', 'Banom', 'Kecamatan domisili', 'Status (contoh)', 'Tahun masuk']];
     filtered.value.forEach((item) =>
-        data.push([item.nama, item.nia, item.org, item.pac, item.jenjang, item.status, item.joined]),
+        data.push([item.nama, item.nia, item.banom, item.kecamatan?.nama, item.demoStatus, item.joined].map((value) => value ?? '')),
     );
 
     downloadCSV('data-anggota.csv', data);
@@ -118,14 +118,19 @@ function openCreate() {
 function confirmDelete() {
     if (!deletingAnggota.value) return;
 
-    deleteAnggota(deletingAnggota.value.id);
+    const id = deletingAnggota.value.id;
+    const deleted = deleteAnggota(id);
     deletingAnggota.value = null;
-    showToast('Anggota dan relasinya berhasil dihapus.', 'success');
+    if (!deleted) {
+        showToast(kaderisasi.alasanAnggotaTerkait(id) || 'Anggota tidak ditemukan.', 'error');
+        return;
+    }
+    showToast('Data anggota dihapus dari prototipe.', 'success');
 }
 
 function onSaved() {
     query.value = '';
-    pac.value = 'semua';
+    domisili.value = 'semua';
     status.value = 'semua';
     org.value = 'semua';
     currentPage.value = 1;
@@ -163,15 +168,15 @@ function onSaved() {
         </div>
         <div v-reveal class="stat-tile">
             <p class="text-[11px] font-semibold uppercase tracking-wider text-muted">IPNU</p>
-            <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-brand">2.746</p>
+            <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-brand">{{ formatNumber(AGGREGATES.anggotaIpnu) }}</p>
         </div>
         <div v-reveal class="stat-tile">
             <p class="text-[11px] font-semibold uppercase tracking-wider text-muted">IPPNU</p>
-            <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-info">2.066</p>
+            <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-info">{{ formatNumber(AGGREGATES.anggotaIppnu) }}</p>
         </div>
         <div v-reveal class="stat-tile">
             <p class="text-[11px] font-semibold uppercase tracking-wider text-muted">Non-aktif</p>
-            <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-muted">184</p>
+            <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-muted">{{ formatNumber(AGGREGATES.anggotaNonAktif) }}</p>
         </div>
     </div>
 
@@ -188,20 +193,20 @@ function onSaved() {
                     v-model="query"
                     type="search"
                     class="input h-9 pl-9"
-                    placeholder="Cari nama, NIA, atau PAC…"
+                    placeholder="Cari nama, NIA, atau domisili…"
                     autocomplete="off"
                 />
             </div>
 
-            <label for="filter-anggota-pac" class="sr-only">Filter PAC</label>
-            <select id="filter-anggota-pac" v-model="pac" class="select h-9 w-full sm:w-40">
-                <option value="semua">Semua PAC</option>
-                <option v-for="item in PAC_LIST" :key="item" :value="item">{{ item }}</option>
+            <label for="filter-anggota-domisili" class="sr-only">Filter kecamatan domisili</label>
+            <select id="filter-anggota-domisili" v-model="domisili" class="select h-9 w-full sm:w-44">
+                <option value="semua">Semua domisili</option>
+                <option v-for="item in domisiliOptions" :key="item.id" :value="item.id">{{ item.nama }}</option>
             </select>
 
-            <label for="filter-anggota-status" class="sr-only">Filter status</label>
-            <select id="filter-anggota-status" v-model="status" class="select h-9 w-full sm:w-36">
-                <option value="semua">Semua status</option>
+            <label for="filter-anggota-status" class="sr-only">Filter status contoh</label>
+            <select id="filter-anggota-status" v-model="status" class="select h-9 w-full sm:w-40">
+                <option value="semua">Status (contoh)</option>
                 <option value="Aktif">Aktif</option>
                 <option value="Non-aktif">Non-aktif</option>
                 <option value="Cuti">Cuti</option>
@@ -214,7 +219,7 @@ function onSaved() {
         </div>
 
         <div class="flex items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
-            <div class="flex flex-wrap gap-2" role="group" aria-label="Filter organisasi">
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Filter banom">
                 <button
                     v-for="option in ['semua', 'IPNU', 'IPPNU']"
                     :key="option"
@@ -247,9 +252,8 @@ function onSaved() {
                         </th>
                         <th scope="col" class="th">Nama Anggota</th>
                         <th scope="col" class="th">NIA</th>
-                        <th scope="col" class="th hidden md:table-cell">PAC</th>
-                        <th scope="col" class="th hidden sm:table-cell">Jenjang</th>
-                        <th scope="col" class="th">Status</th>
+                        <th scope="col" class="th hidden md:table-cell">Kecamatan domisili</th>
+                        <th scope="col" class="th">Status (contoh)</th>
                         <th scope="col" class="th text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -274,7 +278,7 @@ function onSaved() {
                                     <span
                                         :class="[
                                             'grid h-9 w-9 shrink-0 place-items-center rounded-full font-mono text-[10px] font-bold',
-                                            item.org === 'IPNU' ? 'bg-brand-soft text-brand' : 'bg-info-soft text-info',
+                                            item.banom === 'IPNU' ? 'bg-brand-soft text-brand' : 'bg-info-soft text-info',
                                         ]"
                                     >
                                         {{ initials(item.nama) }}
@@ -282,20 +286,20 @@ function onSaved() {
                                     <div class="min-w-0">
                                         <Link :href="`/dashboard/anggota/${item.id}`" class="truncate font-semibold hover:text-brand">{{ item.nama }}</Link>
                                         <p class="text-[11px] text-muted">
-                                            <OrgBadge :org="item.org" />
-                                            <span class="md:hidden"> · {{ item.pac }}</span>
+                                            <OrgBadge v-if="item.banom" :org="item.banom" />
+                                            <span v-if="item.kecamatan" class="md:hidden"> {{ item.kecamatan.nama }}</span>
                                         </p>
                                     </div>
                                 </div>
                             </td>
                             <td class="td">
-                                <span class="font-mono text-xs text-muted">{{ item.nia }}</span>
+                                <span class="font-mono text-xs text-muted">{{ item.nia ?? '—' }}</span>
                             </td>
-                            <td class="td hidden text-muted md:table-cell">{{ item.pac }}</td>
-                            <td class="td hidden sm:table-cell">
-                                <JenjangBadge :jenjang="item.jenjang" />
+                            <td class="td hidden text-muted md:table-cell">{{ item.kecamatan?.nama ?? '—' }}</td>
+                            <td class="td">
+                                <StatusBadge v-if="item.demoStatus" :status="item.demoStatus" />
+                                <span v-else class="text-muted">—</span>
                             </td>
-                            <td class="td"><StatusBadge :status="item.status" /></td>
                             <td class="td text-right">
                                 <div class="flex items-center justify-end gap-1">
                                     <Link
@@ -319,7 +323,7 @@ function onSaved() {
                         </tr>
                     </template>
                     <tr v-else>
-                        <td colspan="7">
+                        <td colspan="6">
                             <EmptyState
                                 icon="ph-users"
                                 title="Anggota tidak ditemukan"
@@ -344,12 +348,12 @@ function onSaved() {
 
     <p class="mt-4 text-[11px] text-muted">
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        NIA adalah Nomor Induk Anggota yang diterbitkan oleh PC. Gunakan pencarian untuk verifikasi cepat.
+        NIA ditampilkan jika nomor anggota sudah tercatat. Domisili tidak menunjukkan keanggotaan PAC.
+        Tabel menampilkan {{ dashboard.anggota.length }} baris prototipe dari total contoh {{ formatNumber(totalAnggota) }} anggota.
     </p>
 
     <AnggotaFormModal
         :open="anggotaModalOpen"
-        :item="null"
         @close="anggotaModalOpen = false"
         @saved="onSaved"
     />
@@ -357,7 +361,7 @@ function onSaved() {
     <ConfirmModal
         :open="!!deletingAnggota"
         title="Hapus anggota?"
-        :message="`Anggota “${deletingAnggota?.nama ?? ''}” beserta pendidikan dan jabatannya akan dihapus.`"
+        :message="`Biodata “${deletingAnggota?.nama ?? ''}” beserta pendidikan, keanggotaan, nomor anggota, dan pendaftaran pengkaderan tanpa nilai akan dihapus dari prototipe.`"
         confirm-label="Hapus anggota"
         @close="deletingAnggota = null"
         @confirm="confirmDelete"

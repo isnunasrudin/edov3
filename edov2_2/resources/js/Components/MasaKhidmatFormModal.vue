@@ -1,15 +1,10 @@
 <script setup>
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
-import { PERIODE_STATUS } from '@/data/master';
-import {
-    attachPeriode,
-    dashboard,
-    pimpinanById,
-    updateJabatan,
-    updatePeriode,
-    updatePimpinan,
-} from '@/stores/dashboard';
+import ImageCropDialog from './ImageCropDialog.vue';
+import { simpanPeriode } from '@/stores/dashboard';
+import { pickImageAttachment } from '@/utils/imageCrop';
+import { romawiKepengurusan } from '@/utils/pimpinan';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -17,182 +12,82 @@ const props = defineProps({
     pimpinanId: { type: String, required: true },
     label: { type: String, default: 'Masa Khidmat' },
 });
-
 const emit = defineEmits(['close', 'saved']);
+const form = reactive({ mulai: '', selesai: '', urutanKepengurusan: '', suratPengesahan: null });
+const urutanRomawi = computed(() => romawiKepengurusan(form.urutanKepengurusan));
+const errors = ref({});
+const imageEditor = ref(null);
 
-const errors = reactive({});
-const form = reactive({
-    mulai: '',
-    selesai: '',
-    status: 'Aktif',
-    catatan: '',
-});
-
-const pimpinan = computed(() => pimpinanById(props.pimpinanId));
-
-const yearRange = computed(() => {
-    const from = form.mulai ? new Date(`${form.mulai}T00:00:00`).getFullYear() : '';
-    const until = form.selesai ? new Date(`${form.selesai}T00:00:00`).getFullYear() : '';
-
-    if (!from && !until) return '—';
-    return `${from || '…'}–${until || '…'}`;
-});
-
-function populate() {
-    Object.keys(errors).forEach((key) => delete errors[key]);
-
-    if (props.item) {
-        Object.assign(form, {
-            mulai: props.item.mulai ?? '',
-            selesai: props.item.selesai ?? '',
-            status: props.item.status ?? 'Aktif',
-            catatan: props.item.catatan ?? '',
-        });
-        return;
-    }
-
-    const active = dashboard.periode.find(
-        (row) => row.pimpinanId === props.pimpinanId && row.status === 'Aktif',
-    );
-    const year = new Date().getFullYear();
-    const from = active?.selesai ? new Date(`${active.selesai}T00:00:00`) : new Date(year, 0, 1);
-    if (active?.selesai) from.setDate(from.getDate() + 1);
-    const until = new Date(from);
-    until.setFullYear(until.getFullYear() + 2);
-    until.setDate(until.getDate() - 1);
-    const iso = (date) => {
-        const pad = (value) => String(value).padStart(2, '0');
-        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    };
-
+watch(() => props.open, (open) => {
+    if (!open) return;
     Object.assign(form, {
-        mulai: iso(from),
-        selesai: iso(until),
-        status: 'Dijadwalkan',
-        catatan: '',
+        mulai: props.item?.mulai ?? '',
+        selesai: props.item?.selesai ?? '',
+        urutanKepengurusan: props.item?.urutanKepengurusan ?? '',
+        suratPengesahan: props.item?.suratPengesahan ?? null,
     });
+    errors.value = {};
+});
+
+async function selectFile(event) {
+    const file = await pickImageAttachment(event.target, imageEditor.value, ['image/jpeg', 'image/png']);
+    if (!file) return;
+    form.suratPengesahan = file;
+    delete errors.value.suratPengesahan;
 }
 
-watch(
-    () => props.open,
-    (open) => {
-        if (open) populate();
-    },
-    { immediate: true },
-);
-
-watch(
-    () => form.mulai,
-    (value) => {
-        if (!value || props.item) return;
-
-        const date = new Date(`${value}T00:00:00`);
-        if (Number.isNaN(date.getTime())) return;
-        date.setFullYear(date.getFullYear() + 2);
-        date.setDate(date.getDate() - 1);
-        const pad = (value) => String(value).padStart(2, '0');
-        form.selesai = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    },
-);
-
 function submit() {
-    Object.keys(errors).forEach((key) => delete errors[key]);
+    const result = simpanPeriode(props.pimpinanId, form, props.item?.id ?? null);
+    errors.value = result.errors ?? {};
+    if (!result.periode) return;
 
-    if (!form.mulai) errors.mulai = 'Tanggal mulai wajib diisi.';
-    if (!form.selesai) errors.selesai = 'Tanggal selesai wajib diisi.';
-    if (form.mulai && form.selesai && form.selesai <= form.mulai) {
-        errors.selesai = 'Tanggal selesai harus setelah tanggal mulai.';
-    }
-
-    if (Object.keys(errors).length) return;
-
-    const payload = {
-        pimpinanId: props.pimpinanId,
-        nama: yearRange.value,
-        mulai: form.mulai,
-        selesai: form.selesai,
-        status: form.status,
-        catatan: form.catatan.trim() || '—',
-    };
-
-    const saved = props.item
-        ? updatePeriode(props.item.id, payload)
-        : attachPeriode(payload);
-
-    dashboard.jabatan
-        .filter((row) => row.periodeId === saved.id)
-        .forEach((row) => updateJabatan(row.id, { mulai: saved.mulai, selesai: saved.selesai }));
-
-    if (form.status === 'Aktif') {
-        dashboard.periode
-            .filter((row) => row.pimpinanId === props.pimpinanId && row.id !== saved.id)
-            .forEach((row) => updatePeriode(row.id, { status: 'Berakhir' }));
-        updatePimpinan(props.pimpinanId, { periode: saved.nama });
-    }
-
-    emit('saved', saved);
+    emit('saved', result.periode);
     emit('close');
 }
 </script>
 
 <template>
-    <BaseModal
-        :open="open"
-        :title="item ? `Ubah ${label}` : `Tambah ${label}`"
-        :subtitle="pimpinan ? `Periode kepengurusan ${pimpinan.nama}.` : 'Periode kepengurusan.'"
-        @close="$emit('close')"
-    >
-        <form class="space-y-4 p-5" @submit.prevent="submit">
-            <div class="rounded-xl bg-elevated px-4 py-3">
-                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Nama periode</p>
-                <p class="mt-1 font-mono text-sm font-semibold">{{ yearRange }}</p>
-            </div>
-
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <BaseModal :open="open" :title="`${item ? 'Ubah' : 'Tambah'} ${label}`" subtitle="Periode mulai berlaku di sistem setelah diaktifkan lewat aksi terpisah." @close="$emit('close')">
+        <form class="space-y-4 p-5" novalidate @submit.prevent="submit">
+            <p v-if="errors.form" class="rounded-xl bg-danger-soft p-3 text-xs text-danger" role="alert">{{ errors.form }}</p>
+            <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                    <label for="masa-mulai" class="label">
-                        Terhitung mulai <span class="text-danger">*</span>
-                    </label>
-                    <input id="masa-mulai" v-model="form.mulai" type="date" class="input" required />
-                    <p v-if="errors.mulai" class="mt-1 text-[11px] font-medium text-danger">{{ errors.mulai }}</p>
+                    <label for="masa-mulai" class="label">Terhitung mulai <span class="text-danger">*</span></label>
+                    <input id="masa-mulai" v-model="form.mulai" type="date" class="input min-h-11" :aria-invalid="!!errors.mulai" :aria-describedby="errors.mulai ? 'masa-mulai-error' : undefined" required />
+                    <p v-if="errors.mulai" id="masa-mulai-error" class="mt-1 text-xs text-danger">{{ errors.mulai }}</p>
                 </div>
                 <div>
-                    <label for="masa-selesai" class="label">
-                        Sampai <span class="text-danger">*</span>
-                    </label>
-                    <input id="masa-selesai" v-model="form.selesai" type="date" class="input" required />
-                    <p v-if="errors.selesai" class="mt-1 text-[11px] font-medium text-danger">{{ errors.selesai }}</p>
+                    <label for="masa-selesai" class="label">Sampai <span class="text-danger">*</span></label>
+                    <input id="masa-selesai" v-model="form.selesai" type="date" :min="form.mulai || undefined" class="input min-h-11" :aria-invalid="!!errors.selesai" :aria-describedby="errors.selesai ? 'masa-selesai-error' : undefined" required />
+                    <p v-if="errors.selesai" id="masa-selesai-error" class="mt-1 text-xs text-danger">{{ errors.selesai }}</p>
                 </div>
             </div>
 
             <div>
-                <label for="masa-status" class="label">Status periode</label>
-                <select id="masa-status" v-model="form.status" class="select">
-                    <option v-for="status in PERIODE_STATUS" :key="status" :value="status">{{ status }}</option>
-                </select>
-                <p class="mt-1 text-[11px] text-muted">
-                    Periode aktif lain pada pimpinan ini akan otomatis berstatus Berakhir.
+                <label for="masa-urutan" class="label">Urutan kepengurusan</label>
+                <input id="masa-urutan" v-model.trim="form.urutanKepengurusan" type="text" inputmode="numeric" maxlength="4" class="input min-h-11 sm:max-w-44" placeholder="Contoh: 20"
+                    :aria-invalid="!!errors.urutanKepengurusan" :aria-describedby="errors.urutanKepengurusan ? 'masa-urutan-hint masa-urutan-error' : 'masa-urutan-hint'" @input="delete errors.urutanKepengurusan" />
+                <p id="masa-urutan-hint" class="mt-1 text-xs text-muted">
+                    {{ urutanRomawi ? `Ditulis ${urutanRomawi} pada nomor surat.` : 'Contoh: kepengurusan ke-20 ditulis XX. Wajib diisi bila format nomor surat memakai {periode}.' }}
                 </p>
+                <p v-if="errors.urutanKepengurusan" id="masa-urutan-error" class="mt-1 text-xs text-danger" role="alert">{{ errors.urutanKepengurusan }}</p>
             </div>
 
             <div>
-                <label for="masa-catatan" class="label">Catatan</label>
-                <textarea
-                    id="masa-catatan"
-                    v-model="form.catatan"
-                    class="input min-h-20 py-2.5"
-                    placeholder="Catatan singkat masa khidmat…"
-                ></textarea>
+                <label for="masa-surat-pengesahan" class="label">Surat Pengesahan (opsional)</label>
+                <input id="masa-surat-pengesahan" type="file" accept=".pdf,.jpg,.jpeg,.png" class="input min-h-11 py-2" aria-describedby="masa-berkas-hint" @change="selectFile" />
+                <p id="masa-berkas-hint" class="mt-1 text-xs text-muted">PDF, JPG, atau PNG, maks. 5 MB. Gambar bisa diedit atau dibiarkan asli. Berkas hanya disimpan di sesi ini.</p>
+                <ImageCropDialog ref="imageEditor" title="Atur Gambar Surat Pengesahan" :max-input-mb="5" :max-output-mb="5" :max-dimension="2400" allow-original />
+                <div v-if="form.suratPengesahan" class="mt-2 flex items-center justify-between gap-2 rounded-lg bg-elevated px-3 py-2">
+                    <span class="min-w-0 break-all text-xs">{{ form.suratPengesahan.name }}</span>
+                    <button type="button" class="btn-ghost btn-sm min-h-11 shrink-0" @click="form.suratPengesahan = null; delete errors.suratPengesahan">Lepas berkas</button>
+                </div>
+                <p v-if="errors.suratPengesahan" class="mt-1 text-xs text-danger" role="alert">{{ errors.suratPengesahan }}</p>
             </div>
 
-            <div class="flex items-center justify-end gap-2 pt-1">
-                <button type="button" class="btn-secondary" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary group">
-                    <span>{{ item ? 'Simpan Perubahan' : 'Simpan Periode' }}</span>
-                    <span class="btn-trail" aria-hidden="true">
-                        <i class="ph-light ph-check text-sm"></i>
-                    </span>
-                </button>
+            <div class="flex justify-end gap-2 border-t border-line pt-4">
+                <button type="button" class="btn-secondary min-h-11" @click="$emit('close')">Batal</button>
+                <button type="submit" class="btn-primary min-h-11">Simpan Periode</button>
             </div>
         </form>
     </BaseModal>

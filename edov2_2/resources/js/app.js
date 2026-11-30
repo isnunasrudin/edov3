@@ -1,5 +1,7 @@
+import '@phosphor-icons/web/light';
 import '../css/app.css';
 import { createInertiaApp } from '@inertiajs/vue3';
+import { pasangSplashNavigasi } from './utils/navigationSplash';
 
 /**
  * Scroll reveal directive.
@@ -11,9 +13,8 @@ const reveal = {
         el.setAttribute('data-reveal', '');
     },
     mounted(el) {
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        if (reduceMotion || !('IntersectionObserver' in window)) {
+        // Animasi selalu aktif — prefers-reduced-motion sengaja diabaikan.
+        if (!('IntersectionObserver' in window)) {
             el.classList.add('is-in');
             return;
         }
@@ -44,6 +45,8 @@ const reveal = {
         delete el.__revealObserver;
     },
 };
+
+pasangSplashNavigasi();
 
 createInertiaApp({
     progress: { color: '#2563EB' },

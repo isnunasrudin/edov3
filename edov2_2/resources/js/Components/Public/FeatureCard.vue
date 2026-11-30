@@ -56,7 +56,7 @@ const actionIcon = computed(() => {
 
         <div
             v-if="feature.id === 'edopedia'"
-            class="mt-6 hidden shrink-0 items-center gap-4 rounded-2xl bg-[#071b3a] p-5 text-white sm:flex"
+            class="mt-6 hidden shrink-0 items-center gap-4 rounded-2xl cover-panel p-5 text-white sm:flex"
         >
             <span class="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-sky-300">
                 <i class="ph-light ph-book-open text-2xl" aria-hidden="true"></i>

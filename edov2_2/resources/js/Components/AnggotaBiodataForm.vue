@@ -1,166 +1,109 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import ImageCropDialog from './ImageCropDialog.vue';
+import OrgBadge from './OrgBadge.vue';
 import SearchSelect from './SearchSelect.vue';
-import { PAC_LIST } from '@/data/dashboard';
-import { addressOptions, updateAnggota } from '@/stores/dashboard';
-import { initials } from '@/utils/format';
+import { ADDRESS_LEVELS } from '@/data/reference';
+import { alamatChildren, alamatRantai, alasanGenderTerkunci, simpanBiodataAnggota } from '@/stores/dashboard';
+import { banomFromGender, biodataAnggota, GENDER_OPTIONS, PERNIKAHAN_OPTIONS } from '@/utils/anggota';
+import { initials, todayISO } from '@/utils/format';
+import { IMAGE_TYPES, imageMime } from '@/utils/imageCrop';
 import { showToast } from '@/composables/useToast';
 
 const props = defineProps({
-    item: { type: Object, required: true },
+    item: { type: Object, default: null },
 });
 
-const pacOptions = PAC_LIST.map((pac) => ({
-    value: pac,
-    label: pac,
-    description: 'Pimpinan Anak Cabang',
-}));
-
-const form = reactive({
-    nama: '',
-    nickname: '',
-    nia: '',
-    nik: '',
-    gender: 'Laki-laki',
-    org: 'IPNU',
-    pac: '',
-    status: 'Aktif',
-    jenjang: 'Anggota Muda',
-    joined: new Date().getFullYear(),
-    alamat: '',
-    rt: '',
-    rw: '',
-    dusun: '',
-    tempatLahir: '',
-    tanggalLahir: '',
-    hobi: '',
-    picture: '',
-});
-
-const errors = reactive({});
+const emit = defineEmits(['saved', 'cancel']);
+const form = reactive(biodataAnggota());
+const errors = ref({});
 const snapshot = ref('');
 const nikVisible = ref(false);
 const fileInput = ref(null);
+const photoEditor = ref(null);
+const errorSummary = ref(null);
 
-const dirty = computed(() => snapshot.value !== '' && JSON.stringify(form) !== snapshot.value);
-const hasErrors = computed(() => Object.keys(errors).length > 0);
-const previewInitials = computed(() => initials(form.nama));
+const editing = computed(() => !!props.item);
+const dirty = computed(() => JSON.stringify(form) !== snapshot.value);
+const hasErrors = computed(() => Object.keys(errors.value).length > 0);
+const genderLock = computed(() => alasanGenderTerkunci(props.item?.id));
+const banom = computed(() => banomFromGender(form.gender));
+const fieldId = (name) => `${editing.value ? 'biodata' : 'anggota'}-${name}`;
+const currentYear = Number(todayISO().slice(0, 4));
 
-function populate() {
-    Object.keys(errors).forEach((key) => delete errors[key]);
-    nikVisible.value = false;
-
-    Object.assign(form, {
-        nama: props.item.nama ?? '',
-        nickname: props.item.nickname ?? '',
-        nia: props.item.nia ?? '',
-        nik: props.item.nik === '—' ? '' : props.item.nik ?? '',
-        gender: props.item.gender ?? 'Laki-laki',
-        org: props.item.org ?? 'IPNU',
-        pac: props.item.pac ?? '',
-        status: props.item.status ?? 'Aktif',
-        jenjang: props.item.jenjang ?? 'Anggota Muda',
-        joined: props.item.joined ?? new Date().getFullYear(),
-        alamat: props.item.alamat === '—' ? '' : props.item.alamat ?? '',
-        rt: props.item.rt === '—' ? '' : props.item.rt ?? '',
-        rw: props.item.rw === '—' ? '' : props.item.rw ?? '',
-        dusun: props.item.dusun === '—' ? '' : props.item.dusun ?? '',
-        tempatLahir: props.item.tempatLahir === '—' ? '' : props.item.tempatLahir ?? '',
-        tanggalLahir: props.item.tanggalLahir ?? '',
-        hobi: props.item.hobi === '—' ? '' : props.item.hobi ?? '',
-        picture: props.item.picture ?? '',
-    });
-
-    snapshot.value = JSON.stringify(form);
-}
-
-watch(
-    () => props.item.id,
-    () => populate(),
-    { immediate: true },
+const addressPath = computed(() => alamatRantai(form.addressId));
+const addressSteps = computed(() => ADDRESS_LEVELS.map((level, index) => {
+    const parent = index ? addressPath.value[index - 1] : null;
+    const disabled = index > 0 && !parent;
+    return {
+        id: fieldId(`alamat-${level.value}`),
+        label: level.label,
+        disabled,
+        value: addressPath.value[index]?.id ?? null,
+        options: disabled ? [] : alamatChildren(parent?.id ?? null)
+            .filter((node) => node.tingkat === level.value)
+            .map((node) => ({ value: node.id, label: node.nama })),
+    };
+}));
+const addressErrorId = computed(() => addressSteps.value[Math.min(addressPath.value.length, ADDRESS_LEVELS.length - 1)].id);
+const legacyAddress = computed(() =>
+    props.item?.addressId === form.addressId && addressPath.value.at(-1)?.tingkat === 'kecamatan',
 );
 
-function validate() {
-    Object.keys(errors).forEach((key) => delete errors[key]);
-
-    if (!form.nama.trim()) errors.nama = 'Nama lengkap wajib diisi.';
-    if (!form.nia.trim()) errors.nia = 'NIA wajib diisi.';
-    if (!form.gender) errors.gender = 'Jenis kelamin wajib dipilih.';
-    if (!form.org) errors.org = 'Organisasi wajib dipilih.';
-    if (!form.pac) errors.pac = 'PAC wajib dipilih.';
-    if (!form.alamat) errors.alamat = 'Alamat wajib dipilih.';
-    if (!form.joined) errors.joined = 'Tahun gabung wajib diisi.';
-
-    return Object.keys(errors).length === 0;
+function populate(item) {
+    Object.assign(form, biodataAnggota(item ?? {}));
+    snapshot.value = JSON.stringify(form);
+    errors.value = {};
+    nikVisible.value = false;
+    if (fileInput.value) fileInput.value.value = '';
 }
 
-function fieldId(key) {
-    return {
-        nama: 'biodata-nama',
-        nia: 'biodata-nia',
-        pac: 'biodata-pac',
-        alamat: 'biodata-alamat',
-        joined: 'biodata-joined',
-    }[key];
+watch(() => props.item?.id, () => populate(props.item), { immediate: true });
+
+function selectAddress(id) {
+    form.addressId = id;
+    delete errors.value.addressId;
 }
 
 async function submit() {
-    if (!validate()) {
+    const result = simpanBiodataAnggota(form, props.item?.id ?? null);
+    errors.value = result.errors ?? {};
+
+    if (!result.anggota) {
         await nextTick();
-        const first = Object.keys(errors).map(fieldId).find(Boolean);
-        if (first) document.getElementById(first)?.focus();
+        const first = Object.keys(errors.value)[0];
+        const targetId = first === 'addressId' ? addressErrorId.value : fieldId(first === 'gender' ? 'gender-L' : first);
+        const target = document.getElementById(targetId);
+        if (target && !target.matches(':disabled')) target.focus();
+        else errorSummary.value?.focus();
         return;
     }
 
-    const payload = {
-        nama: form.nama.trim(),
-        nickname: form.nickname.trim() || form.nama.trim().split(' ')[0],
-        nia: form.nia.trim(),
-        nik: form.nik.trim() || '—',
-        gender: form.gender,
-        org: form.org,
-        pac: form.pac,
-        status: form.status,
-        jenjang: form.jenjang,
-        joined: Number(form.joined),
-        alamat: form.alamat,
-        rt: form.rt.trim() || '—',
-        rw: form.rw.trim() || '—',
-        dusun: form.dusun.trim() || '—',
-        tempatLahir: form.tempatLahir.trim() || '—',
-        tanggalLahir: form.tanggalLahir || '',
-        hobi: form.hobi.trim() || '—',
-        picture: form.picture,
-        generalId: props.item.generalId ?? form.nia.trim(),
-        generalCard: props.item.generalCard ?? '—',
-        progress: props.item.progress ?? 80,
-    };
-
-    const saved = updateAnggota(props.item.id, payload);
-    snapshot.value = JSON.stringify(form);
-    showToast(`Biodata “${saved.nama}” berhasil disimpan.`);
+    if (editing.value) populate(result.anggota);
+    showToast(editing.value
+        ? `Biodata “${result.anggota.nama}” berhasil disimpan.`
+        : `Anggota “${result.anggota.nama}” berhasil ditambahkan.`);
+    emit('saved', result.anggota);
 }
 
-function reset() {
-    populate();
+function cancel() {
+    if (!editing.value) {
+        emit('cancel');
+        return;
+    }
+    populate(props.item);
     showToast('Perubahan biodata dibatalkan.', 'info');
+}
+
+async function editPhoto(source) {
+    const result = await photoEditor.value?.edit(source);
+    if (result) form.picture = result;
 }
 
 function onPhoto(event) {
     const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 2 * 1024 * 1024) {
-        showToast('Ukuran foto maksimal 2 MB.', 'error');
-        event.target.value = '';
-        return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-        form.picture = String(reader.result ?? '');
-    };
-    reader.readAsDataURL(file);
+    event.target.value = '';
+    if (file) editPhoto(file);
 }
 
 function removePhoto() {
@@ -173,15 +116,16 @@ function removePhoto() {
     <form class="space-y-6" novalidate @submit.prevent="submit">
         <div
             v-if="hasErrors"
+            ref="errorSummary"
             role="alert"
+            tabindex="-1"
             class="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-xs font-medium text-danger"
         >
             <i class="ph-light ph-warning-circle mt-0.5 text-base" aria-hidden="true"></i>
-            <span>Periksa kembali field yang ditandai. Data belum tersimpan.</span>
+            {{ errors.form || 'Periksa field yang ditandai. Biodata belum disimpan.' }}
         </div>
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <!-- Identitas -->
             <section class="space-y-4">
                 <div class="flex items-center gap-2.5 border-b border-line pb-3">
                     <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand-soft text-brand">
@@ -189,43 +133,76 @@ function removePhoto() {
                     </span>
                     <div>
                         <h3 class="text-sm font-bold">Identitas</h3>
-                        <p class="text-[11px] text-muted">Data induk keanggotaan dan organisasi.</p>
+                        <p class="text-[11px] text-muted">Data pribadi anggota, terpisah dari keanggotaan pimpinan.</p>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="sm:col-span-2">
-                        <label for="biodata-nama" class="label">
-                            Nama lengkap <span class="text-danger">*</span>
+                <div>
+                    <label :for="fieldId('nama')" class="label">Nama lengkap <span class="text-danger">*</span></label>
+                    <input
+                        :id="fieldId('nama')"
+                        v-model="form.nama"
+                        class="input min-h-11"
+                        autocomplete="off"
+                        maxlength="60"
+                        :data-autofocus="editing ? undefined : ''"
+                        :aria-invalid="!!errors.nama"
+                        :aria-describedby="errors.nama ? fieldId('nama-error') : undefined"
+                        required
+                    />
+                    <p v-if="errors.nama" :id="fieldId('nama-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nama }}</p>
+                </div>
+
+                <fieldset :disabled="!!genderLock" :aria-describedby="fieldId('gender-hint')">
+                    <legend class="label">Jenis kelamin <span v-if="!genderLock" class="text-danger">*</span></legend>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label v-for="option in GENDER_OPTIONS" :key="option.value" class="relative">
+                            <input
+                                :id="fieldId(`gender-${option.value}`)"
+                                v-model="form.gender"
+                                :name="fieldId('gender')"
+                                :value="option.value"
+                                type="radio"
+                                class="peer sr-only"
+                                :aria-invalid="!!errors.gender"
+                                :aria-describedby="errors.gender ? fieldId('gender-error') : undefined"
+                                required
+                            />
+                            <span
+                                class="flex min-h-11 items-center justify-center rounded-xl border px-3 text-center text-sm font-semibold transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand"
+                                :class="[
+                                    form.gender === option.value ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-muted',
+                                    genderLock ? 'cursor-not-allowed' : 'cursor-pointer hover:border-brand/50',
+                                ]"
+                            >{{ option.label }}</span>
                         </label>
-                        <input
-                            id="biodata-nama"
-                            v-model="form.nama"
-                            class="input min-h-11"
-                            placeholder="Nama sesuai KTA"
-                            :aria-invalid="!!errors.nama"
-                            :aria-describedby="errors.nama ? 'biodata-nama-error' : undefined"
-                            required
-                        />
-                        <p v-if="errors.nama" id="biodata-nama-error" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nama }}</p>
                     </div>
+                    <p v-if="errors.gender" :id="fieldId('gender-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.gender }}</p>
+                    <p :id="fieldId('gender-hint')" class="mt-2 text-[11px] text-muted">
+                        {{ genderLock ? `Tidak dapat diubah dari biodata karena sudah ada ${genderLock}.` : 'Banom mengikuti jenis kelamin; keanggotaan diatur terpisah.' }}
+                    </p>
+                </fieldset>
 
-                    <div>
-                        <label for="biodata-nickname" class="label">Nama panggilan</label>
-                        <input id="biodata-nickname" v-model="form.nickname" class="input min-h-11" placeholder="Fauzan" />
-                    </div>
+                <div class="flex min-h-6 items-center gap-2 text-xs text-muted" aria-live="polite">
+                    <span>Banom:</span>
+                    <OrgBadge v-if="banom" :org="banom" />
+                    <span v-else>Belum ditentukan</span>
+                </div>
 
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                        <label for="biodata-nik" class="label">NIK</label>
+                        <label :for="fieldId('nik')" class="label">NIK</label>
                         <div class="relative">
                             <input
-                                id="biodata-nik"
+                                :id="fieldId('nik')"
                                 v-model="form.nik"
                                 :type="nikVisible ? 'text' : 'password'"
                                 inputmode="numeric"
                                 autocomplete="off"
+                                maxlength="16"
                                 class="input min-h-11 pr-12 font-mono"
-                                placeholder="3503xxxxxxxxxxxx"
+                                :aria-invalid="!!errors.nik"
+                                :aria-describedby="errors.nik ? fieldId('nik-error') : undefined"
                             />
                             <button
                                 type="button"
@@ -237,172 +214,105 @@ function removePhoto() {
                                 <i :class="['ph-light text-base', nikVisible ? 'ph-eye-slash' : 'ph-eye']" aria-hidden="true"></i>
                             </button>
                         </div>
+                        <p v-if="errors.nik" :id="fieldId('nik-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nik }}</p>
                     </div>
-
-                    <div class="sm:col-span-2">
-                        <fieldset>
-                            <legend class="label">Jenis kelamin <span class="text-danger">*</span></legend>
-                            <div class="grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    :aria-pressed="form.gender === 'Laki-laki'"
-                                    :class="[
-                                        'min-h-11 cursor-pointer rounded-xl border px-3 text-sm font-semibold transition',
-                                        form.gender === 'Laki-laki'
-                                            ? 'border-brand bg-brand-soft text-brand'
-                                            : 'border-line bg-surface text-muted hover:bg-elevated',
-                                    ]"
-                                    @click="form.gender = 'Laki-laki'"
-                                >
-                                    Laki-laki
-                                </button>
-                                <button
-                                    type="button"
-                                    :aria-pressed="form.gender === 'Perempuan'"
-                                    :class="[
-                                        'min-h-11 cursor-pointer rounded-xl border px-3 text-sm font-semibold transition',
-                                        form.gender === 'Perempuan'
-                                            ? 'border-brand bg-brand-soft text-brand'
-                                            : 'border-line bg-surface text-muted hover:bg-elevated',
-                                    ]"
-                                    @click="form.gender = 'Perempuan'"
-                                >
-                                    Perempuan
-                                </button>
-                            </div>
-                            <p v-if="errors.gender" class="mt-1 text-[11px] font-medium text-danger">{{ errors.gender }}</p>
-                        </fieldset>
-                    </div>
-
                     <div>
-                        <label for="biodata-nia" class="label">
-                            NIA <span class="text-danger">*</span>
-                        </label>
+                        <label :for="fieldId('joined')" class="label">Tahun masuk IPNU/IPPNU</label>
                         <input
-                            id="biodata-nia"
-                            v-model="form.nia"
-                            class="input min-h-11 font-mono"
-                            placeholder="2024.01.01234"
-                            :aria-invalid="!!errors.nia"
-                            :aria-describedby="errors.nia ? 'biodata-nia-error' : undefined"
-                            required
-                        />
-                        <p v-if="errors.nia" id="biodata-nia-error" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nia }}</p>
-                    </div>
-
-                    <div>
-                        <label for="biodata-org" class="label">Organisasi <span class="text-danger">*</span></label>
-                        <select id="biodata-org" v-model="form.org" class="select min-h-11" :aria-invalid="!!errors.org">
-                            <option value="IPNU">IPNU</option>
-                            <option value="IPPNU">IPPNU</option>
-                        </select>
-                        <p v-if="errors.org" class="mt-1 text-[11px] font-medium text-danger">{{ errors.org }}</p>
-                    </div>
-
-                    <SearchSelect
-                        id="biodata-pac"
-                        v-model="form.pac"
-                        label="PAC"
-                        :options="pacOptions"
-                        :error="errors.pac"
-                        :clearable="false"
-                        required
-                        placeholder="Pilih PAC"
-                        search-placeholder="Cari PAC…"
-                    />
-
-                    <div>
-                        <label for="biodata-status" class="label">Status</label>
-                        <select id="biodata-status" v-model="form.status" class="select min-h-11">
-                            <option value="Aktif">Aktif</option>
-                            <option value="Non-aktif">Non-aktif</option>
-                            <option value="Cuti">Cuti</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="biodata-jenjang" class="label">Jenjang</label>
-                        <select id="biodata-jenjang" v-model="form.jenjang" class="select min-h-11">
-                            <option value="Anggota Muda">Anggota Muda</option>
-                            <option value="Anggota">Anggota</option>
-                            <option value="Kader">Kader</option>
-                            <option value="Kader Utama">Kader Utama</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="biodata-joined" class="label">
-                            Tahun gabung <span class="text-danger">*</span>
-                        </label>
-                        <input
-                            id="biodata-joined"
+                            :id="fieldId('joined')"
                             v-model="form.joined"
                             type="number"
-                            min="1980"
-                            max="2026"
+                            min="1954"
+                            :max="currentYear"
                             class="input min-h-11 font-mono"
                             :aria-invalid="!!errors.joined"
-                            :aria-describedby="errors.joined ? 'biodata-joined-error' : undefined"
-                            required
+                            :aria-describedby="errors.joined ? fieldId('joined-error') : undefined"
                         />
-                        <p v-if="errors.joined" id="biodata-joined-error" class="mt-1 text-[11px] font-medium text-danger">{{ errors.joined }}</p>
+                        <p v-if="errors.joined" :id="fieldId('joined-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.joined }}</p>
                     </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label :for="fieldId('tempat-lahir')" class="label">Tempat lahir</label>
+                        <input :id="fieldId('tempat-lahir')" v-model="form.tempatLahir" class="input min-h-11" maxlength="20" />
+                    </div>
+                    <div>
+                        <label :for="fieldId('tanggal-lahir')" class="label">Tanggal lahir</label>
+                        <input :id="fieldId('tanggal-lahir')" v-model="form.tanggalLahir" type="date" class="input min-h-11" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label :for="fieldId('pernikahan')" class="label">Status pernikahan</label>
+                        <select :id="fieldId('pernikahan')" v-model="form.pernikahan" class="select min-h-11" :aria-invalid="!!errors.pernikahan" :aria-describedby="errors.pernikahan ? fieldId('pernikahan-error') : undefined">
+                            <option value="">Belum diisi</option>
+                            <option v-for="option in PERNIKAHAN_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </select>
+                        <p v-if="errors.pernikahan" :id="fieldId('pernikahan-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.pernikahan }}</p>
+                    </div>
+                    <div>
+                        <label :for="fieldId('pekerjaan')" class="label">Pekerjaan</label>
+                        <input :id="fieldId('pekerjaan')" v-model="form.pekerjaan" class="input min-h-11" />
+                    </div>
+                </div>
+
+                <div>
+                    <label :for="fieldId('hobi')" class="label">Hobi / keterampilan</label>
+                    <input :id="fieldId('hobi')" v-model="form.hobi" class="input min-h-11" />
                 </div>
             </section>
 
-            <!-- Domisili & foto -->
             <section class="space-y-4 lg:border-l lg:border-line lg:pl-6">
                 <div class="flex items-center gap-2.5 border-b border-line pb-3">
                     <span class="grid h-9 w-9 place-items-center rounded-xl bg-info-soft text-info">
                         <i class="ph-light ph-map-pin text-lg" aria-hidden="true"></i>
                     </span>
                     <div>
-                        <h3 class="text-sm font-bold">Domisili &amp; profil</h3>
-                        <p class="text-[11px] text-muted">Alamat, kelahiran, minat, dan foto.</p>
-                    </div>
-                </div>
-
-                <SearchSelect
-                    id="biodata-alamat"
-                    v-model="form.alamat"
-                    label="Alamat"
-                    :options="addressOptions"
-                    :error="errors.alamat"
-                    :clearable="false"
-                    required
-                    placeholder="Pilih wilayah"
-                    search-placeholder="Cari wilayah…"
-                />
-
-                <div class="grid grid-cols-3 gap-3">
-                    <div>
-                        <label for="biodata-rt" class="label">RT</label>
-                        <input id="biodata-rt" v-model="form.rt" class="input min-h-11 font-mono" placeholder="01" />
-                    </div>
-                    <div>
-                        <label for="biodata-rw" class="label">RW</label>
-                        <input id="biodata-rw" v-model="form.rw" class="input min-h-11 font-mono" placeholder="02" />
-                    </div>
-                    <div>
-                        <label for="biodata-dusun" class="label">Dusun</label>
-                        <input id="biodata-dusun" v-model="form.dusun" class="input min-h-11" placeholder="Dusun" />
+                        <h3 class="text-sm font-bold">Domisili &amp; foto</h3>
+                        <p class="text-[11px] text-muted">Mengisi domisili tidak mengubah keanggotaan pimpinan.</p>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                        <label for="biodata-tempat-lahir" class="label">Tempat lahir</label>
-                        <input id="biodata-tempat-lahir" v-model="form.tempatLahir" class="input min-h-11" placeholder="Trenggalek" />
-                    </div>
-                    <div>
-                        <label for="biodata-tanggal-lahir" class="label">Tanggal lahir</label>
-                        <input id="biodata-tanggal-lahir" v-model="form.tanggalLahir" type="date" class="input min-h-11" />
-                    </div>
+                    <SearchSelect
+                        v-for="step in addressSteps"
+                        :id="step.id"
+                        :key="step.id"
+                        :label="step.label"
+                        :options="step.options"
+                        :model-value="step.value"
+                        :disabled="step.disabled"
+                        :error="step.id === addressErrorId ? errors.addressId : ''"
+                        :placeholder="step.disabled ? 'Pilih wilayah di atas dahulu' : `Pilih ${step.label.toLowerCase()}`"
+                        :clearable="false"
+                        :required="!legacyAddress"
+                        @update:model-value="selectAddress"
+                    />
                 </div>
+                <p v-if="legacyAddress" class="rounded-xl bg-elevated px-3 py-2 text-[11px] leading-relaxed text-muted">
+                    Domisili contoh ini baru tercatat sampai kecamatan. Pilih desa/kelurahan jika sudah diketahui.
+                </p>
 
-                <div>
-                    <label for="biodata-hobi" class="label">Hobi / minat</label>
-                    <input id="biodata-hobi" v-model="form.hobi" class="input min-h-11" placeholder="Membaca, menulis…" />
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div v-for="key in ['rt', 'rw']" :key="key">
+                        <label :for="fieldId(key)" class="label">{{ key.toUpperCase() }}</label>
+                        <input
+                            :id="fieldId(key)"
+                            v-model="form[key]"
+                            class="input min-h-11 font-mono"
+                            inputmode="numeric"
+                            maxlength="3"
+                            :aria-invalid="!!errors[key]"
+                            :aria-describedby="errors[key] ? fieldId(`${key}-error`) : undefined"
+                        />
+                        <p v-if="errors[key]" :id="fieldId(`${key}-error`)" class="mt-1 text-[11px] font-medium text-danger">{{ errors[key] }}</p>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1">
+                        <label :for="fieldId('dusun')" class="label">Dusun</label>
+                        <input :id="fieldId('dusun')" v-model="form.dusun" class="input min-h-11" maxlength="20" />
+                    </div>
                 </div>
 
                 <div class="rounded-xl border border-line bg-elevated/40 p-4">
@@ -410,46 +320,37 @@ function removePhoto() {
                     <div class="mt-3 flex items-center gap-3">
                         <span class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-brand-soft font-mono text-lg font-bold text-brand ring-1 ring-line/60">
                             <img v-if="form.picture" :src="form.picture" :alt="`Foto profil ${form.nama}`" class="h-full w-full object-cover" />
-                            <span v-else>{{ previewInitials }}</span>
+                            <span v-else>{{ initials(form.nama) }}</span>
                         </span>
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" class="btn-secondary min-h-11" @click="fileInput?.click()">
                                     <i class="ph-light ph-upload-simple" aria-hidden="true"></i>
-                                    {{ form.picture ? 'Ganti foto' : 'Unggah foto' }}
+                                    {{ form.picture ? 'Ganti foto' : 'Pilih foto' }}
                                 </button>
-                                <button v-if="form.picture" type="button" class="btn-ghost btn-sm min-h-11" @click="removePhoto">
-                                    Hapus
-                                </button>
+                                <button v-if="imageMime(form.picture)" type="button" class="btn-ghost btn-sm min-h-11" @click="editPhoto(form.picture)">Edit foto</button>
+                                <button v-if="form.picture" type="button" class="btn-ghost btn-sm min-h-11" @click="removePhoto">Hapus</button>
                             </div>
-                            <p class="mt-1 text-[11px] text-muted">JPG/PNG, maks. 2 MB. Foto langsung tersimpan di sesi prototipe.</p>
-                            <input
-                                id="biodata-photo"
-                                ref="fileInput"
-                                type="file"
-                                aria-label="Unggah foto profil"
-                                accept="image/png,image/jpeg,image/webp"
-                                class="sr-only"
-                                @change="onPhoto"
-                            />
+                            <p class="mt-1 text-[11px] text-muted">JPG/PNG/WebP · berkas awal maks. 10 MB. Potongan persegi dipakai saat biodata disimpan.</p>
+                            <input ref="fileInput" type="file" :accept="IMAGE_TYPES.join(',')" hidden @change="onPhoto" />
+                            <ImageCropDialog ref="photoEditor" title="Atur Foto Profil" :aspect-ratio="1" :max-dimension="512" data-url />
                         </div>
                     </div>
                 </div>
             </section>
         </div>
 
-        <div class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p class="flex items-center gap-2 text-[11px] text-muted">
-                <span :class="['h-1.5 w-1.5 rounded-full', dirty ? 'bg-accent' : 'bg-success']"></span>
-                {{ dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua perubahan tersimpan.' }}
+        <div class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:justify-between">
+            <p v-if="editing" class="flex items-center gap-2 text-[11px] text-muted">
+                <span :class="['h-1.5 w-1.5 rounded-full', dirty ? 'bg-accent' : 'bg-success']" aria-hidden="true"></span>
+                {{ dirty ? 'Ada perubahan yang belum disimpan.' : 'Tidak ada perubahan.' }}
             </p>
+            <p v-else class="text-[11px] text-muted">Nomor anggota dan keanggotaan tidak dibuat dari form ini.</p>
             <div class="flex items-center justify-end gap-2">
-                <button type="button" class="btn-secondary min-h-11" :disabled="!dirty" @click="reset">
-                    Batalkan
-                </button>
-                <button type="submit" class="btn-primary min-h-11" :disabled="!dirty">
+                <button type="button" class="btn-secondary min-h-11" :disabled="editing && !dirty" @click="cancel">{{ editing ? 'Batalkan' : 'Batal' }}</button>
+                <button type="submit" class="btn-primary min-h-11" :disabled="editing && !dirty">
                     <i class="ph-light ph-floppy-disk" aria-hidden="true"></i>
-                    Simpan Biodata
+                    {{ editing ? 'Simpan Biodata' : 'Simpan Anggota' }}
                 </button>
             </div>
         </div>

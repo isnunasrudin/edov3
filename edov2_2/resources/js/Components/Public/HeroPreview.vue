@@ -1,11 +1,14 @@
 <script setup>
+import { AGGREGATES } from '@/data/aggregates';
+import { formatNumber } from '@/utils/format';
+
 const logo = '/images/edo.png';
 
 const bars = [62, 48, 40, 36, 28, 22, 18, 14];
 
 const rows = [
     { icon: 'ph-envelope-simple', label: 'Surat masuk', status: 'Menunggu', tone: 'bg-accent-soft text-accent' },
-    { icon: 'ph-users-three', label: 'Anggota aktif', status: 'Terbarui', tone: 'bg-success-soft text-success' },
+    { icon: 'ph-users-three', label: 'Data anggota', status: 'Terbarui', tone: 'bg-success-soft text-success' },
 ];
 </script>
 
@@ -13,7 +16,7 @@ const rows = [
     <div class="relative mx-auto w-full max-w-[30rem] lg:max-w-none" aria-hidden="true">
         <div class="pointer-events-none absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-brand/20 via-info/10 to-transparent blur-2xl"></div>
 
-        <div class="relative rounded-[2rem] border border-white/15 bg-[#071b3a] p-2 shadow-[0_45px_90px_-45px_rgba(2,6,23,0.8)] transition-transform duration-700 lg:-rotate-1 lg:hover:rotate-0">
+        <div class="relative rounded-[2rem] border border-white/15 cover-panel p-2 shadow-[0_45px_90px_-45px_rgba(2,6,23,0.8)] transition-transform duration-700 lg:-rotate-1 lg:hover:rotate-0">
             <div class="rounded-[1.6rem] bg-surface p-4">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
@@ -26,11 +29,11 @@ const rows = [
                 <div class="mt-4 grid grid-cols-2 gap-2">
                     <div class="rounded-xl border border-line bg-elevated/60 p-3">
                         <p class="text-[9px] font-semibold uppercase tracking-wider text-muted">Anggota</p>
-                        <p class="mt-1 font-mono text-xl font-semibold tabular-nums">4.812</p>
+                        <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ formatNumber(AGGREGATES.anggota) }}</p>
                     </div>
                     <div class="rounded-xl border border-line bg-elevated/60 p-3">
-                        <p class="text-[9px] font-semibold uppercase tracking-wider text-muted">Kader</p>
-                        <p class="mt-1 font-mono text-xl font-semibold tabular-nums">862</p>
+                        <p class="text-[9px] font-semibold uppercase tracking-wider text-muted">Pimpinan</p>
+                        <p class="mt-1 font-mono text-xl font-semibold tabular-nums">{{ formatNumber(AGGREGATES.pimpinan) }}</p>
                     </div>
                 </div>
 

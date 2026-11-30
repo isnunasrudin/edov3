@@ -35,5 +35,14 @@ export function readQuery(url, key = 'q') {
 }
 
 export function todayISO() {
-    return new Date().toISOString().slice(0, 10);
+    // Tanggal organisasi selalu WIB (Asia/Jakarta), bukan UTC browser.
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).formatToParts(new Date());
+
+    const get = (type) => parts.find((part) => part.type === type)?.value ?? '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
 }

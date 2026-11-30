@@ -9,7 +9,7 @@ import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import JenisJabatanFormModal from '@/Components/JenisJabatanFormModal.vue';
-import { dashboard, deleteJenisJabatan, pimpinanById } from '@/stores/dashboard';
+import { dashboard, deleteJenisJabatan, jenisJabatanDipakai } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -72,10 +72,7 @@ const stats = computed(() => ({
 }));
 
 function isUsed(item) {
-    return dashboard.jabatan.some((row) => {
-        const pimpinan = pimpinanById(row.pimpinanId);
-        return row.nama === item.nama && pimpinan?.org === item.org;
-    });
+    return jenisJabatanDipakai(item.id);
 }
 
 function canDelete(item) {

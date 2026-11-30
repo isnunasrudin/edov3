@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { dashboard } from '@/stores/dashboard';
+import { dashboard, ketuaPimpinan, persuratan, ringkasanAnggota } from '@/stores/dashboard';
+import { ARSIP_SURAT } from '@/utils/persuratan';
 
 const q = ref('');
 const open = ref(false);
@@ -17,13 +18,14 @@ const results = computed(() => {
 
     const items = [];
 
-    dashboard.surat.forEach((surat) => {
-        if (`${surat.nomor} ${surat.perihal} ${surat.pihak}`.toLowerCase().includes(term)) {
+    persuratan.arsip.forEach((surat) => {
+        if (persuratan.cocokArsip(surat, term)) {
+            const jenis = ARSIP_SURAT[surat.jenis];
             items.push({
-                route: '/dashboard/persuratan',
-                params: { q: surat.perihal, jenis: surat.jenis },
-                icon: 'ph-envelope-simple',
-                type: surat.jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar',
+                route: jenis.href,
+                params: { q: surat.nomor },
+                icon: jenis.icon,
+                type: jenis.label,
                 title: surat.perihal,
                 meta: surat.nomor,
             });
@@ -31,20 +33,21 @@ const results = computed(() => {
     });
 
     dashboard.anggota.forEach((anggota) => {
-        if (`${anggota.nama} ${anggota.nia} ${anggota.pac}`.toLowerCase().includes(term)) {
+        const { banom, nia, kecamatan } = ringkasanAnggota(anggota);
+        if (`${anggota.nama} ${nia ?? ''} ${kecamatan?.nama ?? ''}`.toLowerCase().includes(term)) {
             items.push({
                 route: '/dashboard/anggota',
                 params: { q: anggota.nama },
                 icon: 'ph-user',
-                type: `Anggota · ${anggota.org}`,
+                type: banom ? `Anggota · ${banom}` : 'Anggota',
                 title: anggota.nama,
-                meta: `${anggota.nia} · PAC ${anggota.pac}`,
+                meta: [nia, kecamatan?.nama].filter(Boolean).join(' · ') || 'Belum ada NIA',
             });
         }
     });
 
     dashboard.pimpinan.forEach((pimpinan) => {
-        if (`${pimpinan.nama} ${pimpinan.region} ${pimpinan.ketua}`.toLowerCase().includes(term)) {
+        if (`${pimpinan.nama} ${pimpinan.region} ${ketuaPimpinan(pimpinan.id)}`.toLowerCase().includes(term)) {
             items.push({
                 route: '/dashboard/pimpinan',
                 params: { q: pimpinan.nama },

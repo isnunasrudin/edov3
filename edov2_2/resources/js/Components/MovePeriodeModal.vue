@@ -7,7 +7,8 @@ const props = defineProps({
     open: { type: Boolean, default: false },
     count: { type: Number, default: 0 },
     options: { type: Array, default: () => [] },
-    defaultPeriodeId: { type: String, default: '' },
+    sourceLabel: { type: String, default: '—' },
+    error: { type: String, default: '' },
 });
 
 const emit = defineEmits(['close', 'confirm']);
@@ -21,15 +22,12 @@ watch(
     (open) => {
         if (!open) return;
 
-        periodeId.value =
-            props.options.find((row) => row.value === props.defaultPeriodeId)?.value ??
-            props.options[0]?.value ??
-            '';
+        periodeId.value = '';
     },
 );
 
 function submit() {
-    if (!periodeId.value) return;
+    if (!selected.value) return;
     emit('confirm', periodeId.value);
 }
 </script>
@@ -38,13 +36,14 @@ function submit() {
     <BaseModal
         :open="open"
         title="Pindah Periode"
-        subtitle="Pindahkan pengurus terpilih ke masa khidmat lain."
+        subtitle="Pindahkan keanggotaan dalam pimpinan yang sama."
         size="md"
         @close="$emit('close')"
     >
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <div class="rounded-xl bg-elevated px-4 py-3 text-xs text-muted">
-                <span class="font-semibold text-ink">{{ count }} pengurus</span> akan dipindahkan. Tanggal mulai dan selesai mengikuti periode tujuan.
+                <p><span class="font-semibold text-ink">Periode asal:</span> {{ sourceLabel }}</p>
+                <p class="mt-1">{{ count }} keanggotaan akan dipindahkan. Status tidak diubah.</p>
             </div>
 
             <SearchSelect
@@ -60,6 +59,8 @@ function submit() {
                 required
             />
 
+            <p v-if="error" class="rounded-xl bg-danger-soft p-3 text-xs text-danger" role="alert">{{ error }} Tidak ada keanggotaan yang dipindahkan.</p>
+
             <div v-if="selected" class="rounded-xl border border-line bg-elevated/50 p-3">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Rentang tujuan</p>
                 <p class="mt-1 text-sm font-semibold">{{ selected.label }}</p>
@@ -72,7 +73,7 @@ function submit() {
 
             <div class="flex items-center justify-end gap-2 pt-1">
                 <button type="button" class="btn-secondary" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary group" :disabled="!periodeId || !options.length">
+                <button type="submit" class="btn-primary group" :disabled="!selected">
                     <span>Pindahkan</span>
                     <span class="btn-trail" aria-hidden="true">
                         <i class="ph-light ph-arrow-right text-sm"></i>

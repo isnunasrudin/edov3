@@ -2,7 +2,7 @@
 import { computed, reactive, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import { JENIS_JABATAN_GROUPS, JENIS_JABATAN_TIPE } from '@/data/reference';
-import { addJenisJabatan, dashboard, updateJenisJabatan } from '@/stores/dashboard';
+import { addJenisJabatan, dashboard, jenisJabatanDipakai, updateJenisJabatan } from '@/stores/dashboard';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -24,6 +24,8 @@ const form = reactive({
 });
 
 const isDefault = computed(() => !!props.item?.default);
+const isUsed = computed(() => !!props.item && jenisJabatanDipakai(props.item.id));
+const structureLocked = computed(() => isDefault.value || isUsed.value);
 
 function populate() {
     Object.keys(errors).forEach((key) => delete errors[key]);
@@ -73,7 +75,10 @@ function submit() {
     Object.keys(errors).forEach((key) => delete errors[key]);
 
     if (!form.org) errors.org = 'Organisasi wajib dipilih.';
-    if (!form.kode.trim()) errors.kode = 'Kode wajib diisi.';
+    const code = form.kode.trim().toLowerCase();
+    if (!/^(ipnu|ippnu)(\.[a-z0-9_]+)+$/.test(code) || !code.startsWith(`${form.org.toLowerCase()}.`)) {
+        errors.kode = `Gunakan kode berawalan ${form.org.toLowerCase()}., misalnya ${form.org.toLowerCase()}.ph.ketua.`;
+    }
     if (!form.nama.trim()) errors.nama = 'Nama wajib diisi.';
 
     const duplicateCode = dashboard.jenisJabatan.some(
@@ -96,7 +101,7 @@ function submit() {
 
     const payload = {
         org: form.org,
-        kode: form.kode.trim().toLowerCase(),
+        kode: code,
         nama: form.nama.trim(),
         grup: form.grup,
         tipe: form.tipe,
@@ -110,6 +115,10 @@ function submit() {
         ? updateJenisJabatan(props.item.id, payload)
         : addJenisJabatan(payload);
 
+    if (!saved) {
+        errors.form = 'Identitas jabatan yang sudah dipakai tidak dapat diubah.';
+        return;
+    }
     emit('saved', saved);
     emit('close');
 }
@@ -123,19 +132,21 @@ function submit() {
         @close="$emit('close')"
     >
         <form class="space-y-4 p-5" @submit.prevent="submit">
+            <p v-if="errors.form" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ errors.form }}</p>
             <div v-if="isDefault" class="rounded-xl border border-line bg-elevated/60 p-3 text-[11px] leading-relaxed text-muted">
                 <span class="badge bg-brand-soft text-brand">Default</span>
                 <p class="mt-2">
                     Jenis jabatan default <b>Anggota</b> wajib ada, tidak dapat dihapus, dan hanya dapat dipakai oleh PR/PK.
                 </p>
             </div>
+            <p v-else-if="isUsed" class="rounded-xl bg-elevated p-3 text-xs text-muted">Jabatan sudah dirujuk keanggotaan. Banom, kode, tipe, dan batas tingkat dikunci; nama tampilan masih bisa diubah.</p>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <label for="jenis-org" class="label">
                         Organisasi <span class="text-danger">*</span>
                     </label>
-                    <select id="jenis-org" v-model="form.org" class="select" :disabled="isDefault" required>
+                    <select id="jenis-org" v-model="form.org" class="select" :disabled="structureLocked" required>
                         <option value="IPNU">IPNU</option>
                         <option value="IPPNU">IPPNU</option>
                     </select>
@@ -150,7 +161,7 @@ function submit() {
                         v-model="form.kode"
                         class="input font-mono"
                         placeholder="ipnu.ph.ketua"
-                        :disabled="isDefault"
+                        :disabled="structureLocked"
                         required
                     />
                     <p v-if="errors.kode" class="mt-1 text-[11px] font-medium text-danger">{{ errors.kode }}</p>
@@ -181,7 +192,7 @@ function submit() {
                 </div>
                 <div>
                     <label for="jenis-tipe" class="label">Tipe</label>
-                    <select id="jenis-tipe" v-model="form.tipe" class="select" :disabled="isDefault">
+                    <select id="jenis-tipe" v-model="form.tipe" class="select" :disabled="structureLocked">
                         <option v-for="tipe in JENIS_JABATAN_TIPE" :key="tipe" :value="tipe">{{ tipe }}</option>
                     </select>
                 </div>
@@ -193,7 +204,7 @@ function submit() {
                     v-model="form.hanyaPrPk"
                     type="checkbox"
                     class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand focus:ring-brand/30"
-                    :disabled="isDefault || form.tipe === 'Anggota'"
+                    :disabled="structureLocked || form.tipe === 'Anggota'"
                 />
                 <span>
                     <span class="block text-sm font-semibold">Hanya untuk PR/PK</span>

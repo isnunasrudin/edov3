@@ -8,7 +8,7 @@ import OrgBadge from '@/Components/OrgBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import BaseModal from '@/Components/BaseModal.vue';
-import { dashboard } from '@/stores/dashboard';
+import { dashboard, ketuaPimpinan, labelPeriodePimpinan } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -28,7 +28,7 @@ const filtered = computed(() => {
         .filter(
             (item) =>
                 !term ||
-                `${item.nama} ${item.region} ${item.ketua}`
+                `${item.nama} ${item.region} ${ketuaPimpinan(item.id)}`
                     .toLowerCase()
                     .includes(term),
         );
@@ -137,11 +137,11 @@ function exitImpersonate() {
             </div>
 
             <h2 class="mt-4 text-sm font-bold">{{ item.nama }}</h2>
-            <p class="mt-1 text-[11px] text-muted">{{ item.region }} · {{ item.periode }}</p>
+            <p class="mt-1 text-[11px] text-muted">{{ item.region }} · {{ labelPeriodePimpinan(item.id) }}</p>
 
             <div class="mt-3 flex items-center gap-2 text-xs">
                 <span class="text-muted">Ketua</span>
-                <span class="font-semibold">{{ item.ketua }}</span>
+                <span class="font-semibold">{{ ketuaPimpinan(item.id) }}</span>
             </div>
 
             <button class="btn-secondary btn-sm mt-4 w-full" @click="selected = item">
@@ -181,7 +181,7 @@ function exitImpersonate() {
                     <OrgBadge v-if="selected" :org="selected.org" />
                 </div>
                 <p class="mt-2 text-sm font-bold">{{ selected?.nama }}</p>
-                <p class="text-[11px] text-muted">{{ selected?.region }} · {{ selected?.periode }}</p>
+                <p class="text-[11px] text-muted">{{ selected?.region }} · {{ labelPeriodePimpinan(selected?.id) }}</p>
             </div>
 
             <p class="mt-3 flex items-start gap-2 rounded-xl bg-accent-soft p-3 text-[11px] leading-relaxed text-accent">

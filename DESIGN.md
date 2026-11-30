@@ -1,8 +1,8 @@
 # Design System: EDO v2 — Dashboard PC IPNU & IPPNU Trenggalek
 
-> **Status:** Prototipe produksi internal · **Versi:** 2.0 · **Bahasa UI:** Indonesia
+> **Status:** Prototipe statis lama (legacy) · **Versi:** 2.0 · **Bahasa UI:** Indonesia
 > **Source of truth:** `index.html` (token, komponen, dan perilaku aktual)
-> **Dokumen ini:** acuan untuk manusia dan agen yang akan menambah halaman/komponen.
+> **Dokumen ini:** acuan untuk prototipe statis lama. Aplikasi aktif ada di `edov2_2/` dan diatur oleh `edov2_2/DESIGN.md`.
 
 ---
 

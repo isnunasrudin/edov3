@@ -18,7 +18,7 @@ function next() {
 </script>
 
 <template>
-    <div v-reveal class="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#06172f] via-[#0a2858] to-[#1e3a8a] p-8 text-white sm:p-12">
+    <div v-reveal class="relative overflow-hidden rounded-[2rem] cover-gradient p-8 text-white sm:p-12">
         <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/25 blur-3xl" aria-hidden="true"></div>
         <div class="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-info/10 blur-3xl" aria-hidden="true"></div>
         <div class="pointer-events-none absolute right-10 top-10 h-48 w-48 rounded-full border border-white/10" aria-hidden="true"></div>

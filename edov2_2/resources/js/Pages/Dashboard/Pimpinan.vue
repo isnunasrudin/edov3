@@ -11,7 +11,8 @@ import Pagination from '@/Components/Pagination.vue';
 import PimpinanFormModal from '@/Components/PimpinanFormModal.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import { LEVELS } from '@/data/pimpinan';
-import { dashboard, totalPimpinan, deletePimpinan } from '@/stores/dashboard';
+import { dashboard, totalPimpinan, deletePimpinan, jumlahPengurusPimpinan, ketuaPimpinan, labelPeriodePimpinan, periodeAktif, pimpinanDipakai, sekretarisPimpinan } from '@/stores/dashboard';
+import { AGGREGATES } from '@/data/aggregates';
 import { downloadCSV } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatNumber, readQuery } from '@/utils/format';
@@ -27,7 +28,6 @@ const currentPage = ref(1);
 const pageSize = 8;
 
 const formOpen = ref(false);
-const editingPimpinan = ref(null);
 const deletingPimpinan = ref(null);
 const tableRef = ref(null);
 
@@ -56,7 +56,7 @@ const filtered = computed(() => {
         .filter(
             (item) =>
                 !term ||
-                `${item.nama} ${item.region} ${item.ketua} ${item.parent}`
+                `${item.nama} ${item.region} ${ketuaPimpinan(item.id)} ${item.parent}`
                     .toLowerCase()
                     .includes(term),
         );
@@ -97,27 +97,24 @@ function toggleLevel(code) {
     currentPage.value = 1;
 
     nextTick(() => {
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        tableRef.value?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        tableRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 }
 
 function openCreate() {
-    editingPimpinan.value = null;
-    formOpen.value = true;
-}
-
-function openEdit(item) {
-    editingPimpinan.value = item;
     formOpen.value = true;
 }
 
 function confirmDelete() {
     if (!deletingPimpinan.value) return;
 
-    deletePimpinan(deletingPimpinan.value.id);
+    const deleted = deletePimpinan(deletingPimpinan.value.id);
     deletingPimpinan.value = null;
-    showToast('Pimpinan beserta periode dan jabatannya berhasil dihapus.', 'success');
+    if (!deleted) {
+        showToast('Pimpinan tidak dapat dihapus selama masih menjadi rujukan pengkaderan atau persuratan.', 'error');
+        return;
+    }
+    showToast('Pimpinan beserta periode dan keanggotaannya berhasil dihapus.', 'success');
 }
 
 function resetFilters() {
@@ -136,12 +133,11 @@ function onSaved() {
     status.value = 'semua';
     currentPage.value = 1;
     formOpen.value = false;
-    editingPimpinan.value = null;
 }
 
 function exportPimpinan() {
     const data = [
-        ['Organisasi', 'Level', 'Nama', 'Wilayah', 'Induk', 'Ketua', 'Sekretaris', 'Periode', 'Pengurus', 'Status', 'SK'],
+        ['Banom', 'Tingkat', 'Nama', 'Wilayah / instansi', 'Wilayah induk', 'Ketua periode aktif', 'Sekretaris periode aktif', 'Periode aktif', 'Keanggotaan periode aktif', 'Status', 'Nomor SK (contoh lama)'],
     ];
 
     filtered.value.forEach((item) =>
@@ -151,12 +147,12 @@ function exportPimpinan() {
             item.nama,
             item.region,
             item.parent,
-            item.ketua,
-            item.sekretaris,
-            item.periode,
-            item.members,
+            ketuaPimpinan(item.id),
+            sekretarisPimpinan(item.id),
+            labelPeriodePimpinan(item.id),
+            jumlahPengurusPimpinan(item.id),
             item.status,
-            item.sk,
+            periodeAktif(item.id)?.skNomor ?? '—',
         ]),
     );
 
@@ -194,7 +190,7 @@ function exportPimpinan() {
             <p class="text-xs text-muted">7 jenjang · IPNU &amp; IPPNU</p>
         </div>
         <div class="flex items-center gap-2">
-            <span class="badge bg-brand-soft text-brand">Total {{ formatNumber(totalPimpinan) }}</span>
+            <span class="badge bg-brand-soft text-brand">Total {{ formatNumber(AGGREGATES.pimpinan) }}</span>
             <span class="badge bg-success-soft text-success">{{ activeCount }} aktif</span>
         </div>
     </div>
@@ -252,7 +248,8 @@ function exportPimpinan() {
             <select id="filter-pimpinan-status" v-model="status" class="select h-9 w-full sm:w-44">
                 <option value="semua">Semua status</option>
                 <option value="Aktif">Aktif</option>
-                <option value="Menunggu Pelantikan">Menunggu Pelantikan</option>
+                <option value="Belum ada periode">Belum ada periode</option>
+                <option value="Belum aktif">Belum aktif</option>
                 <option value="Periode Berakhir">Periode Berakhir</option>
             </select>
 
@@ -291,8 +288,8 @@ function exportPimpinan() {
                         <th scope="col" class="th">Level</th>
                         <th scope="col" class="th hidden md:table-cell">Wilayah</th>
                         <th scope="col" class="th hidden lg:table-cell">Ketua</th>
-                        <th scope="col" class="th hidden sm:table-cell">Periode</th>
-                        <th scope="col" class="th hidden xl:table-cell">Pengurus</th>
+                        <th scope="col" class="th hidden sm:table-cell">Periode aktif</th>
+                        <th scope="col" class="th hidden xl:table-cell">Keanggotaan</th>
                         <th scope="col" class="th">Status</th>
                         <th scope="col" class="th text-right">Aksi</th>
                     </tr>
@@ -306,17 +303,17 @@ function exportPimpinan() {
                         >
                             <td class="td">
                                 <Link :href="`/dashboard/pimpinan/${item.id}`" class="font-semibold hover:text-brand">{{ item.nama }}</Link>
-                                <p class="mt-0.5 text-[11px] text-muted">Induk: {{ item.parent }}</p>
+                                <p class="mt-0.5 text-[11px] text-muted">Wilayah induk: {{ item.parent }}</p>
                             </td>
                             <td class="td"><OrgBadge :org="item.org" /></td>
                             <td class="td"><LevelBadge :level="item.level" /></td>
                             <td class="td hidden text-muted md:table-cell">{{ item.region }}</td>
-                            <td class="td hidden lg:table-cell">{{ item.ketua }}</td>
+                            <td class="td hidden lg:table-cell">{{ ketuaPimpinan(item.id) }}</td>
                             <td class="td hidden whitespace-nowrap text-muted sm:table-cell">
-                                {{ item.periode }}
+                                {{ labelPeriodePimpinan(item.id) }}
                             </td>
                             <td class="td hidden xl:table-cell">
-                                <span class="font-mono text-xs text-muted">{{ item.members }}</span>
+                                <span class="font-mono text-xs text-muted">{{ jumlahPengurusPimpinan(item.id) }}</span>
                             </td>
                             <td class="td"><StatusBadge :status="item.status" /></td>
                             <td class="td text-right">
@@ -330,17 +327,10 @@ function exportPimpinan() {
                                         <i class="ph-light ph-eye" aria-hidden="true"></i>
                                     </Link>
                                     <button
-                                        class="icon-btn-sm"
-                                        :aria-label="`Ubah data ${item.nama}`"
-                                        title="Ubah data"
-                                        @click="openEdit(item)"
-                                    >
-                                        <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
-                                    </button>
-                                    <button
-                                        class="icon-btn-sm hover:text-danger"
+                                        class="icon-btn-sm hover:text-danger disabled:opacity-40"
                                         :aria-label="`Hapus ${item.nama}`"
-                                        title="Hapus pimpinan"
+                                        :title="pimpinanDipakai(item.id) ? 'Masih dirujuk oleh pengkaderan atau persuratan' : 'Hapus pimpinan'"
+                                        :disabled="pimpinanDipakai(item.id)"
                                         @click="deletingPimpinan = item"
                                     >
                                         <i class="ph-light ph-trash" aria-hidden="true"></i>
@@ -375,13 +365,13 @@ function exportPimpinan() {
 
     <p class="mt-4 text-[11px] text-muted">
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Data pimpinan bersifat contoh. Klik jenjang di atas untuk memfilter tabel.
+        Data pimpinan bersifat contoh: {{ formatNumber(totalPimpinan) }} baris dari
+        {{ formatNumber(AGGREGATES.pimpinan) }} pimpinan. Klik jenjang di atas untuk memfilter tabel.
     </p>
 
     <PimpinanFormModal
         :open="formOpen"
-        :item="editingPimpinan"
-        @close="formOpen = false; editingPimpinan = null"
+        @close="formOpen = false"
         @saved="onSaved"
     />
 

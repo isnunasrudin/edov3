@@ -1,0 +1,279 @@
+Project correspondence_archiving {
+  database_type: 'PostgreSQL'
+  Note: 'Correspondence and Archiving. Reference tables show only the keys used by this domain. See DATABASE-SCHEMA.dbml for the complete schema.'
+}
+
+// Domain tables
+
+Table letter_index_codes {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  code text [not null, note: 'Uses the PostgreSQL C collation']
+  category text [not null]
+  scope text [not null]
+  name text [not null]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `category IN ('GENERAL', 'SPECIAL', 'JOINT')`
+    `(scope = 'JOINT') = (category = 'JOINT')`
+    `scope IN ('IPNU', 'IPPNU', 'JOINT')`
+  }
+  indexes {
+    (scope, code) [unique]
+  }
+}
+
+Table letter_templates {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  owner_user_id bigint
+  index_code_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  scope text [not null]
+  name text [not null]
+  normalized_name text [not null]
+  archived_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `(scope = 'ADMIN' AND owner_user_id IS NULL) OR (scope = 'PRIVATE' AND owner_user_id IS NOT NULL)`
+  }
+  Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: letter_templates_admin_name_unique, letter_templates_private_name_unique.'
+}
+
+Table letter_template_versions {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  template_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  index_code_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  version integer [not null]
+  document jsonb [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `version >= 1`
+  }
+  indexes {
+    (template_id, version) [unique]
+  }
+}
+
+Table letter_drafts {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  owner_user_id bigint [not null]
+  template_version_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organizational_unit_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  subject text
+  letter_date date
+  form_snapshot jsonb [not null]
+  number_override text
+  sequence_number_override integer
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  deleted_at timestamptz
+  checks {
+    `sequence_number_override BETWEEN 1 AND 999999`
+  }
+}
+
+Table letter_draft_versions {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  draft_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  version integer [not null]
+  document jsonb [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `version >= 1`
+  }
+  indexes {
+    (draft_id, version) [unique]
+  }
+}
+
+Table letters {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  draft_id varchar(26) [unique, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  number_source text [not null]
+  issuance_idempotency_key text [unique]
+  full_number varchar(160)
+  index_code_snapshot jsonb
+  subject text [not null]
+  letter_date date
+  letterhead text
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (full_number) [name: 'letters_full_number_idx']
+  }
+}
+
+Table letter_archive_entries {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  letter_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organizational_unit_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  direction text [not null]
+  sent_or_received_date date
+  status text [not null]
+  local_reference_number text
+  notes text
+  archived_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `direction IN ('INCOMING', 'OUTGOING')`
+  }
+  indexes {
+    (letter_id, organizational_unit_id, direction) [unique]
+  }
+  Note: 'Archive ownership pivot. Direction, date, status and notes are scoped to the owning organizational unit. See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: letter_archive_entries_inbox_idx.'
+}
+
+Table letter_parties {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  letter_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organizational_unit_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  party_role text [not null]
+  name_snapshot varchar(255) [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `party_role IN ('SENDER', 'RECIPIENT')`
+    `btrim(name_snapshot) <> ''`
+  }
+  indexes {
+    (letter_id, organizational_unit_id, party_role) [unique]
+    (organizational_unit_id, party_role) [name: 'letter_parties_organization_idx']
+  }
+  Note: 'Sender or recipient. For an unregistered party, organizational_unit_id is null and name_snapshot stores the name.'
+}
+
+Table letter_attachments {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  letter_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  file_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  role text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table letter_numbering_rules {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  scope text [not null]
+  number_format text [not null]
+  sequence_scope text [not null]
+  reset_policy text [not null]
+  minimum_digits integer [not null]
+  version integer [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `scope IN ('IPNU', 'IPPNU', 'JOINT')`
+    `sequence_scope IN ('COMBINED', 'CATEGORY', 'INDEX_CODE')`
+    `reset_policy IN ('YEAR', 'TERM')`
+    `minimum_digits BETWEEN 1 AND 6`
+    `version >= 1`
+  }
+  indexes {
+    (scope, index_code_id, version) [unique]
+  }
+  Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: letter_numbering_rules_default_version_unique.'
+}
+
+Table letter_number_sequences {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organizational_unit_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  leadership_term_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  direction text [not null]
+  reset_key text [not null]
+  sequence_key text [not null]
+  last_sequence_number integer [not null, default: 0]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `direction IN ('INCOMING', 'OUTGOING')`
+    `last_sequence_number BETWEEN 0 AND 999999`
+  }
+  indexes {
+    (organizational_unit_id, direction, reset_key, sequence_key) [unique]
+  }
+}
+
+Table registered_letter_numbers {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  letter_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organizational_unit_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  direction text [not null]
+  normalized_number text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `direction IN ('INCOMING', 'OUTGOING')`
+  }
+  indexes {
+    (organizational_unit_id, direction, normalized_number) [unique]
+  }
+}
+
+Table letter_number_allocations {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  letter_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  number_sequence_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  numbering_rule_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  sequence_number integer [not null]
+  full_number_snapshot text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `sequence_number BETWEEN 1 AND 999999`
+  }
+  indexes {
+    (number_sequence_id, sequence_number) [unique]
+  }
+}
+
+// Reference tables from other domains
+
+Table files {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table leadership_terms {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table organizational_units {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table users {
+  id bigint [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+// Relationships originating in this domain
+
+Ref: letter_templates.owner_user_id > users.id [delete: restrict]
+Ref: letter_templates.index_code_id > letter_index_codes.id [delete: restrict]
+Ref: letter_template_versions.template_id > letter_templates.id [delete: restrict]
+Ref: letter_template_versions.index_code_id > letter_index_codes.id [delete: restrict]
+Ref: letter_drafts.owner_user_id > users.id [delete: restrict]
+Ref: letter_drafts.template_version_id > letter_template_versions.id [delete: restrict]
+Ref: letter_drafts.index_code_id > letter_index_codes.id [delete: restrict]
+Ref: letter_drafts.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: letter_draft_versions.draft_id > letter_drafts.id [delete: cascade]
+Ref: letter_drafts.id - letters.draft_id [delete: restrict]
+Ref: letters.index_code_id > letter_index_codes.id [delete: restrict]
+Ref: letter_archive_entries.letter_id > letters.id [delete: restrict]
+Ref: letter_archive_entries.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: letter_parties.letter_id > letters.id [delete: restrict]
+Ref: letter_parties.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: letter_attachments.letter_id > letters.id [delete: restrict]
+Ref: letter_attachments.file_id > files.id [delete: restrict]
+Ref: letter_numbering_rules.index_code_id > letter_index_codes.id [delete: restrict]
+Ref: letter_number_sequences.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: letter_number_sequences.leadership_term_id > leadership_terms.id [delete: restrict]
+Ref: registered_letter_numbers.letter_id > letters.id [delete: restrict]
+Ref: registered_letter_numbers.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: letter_number_allocations.letter_id > letters.id [delete: restrict]
+Ref: letter_number_allocations.number_sequence_id > letter_number_sequences.id [delete: restrict]
+Ref: letter_number_allocations.numbering_rule_id > letter_numbering_rules.id [delete: restrict]

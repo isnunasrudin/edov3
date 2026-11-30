@@ -1,0 +1,322 @@
+Project training_certification {
+  database_type: 'PostgreSQL'
+  Note: 'Training and Certification. Reference tables show only the keys used by this domain. See DATABASE-SCHEMA.dbml for the complete schema.'
+}
+
+// Domain tables
+
+Table training_types {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  code text [not null, unique]
+  type text [not null]
+  name text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table training_events {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  start_date date [not null]
+  start_time time
+  duration_days integer [not null]
+  location text [not null]
+  logo_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  external_organizer_name text
+  registration_start_date date
+  registration_end_date date
+  force_registration_open boolean [not null, default: false]
+  internal_capacity integer
+  external_capacity integer
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `duration_days > 0`
+    `internal_capacity >= 1`
+    `external_capacity >= 0`
+    `(registration_start_date IS NULL AND registration_end_date IS NULL) OR (registration_start_date IS NOT NULL AND registration_end_date >= registration_start_date AND registration_end_date IS NOT NULL)`
+  }
+}
+
+Table training_staff {
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  role text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `role IN ('TRAINER', 'RESPONSIBLE')`
+  }
+  indexes {
+    (training_event_id, member_id, role) [pk]
+  }
+  Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: training_staff_one_responsible.'
+}
+
+Table training_organizers {
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organizational_unit_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (training_event_id, organizational_unit_id) [pk]
+  }
+}
+
+Table training_enrollments {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  status text [not null, default: 'SUBMITTED']
+  is_external boolean
+  certificate_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `status <> 'OK' OR is_external IS NOT NULL`
+  }
+  indexes {
+    (training_event_id, id) [unique]
+    (training_event_id, member_id) [unique]
+    (training_event_id, status, is_external) [name: 'training_enrollments_capacity_idx']
+  }
+}
+
+Table training_type_materials {
+  training_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_material_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (training_type_id, training_material_id) [pk]
+  }
+}
+
+Table training_materials {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  code text [not null, unique]
+  name text [not null]
+  names_by_gender jsonb [not null]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table assessment_schemas {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_material_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  components jsonb [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: assessment_schemas_default_unique, assessment_schemas_material_unique.'
+}
+
+Table training_material_assignments {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_material_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  sort_order integer [not null]
+  material_snapshot jsonb [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (training_event_id, id) [unique]
+    (training_event_id, training_material_id) [unique]
+  }
+}
+
+Table grade_bands {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  minimum_score numeric(8,3) [not null]
+  maximum_score numeric(8,3) [not null]
+  name text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `minimum_score <= maximum_score`
+  }
+}
+
+Table event_grade_bands {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  minimum_score numeric(8,3) [not null]
+  maximum_score numeric(8,3) [not null]
+  name text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `minimum_score <= maximum_score`
+  }
+}
+
+Table material_scores {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  enrollment_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  material_assignment_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  component_scores jsonb [not null]
+  calculated_score numeric(8,3) [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (enrollment_id, material_assignment_id) [unique]
+  }
+}
+
+Table training_checklist_items {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  attachment_type text [not null]
+  item_name text [not null]
+  is_required boolean [not null]
+  sort_order integer [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table training_attachments {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  file_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  attachment_type text [not null]
+  session_key text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (training_event_id, attachment_type, session_key) [unique]
+  }
+}
+
+Table certificate_fees {
+  training_event_id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  recipient_member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  receipt_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  amount_idr bigint [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `amount_idr >= 0`
+  }
+}
+
+Table certificate_numbering_rules {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organization_code text [not null, note: 'Uses the PostgreSQL C collation']
+  version integer [not null]
+  number_format text [not null]
+  reset_policy text [not null]
+  minimum_digits integer [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `version >= 1`
+    `reset_policy IN ('YEAR', 'TERM')`
+    `minimum_digits BETWEEN 1 AND 6`
+  }
+  indexes {
+    (organization_code, version) [unique]
+  }
+}
+
+Table certificate_number_sequences {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organization_code text [not null, note: 'Uses the PostgreSQL C collation']
+  training_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  leadership_term_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  reset_key text [not null]
+  last_sequence_number integer [not null, default: 0]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `last_sequence_number BETWEEN 0 AND 999999`
+  }
+  indexes {
+    (organization_code, training_type_id, reset_key) [unique]
+  }
+}
+
+Table certificate_numbers {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  enrollment_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organization_code text [not null, note: 'Uses the PostgreSQL C collation']
+  numbering_rule_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  number_sequence_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  number text [not null]
+  issue_date date [not null]
+  sequence_number integer
+  voided_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `(number_sequence_id IS NULL) = (sequence_number IS NULL)`
+    `(number_sequence_id IS NULL) = (numbering_rule_id IS NULL)`
+    `sequence_number BETWEEN 1 AND 999999`
+  }
+  indexes {
+    (number_sequence_id, sequence_number) [unique]
+    (organization_code, `lower(btrim(number))`) [name: 'certificate_numbers_normalized_unique', unique]
+  }
+  Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: certificate_numbers_one_active.'
+}
+
+// Reference tables from other domains
+
+Table files {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table leadership_terms {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table members {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table organizational_units {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table organizations {
+  code text [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+// Relationships originating in this domain
+
+Ref: training_events.training_type_id > training_types.id [delete: restrict]
+Ref: training_events.logo_file_id > files.id [delete: restrict]
+Ref: training_staff.training_event_id > training_events.id [delete: restrict]
+Ref: training_staff.member_id > members.id [delete: restrict]
+Ref: training_organizers.training_event_id > training_events.id [delete: restrict]
+Ref: training_organizers.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: training_enrollments.training_event_id > training_events.id [delete: restrict]
+Ref: training_enrollments.member_id > members.id [delete: restrict]
+Ref: training_enrollments.certificate_file_id > files.id [delete: restrict]
+Ref: training_type_materials.training_type_id > training_types.id [delete: cascade]
+Ref: training_type_materials.training_material_id > training_materials.id [delete: cascade]
+Ref: assessment_schemas.training_type_id > training_types.id [delete: restrict]
+Ref: assessment_schemas.training_material_id > training_materials.id [delete: restrict]
+Ref: training_material_assignments.training_event_id > training_events.id [delete: restrict]
+Ref: training_material_assignments.training_material_id > training_materials.id [delete: restrict]
+Ref: grade_bands.training_type_id > training_types.id [delete: restrict]
+Ref: event_grade_bands.training_event_id > training_events.id [delete: restrict]
+Ref: material_scores.training_event_id > training_events.id [delete: restrict]
+Ref: training_checklist_items.training_type_id > training_types.id [delete: restrict]
+Ref: training_attachments.training_event_id > training_events.id [delete: restrict]
+Ref: training_attachments.file_id > files.id [delete: restrict]
+Ref: training_events.id - certificate_fees.training_event_id [delete: restrict]
+Ref: certificate_fees.recipient_member_id > members.id [delete: restrict]
+Ref: certificate_fees.receipt_file_id > files.id [delete: restrict]
+Ref: certificate_numbering_rules.organization_code > organizations.code [delete: restrict]
+Ref: certificate_number_sequences.organization_code > organizations.code [delete: restrict]
+Ref: certificate_number_sequences.training_type_id > training_types.id [delete: restrict]
+Ref: certificate_number_sequences.leadership_term_id > leadership_terms.id [delete: restrict]
+Ref: certificate_numbers.enrollment_id > training_enrollments.id [delete: restrict]
+Ref: certificate_numbers.organization_code > organizations.code [delete: restrict]
+Ref: certificate_numbers.numbering_rule_id > certificate_numbering_rules.id [delete: restrict]
+Ref: certificate_numbers.number_sequence_id > certificate_number_sequences.id [delete: restrict]
+Ref: material_scores.(training_event_id, enrollment_id) > training_enrollments.(training_event_id, id) [delete: restrict]
+Ref: material_scores.(training_event_id, material_assignment_id) > training_material_assignments.(training_event_id, id) [delete: restrict]

@@ -1,0 +1,767 @@
+@startuml
+title EDO v3 — Complete Database ERD
+hide circle
+hide methods
+skinparam linetype ortho
+
+' Source: DATABASE-DESIGN.md. UML represents the proposed schema.
+
+package "Identity, Access, and Organization" {
+    entity "users" as USERS {
+        id : bigint <<PK>>
+        ulid : ulid <<UK>>
+        name : string
+        email : string <<UK>>
+        email_verified_at : datetime
+        password : string
+        deleted_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "roles" as ROLES {
+        id : ulid <<PK>>
+        code : string <<UK>>
+        name : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "permissions" as PERMISSIONS {
+        id : ulid <<PK>>
+        code : string <<UK>>
+        name : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "user_roles" as USER_ROLES {
+        user_id : bigint <<PK,FK>>
+        role_id : ulid <<PK,FK>>
+        created_at : datetime
+    }
+    entity "role_permissions" as ROLE_PERMISSIONS {
+        role_id : ulid <<PK,FK>>
+        permission_id : ulid <<PK,FK>>
+        created_at : datetime
+    }
+    entity "position_type_permissions" as POSITION_TYPE_PERMISSIONS {
+        position_type_id : ulid <<PK,FK>>
+        permission_id : ulid <<PK,FK>>
+        created_at : datetime
+    }
+    entity "members" as MEMBERS {
+        id : ulid <<PK>>
+        user_id : bigint <<FK,UK>>
+        address_id : ulid <<FK>>
+        photo_file_id : ulid <<FK>>
+        name : string
+        national_id_ciphertext : string
+        national_id_lookup_hash : string
+        gender : string
+        birth_place : string
+        birth_date : date
+        joined_year : int
+        neighborhood_unit_code : string
+        community_unit_code : string
+        hamlet : string
+        hobbies : string
+        marital_status : string
+        occupation : string
+        archived_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "user_identities" as USER_IDENTITIES {
+        id : ulid <<PK>>
+        user_id : bigint <<FK>>
+        provider : string
+        subject : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "member_contacts" as MEMBER_CONTACTS {
+        id : ulid <<PK>>
+        member_id : ulid <<FK>>
+        channel : string
+        normalized_value : string
+        verified_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "contact_verifications" as CONTACT_VERIFICATIONS {
+        id : ulid <<PK>>
+        contact_id : ulid <<FK>>
+        destination_snapshot : string
+        token_hash : string
+        attempt_count : int
+        expires_at : datetime
+        consumed_at : datetime
+        created_at : datetime
+    }
+    entity "addresses" as ADDRESSES {
+        id : ulid <<PK>>
+        parent_id : ulid <<FK>>
+        code : string <<UK>>
+        name : string
+        level : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "member_education_records" as MEMBER_EDUCATION_RECORDS {
+        id : ulid <<PK>>
+        member_id : ulid <<FK>>
+        level : string
+        institution_name : string
+        field_of_study : string
+        start_year : int
+        end_year : int
+        status : string
+        created_at : datetime
+        updated_at : datetime
+        deleted_at : datetime
+    }
+    entity "organizations" as ORGANIZATIONS {
+        code : string <<PK>>
+        name : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "organizational_units" as ORGANIZATIONAL_UNITS {
+        id : ulid <<PK>>
+        address_id : ulid <<FK>>
+        parent_id : ulid <<FK>>
+        organization_code : string <<FK>>
+        level : string
+        legacy_name : string
+        secretariat_address : string
+        logo_file_id : ulid <<FK>>
+        official_channels : json
+        archived_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "leadership_terms" as LEADERSHIP_TERMS {
+        id : ulid <<PK>>
+        organizational_unit_id : ulid <<FK>>
+        start_date : date
+        end_date : date
+        term_number : int
+        is_active : boolean
+        approval_letter_number : string
+        approval_letter_file_id : ulid <<FK>>
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "position_types" as POSITION_TYPES {
+        id : ulid <<PK>>
+        organization_code : string <<FK>>
+        code : string
+        name : string
+        category : string
+        type : string
+        allows_multiple_holders : boolean
+        restricted_to_village_or_institution_units : boolean
+        is_active : boolean
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "memberships" as MEMBERSHIPS {
+        id : ulid <<PK>>
+        leadership_term_id : ulid <<FK>>
+        member_id : ulid <<FK>>
+        position_type_id : ulid <<FK>>
+        historical_name : string
+        status : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "session_contexts" as SESSION_CONTEXTS {
+        session_id : string <<PK,FK>>
+        user_id : bigint <<FK>>
+        membership_id : ulid <<FK>>
+        selected_at : datetime
+    }
+    entity "sessions" as SESSIONS {
+        id : string <<PK>>
+        user_id : bigint
+        ip_address : string
+        user_agent : text
+        payload : text
+        last_activity : int
+    }
+}
+
+package "Training and Certification" {
+    entity "training_types" as TRAINING_TYPES {
+        id : ulid <<PK>>
+        code : string <<UK>>
+        type : string
+        name : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "training_events" as TRAINING_EVENTS {
+        id : ulid <<PK>>
+        training_type_id : ulid <<FK>>
+        start_date : date
+        start_time : time
+        duration_days : int
+        location : string
+        logo_file_id : ulid <<FK>>
+        external_organizer_name : string
+        registration_start_date : date
+        registration_end_date : date
+        force_registration_open : boolean
+        internal_capacity : int
+        external_capacity : int
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "training_staff" as TRAINING_STAFF {
+        training_event_id : ulid <<PK,FK>>
+        member_id : ulid <<PK,FK>>
+        role : string <<PK>>
+        created_at : datetime
+    }
+    entity "training_organizers" as TRAINING_ORGANIZERS {
+        training_event_id : ulid <<PK,FK>>
+        organizational_unit_id : ulid <<PK,FK>>
+        created_at : datetime
+    }
+    entity "training_enrollments" as TRAINING_ENROLLMENTS {
+        id : ulid <<PK>>
+        training_event_id : ulid <<FK>>
+        member_id : ulid <<FK>>
+        status : string
+        is_external : boolean
+        certificate_file_id : ulid <<FK>>
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "training_type_materials" as TRAINING_TYPE_MATERIALS {
+        training_type_id : ulid <<PK,FK>>
+        training_material_id : ulid <<PK,FK>>
+        created_at : datetime
+    }
+    entity "training_materials" as TRAINING_MATERIALS {
+        id : ulid <<PK>>
+        code : string <<UK>>
+        name : string
+        names_by_gender : json
+        is_active : boolean
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "assessment_schemas" as ASSESSMENT_SCHEMAS {
+        id : ulid <<PK>>
+        training_type_id : ulid <<FK>>
+        training_material_id : ulid <<FK>>
+        components : json
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "training_material_assignments" as TRAINING_MATERIAL_ASSIGNMENTS {
+        id : ulid <<PK>>
+        training_event_id : ulid <<FK>>
+        training_material_id : ulid <<FK>>
+        sort_order : int
+        material_snapshot : json
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "grade_bands" as GRADE_BANDS {
+        id : ulid <<PK>>
+        training_type_id : ulid <<FK>>
+        minimum_score : decimal
+        maximum_score : decimal
+        name : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "event_grade_bands" as EVENT_GRADE_BANDS {
+        id : ulid <<PK>>
+        training_event_id : ulid <<FK>>
+        minimum_score : decimal
+        maximum_score : decimal
+        name : string
+        created_at : datetime
+    }
+    entity "material_scores" as MATERIAL_SCORES {
+        id : ulid <<PK>>
+        training_event_id : ulid <<FK>>
+        enrollment_id : ulid <<FK>>
+        material_assignment_id : ulid <<FK>>
+        component_scores : json
+        calculated_score : decimal
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "training_checklist_items" as TRAINING_CHECKLIST_ITEMS {
+        id : ulid <<PK>>
+        training_type_id : ulid <<FK>>
+        attachment_type : string
+        item_name : string
+        is_required : boolean
+        sort_order : int
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "training_attachments" as TRAINING_ATTACHMENTS {
+        id : ulid <<PK>>
+        training_event_id : ulid <<FK>>
+        file_id : ulid <<FK>>
+        attachment_type : string
+        session_key : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "certificate_fees" as CERTIFICATE_FEES {
+        training_event_id : ulid <<PK,FK>>
+        recipient_member_id : ulid <<FK>>
+        receipt_file_id : ulid <<FK>>
+        amount_idr : bigint
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "certificate_numbering_rules" as CERTIFICATE_NUMBERING_RULES {
+        id : ulid <<PK>>
+        organization_code : string <<FK>>
+        version : int
+        number_format : string
+        reset_policy : string
+        minimum_digits : int
+        created_at : datetime
+    }
+    entity "certificate_number_sequences" as CERTIFICATE_NUMBER_SEQUENCES {
+        id : ulid <<PK>>
+        organization_code : string <<FK>>
+        training_type_id : ulid <<FK>>
+        leadership_term_id : ulid <<FK>>
+        reset_key : string
+        last_sequence_number : int
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "certificate_numbers" as CERTIFICATE_NUMBERS {
+        id : ulid <<PK>>
+        enrollment_id : ulid <<FK>>
+        organization_code : string <<FK>>
+        numbering_rule_id : ulid <<FK>>
+        number_sequence_id : ulid <<FK>>
+        number : string
+        issue_date : date
+        sequence_number : int
+        voided_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+}
+
+package "Correspondence and Archiving" {
+    entity "letter_index_codes" as LETTER_INDEX_CODES {
+        id : ulid <<PK>>
+        code : string
+        category : string
+        scope : string
+        name : string
+        is_active : boolean
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "letter_templates" as LETTER_TEMPLATES {
+        id : ulid <<PK>>
+        owner_user_id : bigint <<FK>>
+        index_code_id : ulid <<FK>>
+        scope : string
+        name : string
+        normalized_name : string
+        archived_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "letter_template_versions" as LETTER_TEMPLATE_VERSIONS {
+        id : ulid <<PK>>
+        template_id : ulid <<FK>>
+        index_code_id : ulid <<FK>>
+        version : int
+        document : json
+        created_at : datetime
+    }
+    entity "letter_drafts" as LETTER_DRAFTS {
+        id : ulid <<PK>>
+        owner_user_id : bigint <<FK>>
+        template_version_id : ulid <<FK>>
+        index_code_id : ulid <<FK>>
+        organizational_unit_id : ulid <<FK>>
+        subject : string
+        letter_date : date
+        form_snapshot : json
+        number_override : string
+        sequence_number_override : int
+        updated_at : datetime
+        created_at : datetime
+        deleted_at : datetime
+    }
+    entity "letter_draft_versions" as LETTER_DRAFT_VERSIONS {
+        id : ulid <<PK>>
+        draft_id : ulid <<FK>>
+        version : int
+        document : json
+        created_at : datetime
+    }
+    entity "letters" as LETTERS {
+        id : ulid <<PK>>
+        draft_id : ulid <<FK,UK>>
+        index_code_id : ulid <<FK>>
+        number_source : string
+        issuance_idempotency_key : string <<UK>>
+        full_number : string
+        index_code_snapshot : json
+        subject : string
+        letter_date : date
+        letterhead : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "letter_archive_entries" as LETTER_ARCHIVE_ENTRIES {
+        id : ulid <<PK>>
+        letter_id : ulid <<FK>>
+        organizational_unit_id : ulid <<FK>>
+        direction : string
+        sent_or_received_date : date
+        status : string
+        local_reference_number : string
+        notes : text
+        archived_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "letter_parties" as LETTER_PARTIES {
+        id : ulid <<PK>>
+        letter_id : ulid <<FK>>
+        organizational_unit_id : ulid <<FK>>
+        party_role : string
+        name_snapshot : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "letter_attachments" as LETTER_ATTACHMENTS {
+        id : ulid <<PK>>
+        letter_id : ulid <<FK>>
+        file_id : ulid <<FK>>
+        role : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "letter_numbering_rules" as LETTER_NUMBERING_RULES {
+        id : ulid <<PK>>
+        index_code_id : ulid <<FK>>
+        scope : string
+        number_format : string
+        sequence_scope : string
+        reset_policy : string
+        minimum_digits : int
+        version : int
+        created_at : datetime
+    }
+    entity "letter_number_sequences" as LETTER_NUMBER_SEQUENCES {
+        id : ulid <<PK>>
+        organizational_unit_id : ulid <<FK>>
+        leadership_term_id : ulid <<FK>>
+        direction : string
+        reset_key : string
+        sequence_key : string
+        last_sequence_number : int
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "registered_letter_numbers" as REGISTERED_LETTER_NUMBERS {
+        id : ulid <<PK>>
+        letter_id : ulid <<FK>>
+        organizational_unit_id : ulid <<FK>>
+        direction : string
+        normalized_number : string
+        created_at : datetime
+    }
+    entity "letter_number_allocations" as LETTER_NUMBER_ALLOCATIONS {
+        id : ulid <<PK>>
+        letter_id : ulid <<FK>>
+        number_sequence_id : ulid <<FK>>
+        numbering_rule_id : ulid <<FK>>
+        sequence_number : int
+        full_number_snapshot : string
+        created_at : datetime
+    }
+}
+
+package "Membership Numbers and Cards" {
+    entity "member_numbers" as MEMBER_NUMBERS {
+        id : ulid <<PK>>
+        member_id : ulid <<FK>>
+        organization_code : string <<FK>>
+        number : string
+        source : string
+        issued_at : datetime
+        revoked_at : datetime
+        created_at : datetime
+    }
+    entity "membership_cards" as MEMBERSHIP_CARDS {
+        id : ulid <<PK>>
+        member_number_id : ulid <<FK>>
+        version : int
+        status : string
+        verification_code : string <<UK>>
+        display_snapshot : json
+        file_id : ulid <<FK>>
+        issued_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "membership_card_requests" as MEMBERSHIP_CARD_REQUESTS {
+        id : ulid <<PK>>
+        member_id : ulid <<FK>>
+        membership_card_id : ulid <<FK>>
+        status : string
+        submitted_at : datetime
+        processed_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "membership_card_batches" as MEMBERSHIP_CARD_BATCHES {
+        id : ulid <<PK>>
+        code : string <<UK>>
+        status : string
+        printed_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "membership_card_batch_items" as MEMBERSHIP_CARD_BATCH_ITEMS {
+        batch_id : ulid <<PK,FK>>
+        membership_card_id : ulid <<PK,FK>>
+        slot : int
+        created_at : datetime
+    }
+    entity "membership_card_payments" as MEMBERSHIP_CARD_PAYMENTS {
+        id : ulid <<PK>>
+        membership_card_request_id : ulid <<FK>>
+        amount_idr : bigint
+        status : string
+        receipt_file_id : ulid <<FK>>
+        created_at : datetime
+        updated_at : datetime
+    }
+}
+
+package "Synchronization, Files, and Audit" {
+    entity "sync_providers" as SYNC_PROVIDERS {
+        id : ulid <<PK>>
+        code : string <<UK>>
+        is_active : boolean
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "sync_batches" as SYNC_BATCHES {
+        id : ulid <<PK>>
+        provider_id : ulid <<FK>>
+        actor_user_id : bigint <<FK>>
+        direction : string
+        status : string
+        started_at : datetime
+        finished_at : datetime
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "sync_items" as SYNC_ITEMS {
+        id : ulid <<PK>>
+        batch_id : ulid <<FK>>
+        entity_type : string
+        external_id : string
+        status : string
+        idempotency_key : string <<UK>>
+        member_id : ulid <<FK>>
+        training_event_id : ulid <<FK>>
+        selected_data : json
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "sync_attempts" as SYNC_ATTEMPTS {
+        id : ulid <<PK>>
+        item_id : ulid <<FK>>
+        attempt_number : int
+        status : string
+        error_code : string
+        attempted_at : datetime
+        created_at : datetime
+    }
+    entity "external_member_identities" as EXTERNAL_MEMBER_IDENTITIES {
+        id : ulid <<PK>>
+        provider_id : ulid <<FK>>
+        member_id : ulid <<FK>>
+        external_id : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "external_training_identities" as EXTERNAL_TRAINING_IDENTITIES {
+        id : ulid <<PK>>
+        provider_id : ulid <<FK>>
+        training_event_id : ulid <<FK>>
+        external_id : string
+        created_at : datetime
+        updated_at : datetime
+    }
+    entity "files" as FILES {
+        id : ulid <<PK>>
+        uploader_user_id : bigint <<FK>>
+        disk : string
+        storage_key : string
+        original_name : string
+        mime : string
+        size_bytes : bigint
+        checksum : string
+        visibility : string
+        created_at : datetime
+    }
+    entity "notifications" as NOTIFICATIONS {
+        id : ulid <<PK>>
+        user_id : bigint <<FK>>
+        type : string
+        data : json
+        read_at : datetime
+        created_at : datetime
+    }
+    entity "audit_logs" as AUDIT_LOGS {
+        id : ulid <<PK>>
+        actor_user_id : bigint <<FK>>
+        organizational_unit_id : ulid <<FK>>
+        action : string
+        entity_type : string
+        record_id : string
+        changes : json
+        created_at : datetime
+    }
+}
+
+USERS |o--o| MEMBERS : profile
+USERS ||--o{ USER_IDENTITIES : authenticates
+MEMBERS ||--o{ MEMBER_CONTACTS : has
+MEMBER_CONTACTS ||--o{ CONTACT_VERIFICATIONS : verifies
+ADDRESSES |o--o{ ADDRESSES : parent
+ADDRESSES |o--o{ MEMBERS : resides at
+MEMBERS ||--o{ MEMBER_EDUCATION_RECORDS : records
+ADDRESSES |o--o{ ORGANIZATIONAL_UNITS : located at
+ORGANIZATIONAL_UNITS |o--o{ ORGANIZATIONAL_UNITS : parent
+ORGANIZATIONS ||--o{ ORGANIZATIONAL_UNITS : belongs to
+ORGANIZATIONS ||--o{ POSITION_TYPES : defines
+ORGANIZATIONAL_UNITS ||--o{ LEADERSHIP_TERMS : has
+LEADERSHIP_TERMS ||--o{ MEMBERSHIPS : covers
+MEMBERS |o--o{ MEMBERSHIPS : holds
+POSITION_TYPES ||--o{ MEMBERSHIPS : assigns
+USERS ||--o{ USER_ROLES : receives
+ROLES ||--o{ USER_ROLES : grants
+ROLES ||--o{ ROLE_PERMISSIONS : includes
+PERMISSIONS ||--o{ ROLE_PERMISSIONS : allows
+POSITION_TYPES ||--o{ POSITION_TYPE_PERMISSIONS : includes
+PERMISSIONS ||--o{ POSITION_TYPE_PERMISSIONS : allows
+USERS ||--o{ SESSION_CONTEXTS : acts
+SESSIONS ||--o| SESSION_CONTEXTS : stores
+MEMBERSHIPS |o--o{ SESSION_CONTEXTS : represents
+TRAINING_TYPES ||--o{ TRAINING_EVENTS : classifies
+TRAINING_EVENTS ||--o{ TRAINING_ORGANIZERS : has organizers
+ORGANIZATIONAL_UNITS ||--o{ TRAINING_ORGANIZERS : organizes
+TRAINING_EVENTS ||--o{ TRAINING_STAFF : staffed by
+MEMBERS ||--o{ TRAINING_STAFF : serves
+TRAINING_EVENTS ||--o{ TRAINING_ENROLLMENTS : has enrollments
+MEMBERS ||--o{ TRAINING_ENROLLMENTS : enrolls
+TRAINING_TYPES ||--o{ TRAINING_TYPE_MATERIALS : uses
+TRAINING_MATERIALS ||--o{ TRAINING_TYPE_MATERIALS : applies to
+TRAINING_TYPES ||--o{ ASSESSMENT_SCHEMAS : defines
+TRAINING_MATERIALS |o--o{ ASSESSMENT_SCHEMAS : overrides
+TRAINING_TYPES ||--o{ GRADE_BANDS : defines
+TRAINING_EVENTS ||--o{ TRAINING_MATERIAL_ASSIGNMENTS : assigns
+TRAINING_MATERIALS ||--o{ TRAINING_MATERIAL_ASSIGNMENTS : source
+TRAINING_EVENTS ||--o{ EVENT_GRADE_BANDS : snapshots
+TRAINING_ENROLLMENTS ||--o{ MATERIAL_SCORES : receives
+TRAINING_MATERIAL_ASSIGNMENTS ||--o{ MATERIAL_SCORES : scored on
+TRAINING_TYPES ||--o{ TRAINING_CHECKLIST_ITEMS : defines
+TRAINING_EVENTS ||--o{ TRAINING_ATTACHMENTS : attaches
+TRAINING_EVENTS ||--o| CERTIFICATE_FEES : sets
+MEMBERS ||--o{ CERTIFICATE_FEES : receives
+TRAINING_ENROLLMENTS ||--o{ CERTIFICATE_NUMBERS : issuance history
+ORGANIZATIONS ||--o{ CERTIFICATE_NUMBERING_RULES : sets
+CERTIFICATE_NUMBERING_RULES |o--o{ CERTIFICATE_NUMBERS : formats
+TRAINING_TYPES ||--o{ CERTIFICATE_NUMBER_SEQUENCES : covers
+ORGANIZATIONS ||--o{ CERTIFICATE_NUMBER_SEQUENCES : covers
+LEADERSHIP_TERMS |o--o{ CERTIFICATE_NUMBER_SEQUENCES : resets by
+CERTIFICATE_NUMBER_SEQUENCES |o--o{ CERTIFICATE_NUMBERS : allocates
+LETTER_INDEX_CODES ||--o{ LETTER_TEMPLATES : classifies
+USERS |o--o{ LETTER_TEMPLATES : owns
+LETTER_TEMPLATES ||--o{ LETTER_TEMPLATE_VERSIONS : has
+LETTER_INDEX_CODES ||--o{ LETTER_TEMPLATE_VERSIONS : snapshot
+LETTER_TEMPLATE_VERSIONS |o--o{ LETTER_DRAFTS : source
+USERS ||--o{ LETTER_DRAFTS : has
+ORGANIZATIONAL_UNITS |o--o{ LETTER_DRAFTS : context
+LETTER_DRAFTS ||--o{ LETTER_DRAFT_VERSIONS : versions
+LETTER_INDEX_CODES |o--o{ LETTER_DRAFTS : selects
+LETTER_DRAFTS |o--o| LETTERS : source
+LETTERS ||--o{ LETTER_ARCHIVE_ENTRIES : archived as
+ORGANIZATIONAL_UNITS ||--o{ LETTER_ARCHIVE_ENTRIES : owns
+LETTERS ||--o{ LETTER_PARTIES : has parties
+ORGANIZATIONAL_UNITS |o--o{ LETTER_PARTIES : defines
+LETTERS ||--o{ LETTER_ATTACHMENTS : attaches
+LETTER_INDEX_CODES |o--o{ LETTERS : classifies
+LETTER_INDEX_CODES |o--o{ LETTER_NUMBERING_RULES : overrides format
+LETTER_NUMBERING_RULES ||--o{ LETTER_NUMBER_ALLOCATIONS : uses rule
+ORGANIZATIONAL_UNITS ||--o{ LETTER_NUMBER_SEQUENCES : has
+LEADERSHIP_TERMS |o--o{ LETTER_NUMBER_SEQUENCES : resets by
+LETTER_NUMBER_SEQUENCES ||--o{ LETTER_NUMBER_ALLOCATIONS : allocates
+LETTERS ||--o{ LETTER_NUMBER_ALLOCATIONS : uses
+LETTERS ||--o{ REGISTERED_LETTER_NUMBERS : registers
+ORGANIZATIONAL_UNITS ||--o{ REGISTERED_LETTER_NUMBERS : issuer scope
+MEMBERS ||--o{ MEMBER_NUMBERS : number history
+ORGANIZATIONS ||--o{ MEMBER_NUMBERS : identifies
+MEMBER_NUMBERS ||--o{ MEMBERSHIP_CARDS : versions
+MEMBERS ||--o{ MEMBERSHIP_CARD_REQUESTS : requests
+MEMBERSHIP_CARDS |o--o{ MEMBERSHIP_CARD_REQUESTS : produces
+MEMBERSHIP_CARD_BATCHES ||--o{ MEMBERSHIP_CARD_BATCH_ITEMS : batches
+MEMBERSHIP_CARDS ||--o{ MEMBERSHIP_CARD_BATCH_ITEMS : included in
+MEMBERSHIP_CARD_REQUESTS ||--o{ MEMBERSHIP_CARD_PAYMENTS : records
+SYNC_PROVIDERS ||--o{ SYNC_BATCHES : runs
+USERS |o--o{ SYNC_BATCHES : starts
+SYNC_BATCHES ||--o{ SYNC_ITEMS : includes
+MEMBERS |o--o{ SYNC_ITEMS : targets member
+TRAINING_EVENTS |o--o{ SYNC_ITEMS : targets event
+SYNC_ITEMS ||--o{ SYNC_ATTEMPTS : records
+SYNC_PROVIDERS ||--o{ EXTERNAL_MEMBER_IDENTITIES : maps
+MEMBERS ||--o{ EXTERNAL_MEMBER_IDENTITIES : identified by
+SYNC_PROVIDERS ||--o{ EXTERNAL_TRAINING_IDENTITIES : maps
+TRAINING_EVENTS ||--o{ EXTERNAL_TRAINING_IDENTITIES : identified by
+USERS |o--o{ FILES : uploads
+USERS ||--o{ NOTIFICATIONS : receives
+USERS |o--o{ AUDIT_LOGS : acts
+ORGANIZATIONAL_UNITS |o--o{ AUDIT_LOGS : scopes
+FILES |o--o{ MEMBERS : photo_file_id
+FILES |o--o{ ORGANIZATIONAL_UNITS : logo_file_id
+FILES |o--o{ LEADERSHIP_TERMS : approval_letter_file_id
+FILES |o--o{ TRAINING_EVENTS : logo_file_id
+FILES |o--o{ TRAINING_ENROLLMENTS : certificate_file_id
+FILES ||--o{ TRAINING_ATTACHMENTS : file_id
+FILES |o--o{ CERTIFICATE_FEES : receipt_file_id
+FILES ||--o{ LETTER_ATTACHMENTS : file_id
+FILES |o--o{ MEMBERSHIP_CARDS : file_id
+FILES |o--o{ MEMBERSHIP_CARD_PAYMENTS : receipt_file_id
+
+note right of LETTER_ARCHIVE_ENTRIES
+    Many-to-many pivot between letters and organizational units.
+    Unique (letter_id, organizational_unit_id, direction).
+    Date, status, and notes belong to each archive entry.
+end note
+
+note right of LETTER_PARTIES
+    party_role: SENDER or RECIPIENT.
+    For an unregistered party, organizational_unit_id is null
+    and name_snapshot stores the manually entered name.
+end note
+
+note right of REGISTERED_LETTER_NUMBERS
+    Unique (organizational_unit_id, direction, normalized_number).
+end note
+
+@enduml

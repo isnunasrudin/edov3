@@ -1,0 +1,114 @@
+Project membership_numbers_cards {
+  database_type: 'PostgreSQL'
+  Note: 'Membership Numbers and Cards. Reference tables show only the keys used by this domain. See DATABASE-SCHEMA.dbml for the complete schema.'
+}
+
+// Domain tables
+
+Table member_numbers {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  organization_code text [not null, note: 'Uses the PostgreSQL C collation']
+  number text [not null]
+  source text [not null]
+  issued_at timestamptz [not null]
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (organization_code, number) [unique]
+  }
+  Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: member_numbers_one_active.'
+}
+
+Table membership_cards {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  member_number_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  version integer [not null]
+  status text [not null]
+  verification_code text [not null, unique]
+  display_snapshot jsonb [not null]
+  file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  issued_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `version >= 1`
+  }
+  indexes {
+    (member_number_id, version) [unique]
+  }
+}
+
+Table membership_card_requests {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  membership_card_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  status text [not null]
+  submitted_at timestamptz [not null]
+  processed_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table membership_card_batches {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  code text [not null, unique]
+  status text [not null]
+  printed_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table membership_card_batch_items {
+  batch_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  membership_card_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  slot integer [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (batch_id, slot) [unique]
+    (batch_id, membership_card_id) [pk]
+  }
+}
+
+Table membership_card_payments {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  membership_card_request_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  amount_idr bigint [not null]
+  status text [not null]
+  receipt_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `amount_idr >= 0`
+  }
+}
+
+// Reference tables from other domains
+
+Table files {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table members {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table organizations {
+  code text [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+// Relationships originating in this domain
+
+Ref: member_numbers.member_id > members.id [delete: restrict]
+Ref: member_numbers.organization_code > organizations.code [delete: restrict]
+Ref: membership_cards.member_number_id > member_numbers.id [delete: restrict]
+Ref: membership_cards.file_id > files.id [delete: restrict]
+Ref: membership_card_requests.member_id > members.id [delete: restrict]
+Ref: membership_card_requests.membership_card_id > membership_cards.id [delete: restrict]
+Ref: membership_card_batch_items.batch_id > membership_card_batches.id [delete: restrict]
+Ref: membership_card_batch_items.membership_card_id > membership_cards.id [delete: restrict]
+Ref: membership_card_payments.membership_card_request_id > membership_card_requests.id [delete: restrict]
+Ref: membership_card_payments.receipt_file_id > files.id [delete: restrict]

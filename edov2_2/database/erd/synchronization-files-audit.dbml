@@ -1,0 +1,164 @@
+Project synchronization_files_audit {
+  database_type: 'PostgreSQL'
+  Note: 'Synchronization, Files, and Audit. Reference tables show only the keys used by this domain. See DATABASE-SCHEMA.dbml for the complete schema.'
+}
+
+// Domain tables
+
+Table sync_providers {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  code text [not null, unique]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table sync_batches {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  provider_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  actor_user_id bigint
+  direction text [not null]
+  status text [not null]
+  started_at timestamptz
+  finished_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table sync_items {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  batch_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  entity_type text [not null]
+  external_id text [not null]
+  status text [not null]
+  idempotency_key text [not null, unique]
+  member_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  selected_data jsonb [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `member_id IS NULL OR training_event_id IS NULL`
+  }
+  indexes {
+    (batch_id, status) [name: 'sync_items_batch_status_idx']
+  }
+}
+
+Table sync_attempts {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  item_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  attempt_number integer [not null]
+  status text [not null]
+  error_code text
+  attempted_at timestamptz [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `attempt_number >= 1`
+  }
+  indexes {
+    (item_id, attempt_number) [unique]
+  }
+}
+
+Table external_member_identities {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  provider_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  external_id text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (provider_id, external_id) [unique]
+  }
+}
+
+Table external_training_identities {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  provider_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  external_id text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (provider_id, external_id) [unique]
+  }
+}
+
+Table files {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  uploader_user_id bigint
+  disk text [not null]
+  storage_key text [not null]
+  original_name text [not null]
+  mime text [not null]
+  size_bytes bigint [not null]
+  checksum text [not null]
+  visibility text [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `size_bytes >= 0`
+  }
+  indexes {
+    (disk, storage_key) [unique]
+  }
+}
+
+Table notifications {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  user_id bigint [not null]
+  type text [not null]
+  data jsonb [not null]
+  read_at timestamptz
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+Table audit_logs {
+  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  actor_user_id bigint
+  organizational_unit_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  action text [not null]
+  entity_type text [not null]
+  record_id text
+  changes jsonb
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+// Reference tables from other domains
+
+Table members {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table organizational_units {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table training_events {
+  id varchar(26) [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+Table users {
+  id bigint [pk, not null]
+  Note: 'Cross-domain reference. Full definition is in the owning domain.'
+}
+
+// Relationships originating in this domain
+
+Ref: sync_batches.provider_id > sync_providers.id [delete: restrict]
+Ref: sync_batches.actor_user_id > users.id [delete: restrict]
+Ref: sync_items.batch_id > sync_batches.id [delete: restrict]
+Ref: sync_items.member_id > members.id [delete: restrict]
+Ref: sync_items.training_event_id > training_events.id [delete: restrict]
+Ref: sync_attempts.item_id > sync_items.id [delete: restrict]
+Ref: external_member_identities.provider_id > sync_providers.id [delete: restrict]
+Ref: external_member_identities.member_id > members.id [delete: restrict]
+Ref: external_training_identities.provider_id > sync_providers.id [delete: restrict]
+Ref: external_training_identities.training_event_id > training_events.id [delete: restrict]
+Ref: files.uploader_user_id > users.id [delete: restrict]
+Ref: notifications.user_id > users.id [delete: restrict]
+Ref: audit_logs.actor_user_id > users.id [delete: restrict]
+Ref: audit_logs.organizational_unit_id > organizational_units.id [delete: restrict]

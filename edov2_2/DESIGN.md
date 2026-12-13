@@ -4,7 +4,7 @@
 > **Source of truth:** `resources/css/app.css` + `resources/js/` (token, komponen, dan perilaku aktual)
 > **Dokumen ini:** acuan untuk manusia dan agen yang akan menambah halaman/komponen.
 >
-> **Legacy:** `index.html` di root hanyalah prototipe statis lama (4 view, CDN). Aplikasi aktif ada di `edov2_2/`; dokumen ini sudah mengikuti struktur Laravel + Inertia + Vue.
+> **Legacy:** `arsip/index.html` (root repo) hanyalah prototipe statis lama (4 view, CDN) yang sudah diarsipkan. Aplikasi aktif ada di `edov2_2/`; dokumen ini sudah mengikuti struktur Laravel + Inertia + Vue.
 
 ---
 

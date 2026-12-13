@@ -264,55 +264,56 @@ Sesuai arahan, QA tidak dijalankan pada iterasi ini. Daftar berikut disimpan seb
 - [ ] Cek ulang dark mode, axe, console, dan Vite overlay.
 - [ ] Cek build production saat diizinkan.
 
-### Fase 18 — Queue QA refactor pimpinan/periode (belum dijalankan)
+### Fase 18 — Refactor pimpinan/periode (sebagian selesai; QA tersisa)
 
-Status: **queue** — belum dijalankan; tunggu instruksi. Semua item di bawah tetap unchecked.
+Status: **sebagian selesai** — item yang sudah terimplementasi dicentang; sisa item tetap unchecked sebagai antrean.
 
 **A. Model & data**
-- [ ] Pastikan `pimpinan` tidak lagi mengekspos `ketua`, `sekretaris`, `members`, `sk`, atau `periode`; semua tampilan memakai helper derivasi.
-- [ ] Backfill periode: setiap pimpinan punya minimal satu periode; pimpinan tanpa data periode tidak menampilkan hero kosong.
-- [ ] Backfill Ketua/Sekretaris historis menjadi jabatan eksternal (`anggotaId: null`), tidak dihitung sebagai anggota, dan tidak dapat diedit.
-- [ ] SK lama pindah ke `skNomor`/`skTanggal`; periode baru memakai metadata kosong/`—`.
-- [ ] Cascade: hapus pimpinan menghapus periode + jabatan; hapus anggota menghapus jabatan internal.
-- [ ] Tidak ada duplikasi periode/jabatan saat HMR atau reload.
+- [x] Pastikan `pimpinan` tidak lagi mengekspos `ketua`, `sekretaris`, `members`, `sk`, atau `periode`; semua tampilan memakai helper derivasi.
+- [x] Backfill periode: setiap pimpinan punya minimal satu periode; pimpinan tanpa data periode tidak menampilkan hero kosong.
+- [x] Backfill Ketua/Sekretaris historis menjadi jabatan eksternal (`anggotaId: null`), tidak dihitung sebagai anggota, dan tidak dapat diedit.
+- [x] SK lama pindah ke `skNomor`/`skTanggal`; periode baru memakai metadata kosong/`—`.
+- [x] Cascade: hapus pimpinan menghapus periode + jabatan; hapus anggota menghapus jabatan internal.
+- [x] Tidak ada duplikasi periode/jabatan saat HMR atau reload.
 
 **B. List pimpinan**
-- [ ] Kolom Ketua, Periode, dan Pengurus konsisten dengan detail untuk semua baris.
-- [ ] Pengurus dihitung dari jabatan periode aktif, bukan field statis.
-- [ ] Filter/pencarian memakai Ketua hasil derivasi; CSV export memakai nilai yang sama.
-- [ ] Baris tanpa Ketua/Sekretaris menampilkan `—` tanpa error.
+- [x] Kolom Ketua, Periode, dan Pengurus konsisten dengan detail untuk semua baris.
+- [x] Pengurus dihitung dari jabatan periode aktif, bukan field statis.
+- [x] Filter/pencarian memakai Ketua hasil derivasi; CSV export memakai nilai yang sama.
+- [x] Baris tanpa Ketua/Sekretaris menampilkan `—` tanpa error.
 
 **C. Detail — Biodata**
-- [ ] Tidak ada section/field Pengurus Harian.
+- [x] Tidak ada section/field Pengurus Harian.
 - [ ] Website, email, telepon, Instagram, Facebook, YouTube, dan TikTok tampil, tersimpan, dan bertahan setelah reload.
-- [ ] Validasi website/email menolak format salah dan menampilkan pesan.
-- [ ] Alamat dan pimpinan induk (SearchSelect) tetap berfungsi; simpan inline mempertahankan identitas.
+- [x] Validasi website/email menolak format salah dan menampilkan pesan.
+- ~~Alamat dan pimpinan induk (SearchSelect) tetap berfungsi; simpan inline mempertahankan identitas.~~ **Superseded** — identitas struktural (alamat, pimpinan induk) read-only di detail, sesuai kontrak Tahap 2.
 - [ ] Layout dua kolom, dark mode, mobile 390 tanpa overflow.
 
 **D. Detail — Periode**
-- [ ] Tabel menampilkan Ketua/Sekretaris dari jabatan periode tersebut, bukan dari pimpinan.
-- [ ] Jumlah pengurus per periode = jumlah jabatan periode; berubah saat attach/detach.
+- [x] Tabel menampilkan Ketua/Sekretaris dari jabatan periode tersebut, bukan dari pimpinan.
+- [x] Jumlah pengurus per periode = jumlah jabatan periode; berubah saat attach/detach.
 - [ ] Tambah/ubah/hapus periode; SK nomor/tanggal/berkas tersimpan dan tampil.
-- [ ] Status Aktif memindahkan status periode lain; periode aktif menentukan hero dan statistik.
-- [ ] Hapus periode ditolak selama masih ada jabatan, termasuk pengurus eksternal.
+- [x] Status Aktif memindahkan status periode lain; periode aktif menentukan hero dan statistik.
+- [x] Hapus periode ditolak selama masih ada jabatan, termasuk pengurus eksternal.
 - [ ] Periode pertama hasil create pimpinan tampil dan dapat diedit.
 
 **E. Detail — Keanggotaan**
-- [ ] Pengurus eksternal read-only: tanpa checkbox, tanpa edit, tanpa pindah periode, dengan label jelas.
-- [ ] Attach pengurus internal menambah hitungan; detach mengurangi; pindah periode memindahkan baris.
-- [ ] Validasi satu Ketua dan satu Sekretaris per periode; duplikat menampilkan error yang menyebut pengisi lama.
-- [ ] Edit keanggotaan tidak dapat mengubah pengurus eksternal.
-- [ ] Selection massal hanya mencakup baris internal.
+- [x] Pengurus eksternal read-only: tanpa checkbox, tanpa edit, tanpa pindah periode, dengan label jelas.
+- [x] Attach pengurus internal menambah hitungan; detach mengurangi; pindah periode memindahkan baris.
+- [x] Validasi satu Ketua dan satu Sekretaris per periode; duplikat menampilkan error yang menyebut pengisi lama.
+- [x] Edit keanggotaan tidak dapat mengubah pengurus eksternal.
+- [x] Selection massal hanya mencakup baris internal.
 
 **F. Create pimpinan**
-- [ ] Form create memuat kontak & media sosial.
-- [ ] Setelah simpan, periode pertama otomatis dibuat (`Dijadwalkan`, rentang tahun berjalan) dan detail dapat dibuka.
-- [ ] Modal tertutup, toast muncul, dan list menampilkan baris baru.
-- [ ] Tidak ada tombol/modal “Ubah data” lama di list.
+- ~~Form create memuat kontak & media sosial.~~ **Superseded** — kontak dan media sosial adalah kanal sekretariat/resmi yang dikelola terpisah dari profil pimpinan, sesuai kontrak Tahap 2.
+- ~~Setelah simpan, periode pertama otomatis dibuat (`Dijadwalkan`, rentang tahun berjalan) dan detail dapat dibuka.~~ **Superseded** — periode dibuat eksplisit setelah pimpinan ada (lihat `data/relations.js`); create pimpinan sengaja tidak membuat periode.
+- [x] Modal tertutup, toast muncul, dan list menampilkan baris baru.
+- [x] Tidak ada tombol/modal “Ubah data” lama di list.
 
 **G. Regression & non-fungsional**
 - [ ] Semua route utama 200: dashboard, pimpinan, detail pimpinan IPNU & IPPNU, anggota, kaderisasi, impersonate, sinkronisasi, KTA, statistik.
-- [ ] Tidak ada Vite overlay/console error; SearchPalette dan Impersonate tidak memakai field legacy.
+- [x] SearchPalette dan Impersonate tidak memakai field legacy.
+- [ ] Tidak ada Vite overlay/console error saat QA dijalankan.
 - [ ] Dark/light, desktop 1440, tablet, mobile 390; tabel periode boleh scroll horizontal terkontrol tanpa memotong aksi.
 - [ ] Regression trigger SearchSelect/DateRangePicker: ikon kanan (chevron/calendar) dan tombol hapus (x) tidak tumpang tindih; teks tidak bertabrakan saat kosong maupun terisi.
 - [ ] DateRangePicker mobile: panel dan footer (Bersihkan/Batal/Terapkan) tetap berada di dalam viewport.

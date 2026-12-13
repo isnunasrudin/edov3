@@ -1,7 +1,7 @@
 # Design System: EDO v2 — Dashboard PC IPNU & IPPNU Trenggalek
 
 > **Status:** Prototipe statis lama (legacy) · **Versi:** 2.0 · **Bahasa UI:** Indonesia
-> **Source of truth:** `index.html` (token, komponen, dan perilaku aktual)
+> **Source of truth:** `arsip/index.html` (prototipe lama yang sudah diarsipkan; token, komponen, dan perilaku aktual)
 > **Dokumen ini:** acuan untuk prototipe statis lama. Aplikasi aktif ada di `edov2_2/` dan diatur oleh `edov2_2/DESIGN.md`.
 
 ---
@@ -498,11 +498,11 @@ Bukan sekadar "No data".
 
 ```
 edov3/
-├── index.html   # seluruh aplikasi: token, markup, Tailwind, JS
-└── DESIGN.md    # dokumen ini
+├── arsip/index.html   # prototipe lama (diarsipkan): token, markup, Tailwind, JS
+└── DESIGN.md          # dokumen ini
 ```
 
-`index.html` adalah **source of truth**. Jika token berubah, ubah di dua tempat:
+`arsip/index.html` adalah **acuan prototipe**. Jika token berubah, ubah di dua tempat:
 
 1. Blok `:root` untuk light mode.
 2. Blok `.dark` untuk dark mode.
@@ -613,4 +613,4 @@ Sebelum mengirim layar/komponen baru:
 
 ---
 
-*Terakhir diperbarui: 19 November 2026 · mengikuti implementasi `index.html` versi 2.0.*
+*Terakhir diperbarui: 13 Desember 2026 · mengikuti implementasi `arsip/index.html` versi 2.0.*

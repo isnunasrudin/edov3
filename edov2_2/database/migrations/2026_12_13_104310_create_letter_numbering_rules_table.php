@@ -42,6 +42,7 @@ return new class extends Migration
             DB::statement("ALTER TABLE letter_numbering_rules ADD CONSTRAINT letter_numbering_rules_reset_policy_check CHECK (reset_policy IN ('YEAR', 'TERM'))");
             DB::statement('ALTER TABLE letter_numbering_rules ADD CONSTRAINT letter_numbering_rules_digits_check CHECK (minimum_digits BETWEEN 1 AND 6)');
             DB::statement('ALTER TABLE letter_numbering_rules ADD CONSTRAINT letter_numbering_rules_version_check CHECK (version >= 1)');
+            DB::statement('CREATE UNIQUE INDEX letter_numbering_rules_default_version_unique ON letter_numbering_rules (scope, version) WHERE index_code_id IS NULL');
         }
     }
 

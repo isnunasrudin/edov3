@@ -79,6 +79,20 @@ final class Access
     }
 
     /**
+     * Apakah akun memegang kapabilitas tertentu pada salah satu unitnya.
+     */
+    public function hasAnyCapability(User $user, string $capability): bool
+    {
+        if ($this->isAdmin($user)) {
+            return true;
+        }
+
+        return $this->units($user)->contains(
+            fn (array $row): bool => in_array($capability, $row['capabilities'], true),
+        );
+    }
+
+    /**
      * Unit tempat akun ditugaskan, beserta ringkasan peran dan kapabilitas.
      *
      * @return Collection<int, array{unit: OrganizationalUnit, roles: list<string>, capabilities: list<string>}>

@@ -51,7 +51,27 @@ class LetterIndexCode extends Model
      */
     public function templates(): HasMany
     {
-        return $this->hasMany(LetterTemplate::class);
+        return $this->hasMany(LetterTemplate::class, 'index_code_id');
+    }
+
+    /**
+     * Aturan penomoran yang memakai kode ini.
+     *
+     * @return HasMany<LetterNumberingRule, $this>
+     */
+    public function numberingRules(): HasMany
+    {
+        return $this->hasMany(LetterNumberingRule::class, 'index_code_id');
+    }
+
+    /**
+     * Surat yang memakai kode ini saat terbit.
+     *
+     * @return HasMany<Letter, $this>
+     */
+    public function letters(): HasMany
+    {
+        return $this->hasMany(Letter::class, 'index_code_id');
     }
 
     /**

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
 import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import EmptyState from './EmptyState.vue';
@@ -7,7 +8,11 @@ import { persuratan } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 import { KELOMPOK_KODE, LINGKUP_KODE } from '@/utils/nomorSurat';
 
-const props = defineProps({ banom: { type: String, required: true } });
+const props = defineProps({
+    banom: { type: String, required: true },
+    indexCodes: { type: Array, default: null },
+});
+
 const katalog = persuratan.penomoran;
 const query = ref('');
 const kelompok = ref('');
@@ -15,18 +20,48 @@ const modalOpen = ref(false);
 const editing = ref(null);
 const deleting = ref(null);
 const error = ref('');
+
+const SCOPE_OF = { IPNU: 'IPNU', IPPNU: 'IPPNU', BERSAMA: 'JOINT' };
+const CATEGORY_OF = { umum: 'GENERAL', khusus: 'SPECIAL', bersama: 'JOINT' };
+const KELOMPOK_OF = { GENERAL: 'umum', SPECIAL: 'khusus', JOINT: 'bersama' };
+
+const serverMode = computed(() => Array.isArray(props.indexCodes));
 const labelLingkup = computed(() => LINGKUP_KODE[props.banom]);
 const daftarKelompok = computed(() => props.banom === 'BERSAMA'
     ? { bersama: KELOMPOK_KODE.bersama }
     : { umum: KELOMPOK_KODE.umum, khusus: KELOMPOK_KODE.khusus });
 const kosong = () => ({ kode: '', nama: '', kelompok: props.banom === 'BERSAMA' ? 'bersama' : 'umum', aktif: true });
 const form = reactive(kosong());
-const terkunci = computed(() => !!editing.value && katalog.kodeDipakai(editing.value.id));
-const rows = computed(() => katalog.daftarKode()
-    .filter((row) => row.banom === props.banom && (!kelompok.value || row.kelompok === kelompok.value))
+
+const serverRows = computed(() => (props.indexCodes ?? [])
+    .filter((row) => row.scope === SCOPE_OF[props.banom])
+    .map((row) => ({
+        id: row.id,
+        banom: props.banom,
+        kode: row.code,
+        nama: row.name,
+        kelompok: KELOMPOK_OF[row.category],
+        aktif: row.is_active,
+        dipakai: Boolean(row.is_used),
+    })));
+
+const sourceRows = computed(() => serverMode.value
+    ? serverRows.value
+    : katalog.daftarKode().filter((row) => row.banom === props.banom));
+
+const rows = computed(() => sourceRows.value
+    .filter((row) => !kelompok.value || row.kelompok === kelompok.value)
     .filter((row) => `${row.kode} ${row.nama}`.toLowerCase().includes(query.value.trim().toLowerCase()))
     .sort((a, b) => Object.keys(KELOMPOK_KODE).indexOf(a.kelompok) - Object.keys(KELOMPOK_KODE).indexOf(b.kelompok) || a.kode.localeCompare(b.kode, 'id')),
 );
+
+const terkunci = computed(() => Boolean(editing.value) && dipakai(editing.value));
+
+function dipakai(row) {
+    if (!row) return false;
+
+    return serverMode.value ? Boolean(row.dipakai) : katalog.kodeDipakai(row.id);
+}
 
 function openForm(item = null) {
     editing.value = item;
@@ -36,6 +71,35 @@ function openForm(item = null) {
 }
 
 function submit() {
+    error.value = '';
+
+    if (serverMode.value) {
+        const payload = {
+            scope: SCOPE_OF[props.banom],
+            category: CATEGORY_OF[form.kelompok],
+            code: form.kode.trim(),
+            name: form.nama.trim(),
+            is_active: Boolean(form.aktif),
+        };
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                modalOpen.value = false;
+                query.value = '';
+                kelompok.value = '';
+                showToast('Kode indeks disimpan.');
+            },
+            onError: (errors) => {
+                error.value = errors.code ?? errors.category ?? errors.name ?? errors.scope ?? 'Kode indeks gagal disimpan.';
+            },
+        };
+
+        if (editing.value) router.patch(`/dashboard/jenis-surat/${editing.value.id}`, payload, options);
+        else router.post('/dashboard/jenis-surat', payload, options);
+
+        return;
+    }
+
     const result = katalog.simpanKode(props.banom, form, editing.value?.id ?? null);
     error.value = result.error ?? '';
     if (!result.kode) return;
@@ -48,9 +112,23 @@ function submit() {
 function hapus() {
     const item = deleting.value;
     if (!item) return;
-    const removed = katalog.hapusKode(item.id);
     deleting.value = null;
-    showToast(removed ? 'Kode indeks dihapus.' : 'Kode tidak dapat dihapus. Nonaktifkan jika sudah dipakai.', removed ? 'success' : 'error');
+
+    if (serverMode.value) {
+        router.delete(`/dashboard/jenis-surat/${item.id}`, {
+            preserveScroll: true,
+            onSuccess: () => showToast('Kode indeks dihapus.'),
+            onError: (errors) => showToast(errors.code ?? 'Kode tidak dapat dihapus.', 'error'),
+        });
+
+        return;
+    }
+
+    const removed = katalog.hapusKode(item.id);
+    showToast(
+        removed ? 'Kode indeks dihapus.' : 'Kode tidak dapat dihapus. Nonaktifkan jika sudah dipakai.',
+        removed ? 'success' : 'error',
+    );
 }
 </script>
 
@@ -87,7 +165,7 @@ function hapus() {
                         <div class="flex justify-end gap-1">
                             <button type="button" class="icon-btn-sm" :aria-label="`Ubah ${row.kode}`" title="Ubah kode" @click="openForm(row)"><i class="ph-light ph-pencil-simple" aria-hidden="true"></i></button>
                             <button type="button" class="icon-btn-sm hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" :aria-label="`Hapus ${row.kode}`"
-                                :disabled="katalog.kodeDipakai(row.id)" :title="katalog.kodeDipakai(row.id) ? 'Sudah dipakai; nonaktifkan melalui Ubah' : 'Hapus kode'" @click="deleting = row"><i class="ph-light ph-trash" aria-hidden="true"></i></button>
+                                :disabled="dipakai(row)" :title="dipakai(row) ? 'Sudah dipakai; nonaktifkan melalui Ubah' : 'Hapus kode'" @click="deleting = row"><i class="ph-light ph-trash" aria-hidden="true"></i></button>
                         </div>
                     </td>
                 </tr>

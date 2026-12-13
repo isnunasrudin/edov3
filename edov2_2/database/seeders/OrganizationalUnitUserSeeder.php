@@ -36,6 +36,8 @@ class OrganizationalUnitUserSeeder extends Seeder
         $assignments = [
             ['PC IPNU Trenggalek', 'correspondence_admin'],
             ['PC IPPNU Trenggalek', 'membership_admin'],
+            // Akses Data Master (kode indeks) agar akun demo bisa mencoba katalog.
+            ['PC IPNU Trenggalek', 'database_admin'],
         ];
 
         $roleIds = Role::query()->pluck('id', 'code');

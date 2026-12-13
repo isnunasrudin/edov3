@@ -4,6 +4,10 @@ use App\Http\Controllers\AddressReferenceController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\LetterArchiveController;
+use App\Http\Controllers\LetterIndexCodeController;
+use App\Http\Controllers\LetterIssueController;
+use App\Http\Controllers\LetterTemplateController;
 use App\Http\Controllers\OrganizationalContextController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -45,12 +49,23 @@ Route::middleware('auth')->group(function () {
 
     Route::inertia('/dashboard', 'Dashboard/Ringkasan')->name('dashboard');
     // Pertahankan URL lama, termasuk tautan kembali dari kedua editor.
-    Route::get('/dashboard/persuratan', fn (Request $request) => Inertia::render('Dashboard/Persuratan', [
-        'jenis' => $request->query('jenis') === 'keluar' ? 'keluar' : 'masuk',
-    ]))->name('persuratan');
-    Route::inertia('/dashboard/persuratan/surat-masuk', 'Dashboard/Persuratan', ['jenis' => 'masuk'])->name('persuratan.masuk');
-    Route::inertia('/dashboard/persuratan/surat-keluar', 'Dashboard/Persuratan', ['jenis' => 'keluar'])->name('persuratan.keluar');
-    Route::inertia('/dashboard/persuratan/template-surat', 'Dashboard/TemplateSurat')->name('persuratan.template-surat');
+    Route::middleware('can:letters.view')->group(function () {
+        Route::get('/dashboard/persuratan', [LetterArchiveController::class, 'index'])->name('persuratan');
+        Route::get('/dashboard/persuratan/surat-masuk', [LetterArchiveController::class, 'incoming'])->name('persuratan.masuk');
+        Route::get('/dashboard/persuratan/surat-keluar', [LetterArchiveController::class, 'outgoing'])->name('persuratan.keluar');
+        Route::get('/dashboard/persuratan/template-surat', [LetterTemplateController::class, 'index'])->name('persuratan.template-surat');
+        Route::get('/dashboard/jenis-surat', [LetterIndexCodeController::class, 'index'])->name('jenis-surat');
+    });
+
+    Route::middleware('can:letters.settings')->group(function () {
+        Route::post('/dashboard/jenis-surat', [LetterIndexCodeController::class, 'store'])->name('jenis-surat.store');
+        Route::patch('/dashboard/jenis-surat/{indexCode}', [LetterIndexCodeController::class, 'update'])->name('jenis-surat.update');
+        Route::delete('/dashboard/jenis-surat/{indexCode}', [LetterIndexCodeController::class, 'destroy'])->name('jenis-surat.destroy');
+    });
+
+    Route::post('/dashboard/persuratan/{letter}/terbitkan', [LetterIssueController::class, 'store'])
+        ->middleware('can:letters.manage')
+        ->name('persuratan.terbitkan');
     Route::inertia('/dashboard/persuratan/template-surat/editor', 'Dashboard/TemplateSuratEditor')->name('persuratan.template-surat.editor');
     Route::inertia('/dashboard/persuratan/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salinan' => true])->name('persuratan.template-surat.tulis');
     Route::inertia('/dashboard/persuratan/nomor-sertifikat', 'Dashboard/NomorSertifikat')->name('persuratan.nomor-sertifikat');
@@ -89,7 +104,6 @@ Route::middleware('auth')->group(function () {
     Route::inertia('/dashboard/sinkronisasi', 'Dashboard/Sinkronisasi')->name('sinkronisasi');
     Route::inertia('/dashboard/kta', 'Dashboard/Kta')->name('kta');
     Route::inertia('/dashboard/jenis-jabatan', 'Dashboard/JenisJabatan')->name('jenis-jabatan');
-    Route::inertia('/dashboard/jenis-surat', 'Dashboard/JenisSurat')->name('jenis-surat');
     Route::inertia('/dashboard/alamat', 'Dashboard/Alamat')->name('alamat');
     Route::get('/dashboard/alamat/data', AddressReferenceController::class)->name('alamat.data');
 });

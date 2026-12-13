@@ -24,18 +24,44 @@ import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, DRAF_SURAT_KELUAR_KEY, TULIS_SURAT
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 const props = defineProps({
     jenis: { type: String, required: true },
-    entries: { type: Array, default: null },
+    entries: { type: Object, default: null },
+    filters: { type: Object, default: () => ({ q: '', status: '', kode: '' }) },
     units: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
     drafts: { type: Array, default: () => [] },
 });
-const serverMode = computed(() => Array.isArray(props.entries));
+const serverMode = computed(() => props.entries !== null && typeof props.entries === 'object' && !Array.isArray(props.entries));
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
 const page = usePage();
-const query = ref(readQuery(page.url));
-const status = ref('');
-const kode = ref('');
+const query = ref(props.filters.q || readQuery(page.url));
+const status = ref(props.filters.status ?? '');
+const kode = ref(props.filters.kode ?? '');
+let filterTimer = null;
+
+function visitFilter(pageNumber = 1) {
+    router.get('/dashboard/persuratan', {
+        jenis: props.jenis === 'keluar' ? 'keluar' : undefined,
+        q: query.value || undefined,
+        status: status.value || undefined,
+        kode: kode.value || undefined,
+        page: pageNumber > 1 ? pageNumber : undefined,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+watch(query, () => {
+    if (!serverMode.value) return;
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => visitFilter(1), 300);
+});
+
+watch([status, kode], () => {
+    if (serverMode.value) visitFilter(1);
+});
+
+watch(() => props.jenis, () => {
+    if (serverMode.value) visitFilter(1);
+});
 const currentPage = ref(1);
 const pageSize = 8;
 const editorOpen = ref(false);
@@ -135,7 +161,7 @@ function simpanArsip(payload) {
     });
 }
 
-const serverRows = computed(() => (props.entries ?? []).map((entry) => {
+const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
     const counterpart = entry.direction === 'INCOMING'
         ? (entry.letter.sender_name ?? '—')
         : (entry.letter.recipient_name ?? '—');
@@ -169,14 +195,13 @@ const arsip = computed(() => serverMode.value
     ? serverRows.value.filter((row) => row.jenis === props.jenis)
     : persuratan.arsip.filter((row) => row.jenis === props.jenis));
 const pilihanKode = computed(() => [...new Set(arsip.value.map(kodeArsipSurat).filter(Boolean))].sort());
-const filtered = computed(() => arsip.value
+const filtered = computed(() => (serverMode.value ? arsip.value : arsip.value
     .filter((row) => (!status.value || row.status === status.value) && (!kode.value || kodeArsipSurat(row) === kode.value))
     .filter((row) => persuratan.cocokArsip(row, query.value))
-    .sort((a, b) => b.tanggalArsip.localeCompare(a.tanggalArsip)),
-);
+    .sort((a, b) => b.tanggalArsip.localeCompare(a.tanggalArsip))));
 const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
 const offset = computed(() => (currentPage.value - 1) * pageSize);
-const rows = computed(() => filtered.value.slice(offset.value, offset.value + pageSize));
+const rows = computed(() => (serverMode.value ? filtered.value : filtered.value.slice(offset.value, offset.value + pageSize)));
 
 watch(() => page.url, (url) => { query.value = readQuery(url); });
 watch([query, status, kode, () => props.jenis], () => { currentPage.value = 1; });
@@ -188,6 +213,7 @@ function resetFilters() {
     status.value = '';
     kode.value = '';
     currentPage.value = 1;
+    if (serverMode.value) visitFilter(1);
 }
 
 function detailSurat(surat) {
@@ -428,8 +454,12 @@ function confirmDelete() {
         <EmptyState v-else :icon="jenisArsip.icon" :title="arsip.length ? 'Surat tidak ditemukan' : 'Belum ada surat tercatat'"
             :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : serverMode ? (jenis === 'keluar' ? 'Gunakan Catat Surat Keluar untuk menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.') : (jenis === 'keluar' ? 'Gunakan Tulis Surat Baru untuk membuat surat atau menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.')" />
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
-            <p class="text-xs text-muted" aria-live="polite">{{ filtered.length ? `Menampilkan ${offset + 1}–${offset + rows.length} dari ${filtered.length} surat` : '0 surat' }}</p>
-            <Pagination v-model:page="currentPage" :pages="pages" />
+            <p class="text-xs text-muted" aria-live="polite">
+                <template v-if="serverMode">{{ entries.total ? `Menampilkan ${entries.from}–${entries.to} dari ${entries.total} surat` : '0 surat' }}</template>
+                <template v-else>{{ filtered.length ? `Menampilkan ${offset + 1}–${offset + rows.length} dari ${filtered.length} surat` : '0 surat' }}</template>
+            </p>
+            <Pagination v-if="serverMode" :page="entries.current_page" :pages="entries.last_page" @update:page="visitFilter" />
+            <Pagination v-else v-model:page="currentPage" :pages="pages" />
         </div>
     </section>
 

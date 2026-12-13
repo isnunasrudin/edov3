@@ -13,6 +13,7 @@ import MasaKhidmatFormModal from '@/Components/MasaKhidmatFormModal.vue';
 import MovePeriodeModal from '@/Components/MovePeriodeModal.vue';
 import PimpinanBiodataForm from '@/Components/PimpinanBiodataForm.vue';
 import PimpinanPengkaderan from '@/Components/PimpinanPengkaderan.vue';
+import PimpinanProfilServer from '@/Components/PimpinanProfilServer.vue';
 import {
     aktifkanPeriode,
     anggotaById,
@@ -35,7 +36,10 @@ import { downloadFile } from '@/utils/export';
 import { initials } from '@/utils/format';
 import { showToast } from '@/composables/useToast';
 
-const props = defineProps({ id: { type: String, required: true } });
+const props = defineProps({
+    id: { type: String, required: true },
+    unit: { type: Object, default: null },
+});
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const page = usePage();
@@ -210,6 +214,8 @@ function moveMemberships(targetId) {
 
 <template>
     <Head :title="item ? `${item.nama} · EDO v2` : 'Detail Pimpinan · EDO v2'" />
+    <PimpinanProfilServer v-if="unit" :unit="unit" />
+    <template v-else>
 
     <div v-if="item">
         <div class="flex flex-wrap items-center gap-2">
@@ -449,4 +455,5 @@ function moveMemberships(targetId) {
         <EmptyState icon="ph-identification-card" title="Pimpinan tidak ditemukan" description="Data pimpinan mungkin sudah dihapus." />
         <div class="mt-4 text-center"><Link href="/dashboard/pimpinan" class="btn-primary">Kembali ke daftar pimpinan</Link></div>
     </div>
+</template>
 </template>

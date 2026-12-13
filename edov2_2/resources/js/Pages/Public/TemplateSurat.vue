@@ -4,6 +4,10 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
 import DaftarTemplateSurat from '@/Components/DaftarTemplateSurat.vue';
 
 defineOptions({ layout: PublicLayout, inheritAttrs: false });
+
+defineProps({
+    templates: { type: Array, default: null },
+});
 </script>
 
 <template>
@@ -16,6 +20,6 @@ defineOptions({ layout: PublicLayout, inheritAttrs: false });
                 Pilih format surat yang disediakan admin. <strong>Pakai Template</strong> membuka salinan yang bisa diedit dan diunduh tanpa masuk atau mengubah template asli.
             </p>
         </header>
-        <DaftarTemplateSurat publik />
+        <DaftarTemplateSurat publik :templates="templates" />
     </div>
 </template>

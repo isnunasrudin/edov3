@@ -5,6 +5,8 @@ import { formatNumber } from '@/utils/format';
 const props = defineProps({
     data: { type: Array, required: true },
     total: { type: Number, default: 4812 },
+    title: { type: String, default: 'Distribusi Anggota per PAC' },
+    subtitle: { type: String, default: '8 PAC dengan anggota terbanyak · 2026' },
 });
 
 const max = computed(() => Math.max(...props.data.map((item) => item.total), 1));
@@ -21,8 +23,8 @@ const chartLabel = computed(
     <article v-reveal class="card card-lift p-5 lg:col-span-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h3 class="text-sm font-bold">Distribusi Anggota per PAC</h3>
-                <p class="text-xs text-muted">8 PAC dengan anggota terbanyak · 2026</p>
+                <h3 class="text-sm font-bold">{{ title }}</h3>
+                <p class="text-xs text-muted">{{ subtitle }}</p>
             </div>
             <span class="badge bg-brand-soft text-brand">Total {{ formatNumber(total) }}</span>
         </div>

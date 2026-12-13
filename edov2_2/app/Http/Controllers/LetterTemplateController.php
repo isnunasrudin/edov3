@@ -59,6 +59,93 @@ class LetterTemplateController extends Controller
     }
 
     /**
+     * Katalog template admin untuk halaman publik (tanpa login).
+     */
+    public function publicIndex(Request $request): Response
+    {
+        $templates = LetterTemplate::query()
+            ->active()
+            ->where('scope', 'ADMIN')
+            ->with('indexCode:id,code,scope,category,name')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (LetterTemplate $template): array => [
+                'id' => $template->getKey(),
+                'name' => $template->name,
+                'scope' => $template->scope,
+                'can_manage' => false,
+                'index_code' => $template->indexCode?->only(['id', 'code', 'scope', 'category', 'name']),
+                'document' => $template->document,
+                'updated_at' => $template->updated_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('Public/TemplateSurat', ['templates' => $templates]);
+    }
+
+    /**
+     * Editor template dashboard: muat template dari database bila ada.
+     */
+    public function editor(Request $request): Response
+    {
+        return $this->renderEditor($request, public: false);
+    }
+
+    /**
+     * Editor salinan publik dari template admin.
+     */
+    public function publicEditor(Request $request): Response
+    {
+        return $this->renderEditor($request, public: true);
+    }
+
+    /**
+     * Simpan dokumen template dari editor.
+     */
+    public function updateDocument(Request $request, LetterTemplate $template): RedirectResponse
+    {
+        abort_unless($this->canManage($request->user(), $template), 403);
+
+        $data = $request->validate([
+            'document' => ['required', 'array'],
+        ]);
+
+        $template->update(['document' => $data['document']]);
+
+        return back();
+    }
+
+    /**
+     * Render editor dengan data template server.
+     */
+    private function renderEditor(Request $request, bool $public): Response
+    {
+        $id = $request->query('template');
+        $template = is_string($id) && $id !== '' ? LetterTemplate::query()->active()->with('indexCode:id,code,scope,category,name')->find($id) : null;
+
+        if ($template !== null && $public && $template->scope !== 'ADMIN') {
+            $template = null;
+        }
+
+        if ($template !== null && ! $public) {
+            abort_unless($this->canManage($request->user(), $template), 403);
+        }
+
+        return Inertia::render('Dashboard/TemplateSuratEditor', [
+            'salinan' => $public,
+            'publik' => $public,
+            'templateData' => $template === null ? null : [
+                'id' => $template->getKey(),
+                'name' => $template->name,
+                'scope' => $template->scope,
+                'can_manage' => $public ? false : $this->canManage($request->user(), $template),
+                'index_code' => $template->indexCode?->only(['id', 'code', 'scope', 'category', 'name']),
+                'document' => $template->document,
+                'updated_at' => $template->updated_at?->toIso8601String(),
+            ],
+        ]);
+    }
+
+    /**
      * Simpan template baru.
      */
     public function store(Request $request): RedirectResponse

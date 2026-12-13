@@ -14,9 +14,10 @@ const props = defineProps({
     open: { type: Boolean, default: false },
     item: { type: Object, default: null },
     parentId: { type: String, default: '' },
+    server: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['close', 'saved']);
+const emit = defineEmits(['close', 'saved', 'submit']);
 
 const errors = reactive({});
 const form = reactive({ nama: '', kode: '' });
@@ -71,19 +72,23 @@ function submit() {
     if (!form.nama.trim()) errors.nama = 'Nama wilayah wajib diisi.';
     if (!form.kode.trim()) errors.kode = 'Kode wilayah wajib diisi.';
 
-    const duplicateCode = dashboard.alamat.some(
-        (row) => row.id !== props.item?.id && row.kode === form.kode.trim(),
-    );
-    if (duplicateCode) errors.kode = 'Kode wilayah sudah dipakai.';
+    if (!props.server) {
+        const duplicateCode = dashboard.alamat.some(
+            (row) => row.id !== props.item?.id && row.kode === form.kode.trim(),
+        );
+        if (duplicateCode) errors.kode = 'Kode wilayah sudah dipakai.';
+    }
 
     const parentKey = props.item ? props.item.parentId : parent.value?.id ?? null;
-    const duplicateName = dashboard.alamat.some(
-        (row) =>
-            row.id !== props.item?.id &&
-            row.parentId === parentKey &&
-            row.nama.toLowerCase() === form.nama.trim().toLowerCase(),
-    );
-    if (duplicateName) errors.nama = 'Nama wilayah sudah ada pada induk ini.';
+    if (!props.server) {
+        const duplicateName = dashboard.alamat.some(
+            (row) =>
+                row.id !== props.item?.id &&
+                row.parentId === parentKey &&
+                row.nama.toLowerCase() === form.nama.trim().toLowerCase(),
+        );
+        if (duplicateName) errors.nama = 'Nama wilayah sudah ada pada induk ini.';
+    }
 
     if (Object.keys(errors).length) return;
 
@@ -93,6 +98,12 @@ function submit() {
         tingkat: currentLevel.value,
         nama: form.nama.trim(),
     };
+
+    if (props.server) {
+        emit('submit', payload);
+
+        return;
+    }
 
     const saved = props.item
         ? updateAlamat(props.item.id, payload)

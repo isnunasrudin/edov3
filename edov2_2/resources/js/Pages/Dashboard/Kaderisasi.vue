@@ -15,17 +15,32 @@ import { judulKegiatan, labelTipeEvent, registrationLabel, registrationOpen, tip
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const props = defineProps({
-    events: { type: Array, required: true },
+    events: { type: Object, required: true },
+    filters: { type: Object, default: () => ({ q: '', type: 'semua' }) },
     stats: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
     canSettings: { type: Boolean, default: false },
     units: { type: Array, default: () => [] },
 });
 
-const query = ref('');
-const type = ref('semua');
-const currentPage = ref(1);
-const pageSize = 8;
+const query = ref(props.filters.q ?? '');
+const type = ref(props.filters.type ?? 'semua');
+let timer = null;
+
+function visit(page = 1) {
+    router.get('/dashboard/kaderisasi', {
+        q: query.value || undefined,
+        type: type.value === 'semua' ? undefined : type.value,
+        page: page > 1 ? page : undefined,
+    }, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+watch(query, () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => visit(1), 300);
+});
+
+watch(type, () => visit(1));
 
 const programModalOpen = ref(false);
 const deletingProgram = ref(null);
@@ -53,46 +68,10 @@ function normalizeEvent(row) {
     };
 }
 
-const activities = computed(() => props.events.map(normalizeEvent));
-
-const filtered = computed(() => {
-    const term = query.value.toLowerCase().trim();
-
-    return activities.value
-        .filter((item) => type.value === 'semua' || tipeEvent(item) === type.value)
-        .filter((item) => {
-            if (!term) return true;
-
-            return `${item.nama} ${judulKegiatan(item)} ${item.pelaksana} ${item.lokasi}`
-                .toLowerCase()
-                .includes(term);
-        })
-        .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
-});
-
-const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
-
-watch(pages, (value) => {
-    if (currentPage.value > value) currentPage.value = value;
-});
-
-watch([query, type], () => {
-    currentPage.value = 1;
-});
-
-const rows = computed(() => {
-    const start = (currentPage.value - 1) * pageSize;
-
-    return filtered.value.slice(start, start + pageSize);
-});
-
-const showingFrom = computed(() => (filtered.value.length === 0 ? 0 : (currentPage.value - 1) * pageSize + 1));
-const showingTo = computed(() => Math.min(currentPage.value * pageSize, filtered.value.length));
-
 function resetFilters() {
     query.value = '';
     type.value = 'semua';
-    currentPage.value = 1;
+    visit(1);
 }
 
 function openCreate() {
@@ -258,8 +237,8 @@ function confirmDelete() {
         </div>
 
         <div class="flex flex-col gap-2 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p class="text-xs text-muted">Menampilkan {{ showingFrom }}–{{ showingTo }} dari {{ filtered.length }} event</p>
-            <Pagination v-model:page="currentPage" :pages="pages" />
+            <p class="text-xs text-muted">Menampilkan {{ events.from ?? 0 }}–{{ events.to ?? 0 }} dari {{ events.total }} event</p>
+            <Pagination :page="events.current_page" :pages="events.last_page" @update:page="visit" />
         </div>
     </div>
 

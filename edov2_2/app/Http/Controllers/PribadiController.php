@@ -23,6 +23,14 @@ class PribadiController extends Controller
     }
 
     /**
+     * Beranda pribadi dari data server.
+     */
+    public function beranda(Request $request): Response
+    {
+        return $this->renderProfile($request, 'beranda');
+    }
+
+    /**
      * Profil pribadi (biodata + kontak).
      */
     public function profil(Request $request): Response

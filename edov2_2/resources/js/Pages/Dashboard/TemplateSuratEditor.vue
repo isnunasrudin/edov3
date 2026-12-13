@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import EditorLayout from '@/Layouts/EditorLayout.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import SuratEditorV2 from '@/Components/SuratEditorV2.vue';
@@ -15,30 +15,48 @@ defineOptions({ layout: EditorLayout, inheritAttrs: false });
 const props = defineProps({
     salinan: { type: Boolean, default: false },
     publik: { type: Boolean, default: false },
+    templateData: { type: Object, default: null },
 });
+const serverMode = computed(() => props.templateData !== null);
 
 const { query, replaceQuery } = usePageQuery();
 const templateId = ref(query.value.get('template') || null);
-const template = computed(() => templateSurat.byId(templateId.value));
+const serverTemplate = computed(() => (props.templateData === null ? null : {
+    id: props.templateData.id,
+    name: props.templateData.name,
+    jenis: props.templateData.scope === 'PRIVATE' ? 'saya' : 'admin',
+    klasifikasi: props.templateData.index_code ? `${String(props.templateData.index_code.category).toLowerCase()}:${props.templateData.index_code.code}` : '',
+    updatedAt: props.templateData.updated_at ? new Date(props.templateData.updated_at) : null,
+}));
+const template = computed(() => (serverMode.value ? serverTemplate.value : templateSurat.byId(templateId.value)));
 const jenisBaru = query.value.get('jenis') === 'saya' ? 'saya' : 'admin';
 const kembaliHref = props.publik ? TEMPLATE_SURAT_PUBLIK_PATH : TEMPLATE_SURAT_PATH;
-const bolehBuka = computed(() => props.salinan || (template.value
-    ? templateSurat.bolehKelola(template.value)
-    : (jenisBaru === 'saya' ? !!akunMasukDemo.value : adminTemplateSuratDemo.value)));
-const tersedia = computed(() => bolehBuka.value && (!!template.value || (!props.salinan && !templateId.value)));
+const bolehBuka = computed(() => (serverMode.value
+    ? true
+    : props.salinan || (template.value
+        ? templateSurat.bolehKelola(template.value)
+        : (jenisBaru === 'saya' ? !!akunMasukDemo.value : adminTemplateSuratDemo.value))));
+const tersedia = computed(() => (serverMode.value
+    ? props.templateData !== null
+    : bolehBuka.value && (!!template.value || (!props.salinan && !templateId.value))));
 const jenisAktif = computed(() => template.value?.jenis ?? jenisBaru);
 const judulHalaman = props.salinan ? 'Surat dari Template' : jenisAktif.value === 'saya' ? 'Template Saya' : 'Template Surat Admin';
 const jalurTulis = props.publik ? TULIS_TEMPLATE_PUBLIK_PATH : TULIS_DARI_TEMPLATE_PATH;
 const splash = ambilSplashEditor(props.salinan ? jalurTulis : EDITOR_TEMPLATE_SURAT_PATH);
 const editor = ref(null);
 const editorKey = ref(0);
-const pilihanKlasifikasi = computed(() => templateSurat.klasifikasiTersedia());
+const pilihanKlasifikasi = computed(() => (serverMode.value
+    ? [{ value: serverTemplate.value?.klasifikasi ?? '', label: serverTemplate.value?.klasifikasi || 'Tanpa kode indeks' }]
+    : templateSurat.klasifikasiTersedia()));
 const klasifikasi = ref('');
 const inputKlasifikasi = ref(null);
 const initialDocument = shallowRef(null);
 const ready = ref(false);
 const formatWaktu = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' });
 const savedLabel = computed(() => {
+    if (serverMode.value) {
+        return serverTemplate.value?.updatedAt ? `Disimpan pukul ${formatWaktu.format(serverTemplate.value.updatedAt)}` : 'Belum disimpan';
+    }
     const record = props.salinan ? templateSurat.drafById(templateId.value) : template.value;
     if (!record) return 'Belum disimpan';
     return record.updatedAt ? `Disimpan pukul ${formatWaktu.format(record.updatedAt)}` : 'Contoh bawaan';
@@ -49,13 +67,32 @@ onMounted(() => {
         splashSiap(splash);
         return;
     }
-    initialDocument.value = templateSurat.bukaDokumen(templateId.value, props.salinan) ?? { title: '' };
+    initialDocument.value = serverMode.value
+        ? (props.templateData?.document ?? { title: '' })
+        : (templateSurat.bukaDokumen(templateId.value, props.salinan) ?? { title: '' });
     klasifikasi.value = template.value?.klasifikasi ?? '';
     ready.value = true;
 });
 
 function simpan(dokumen) {
     if (!tersedia.value) return;
+
+    if (serverMode.value) {
+        if (props.salinan) {
+            showToast('Salinan siap diedit, dicetak, atau diunduh. Salinan tidak disimpan ke katalog.', 'info');
+
+            return;
+        }
+
+        router.patch(`/dashboard/persuratan/template-surat/${props.templateData.id}/dokumen`, { document: dokumen }, {
+            preserveScroll: true,
+            onSuccess: () => showToast('Template disimpan.'),
+            onError: () => showToast('Template gagal disimpan.', 'error'),
+        });
+
+        return;
+    }
+
     const hasil = props.salinan ? templateSurat.simpanDrafSalinan(templateId.value, dokumen)
         : templateSurat.simpan({ ...dokumen, klasifikasi: klasifikasi.value }, templateId.value, jenisAktif.value);
     if (hasil.error) {
@@ -73,6 +110,14 @@ function simpan(dokumen) {
 
 function reset() {
     if (!tersedia.value) return;
+    if (serverMode.value) {
+        initialDocument.value = props.templateData?.document ?? { title: '' };
+        klasifikasi.value = template.value?.klasifikasi ?? '';
+        editorKey.value += 1;
+        showToast('Perubahan yang belum disimpan dibuang.', 'info');
+
+        return;
+    }
     if (props.salinan) templateSurat.hapusDrafSalinan(templateId.value);
     initialDocument.value = templateSurat.bukaDokumen(templateId.value) ?? { title: '' };
     klasifikasi.value = template.value?.klasifikasi ?? '';

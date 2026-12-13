@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Address;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 
 class AddressReferenceController extends Controller
 {
     private const SEARCH_LIMIT = 50;
 
+    /**
+     * Referensi wilayah dari database untuk pemilih alamat.
+     */
     public function __invoke(Request $request): JsonResponse
     {
         $input = $request->validate([
@@ -17,21 +20,27 @@ class AddressReferenceController extends Controller
             'q' => ['nullable', 'string', 'max:120'],
         ]);
 
-        // Satu fixture memasok endpoint baca sekaligus relasi prototipe frontend.
-        $rows = File::json(resource_path('data/alamat.json'), JSON_THROW_ON_ERROR);
-        usort($rows, fn (array $a, array $b): int => strcmp($a['kode'], $b['kode']));
+        $rows = Address::query()->get(['id', 'parent_id', 'code', 'name', 'level']);
 
         $childCounts = [];
         foreach ($rows as $row) {
-            if ($row['parentId'] !== null) {
-                $childCounts[$row['parentId']] = ($childCounts[$row['parentId']] ?? 0) + 1;
+            if ($row->parent_id !== null) {
+                $childCounts[$row->parent_id] = ($childCounts[$row->parent_id] ?? 0) + 1;
             }
         }
 
         $byId = [];
         foreach ($rows as $row) {
-            $byId[$row['id']] = $row + ['childCount' => $childCounts[$row['id']] ?? 0];
+            $byId[$row->id] = [
+                'id' => $row->getKey(),
+                'parentId' => $row->parent_id,
+                'kode' => $row->code,
+                'tingkat' => $row->level,
+                'nama' => $row->name,
+                'childCount' => $childCounts[$row->getKey()] ?? 0,
+            ];
         }
+        uasort($byId, fn (array $a, array $b): int => strcmp($a['kode'], $b['kode']));
 
         $term = trim($input['q'] ?? '');
         if ($term !== '') {
@@ -46,6 +55,9 @@ class AddressReferenceController extends Controller
         ]);
     }
 
+    /**
+     * @param  array<string, array<string, mixed>>  $byId
+     */
     private function search(array $byId, string $term): JsonResponse
     {
         $matches = [];

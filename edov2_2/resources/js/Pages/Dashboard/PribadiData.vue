@@ -12,6 +12,7 @@ import KtaPreview from '@/Components/KtaPreview.vue';
 import PribadiRingkasan from '@/Components/PribadiRingkasan.vue';
 import PribadiKeanggotaan from '@/Components/PribadiKeanggotaan.vue';
 import AnggotaProfilServer from '@/Components/AnggotaProfilServer.vue';
+import PribadiBerandaServer from '@/Components/PribadiBerandaServer.vue';
 import SearchSelect from '@/Components/SearchSelect.vue';
 import { anggotaSaya } from '@/stores/sessionDemo';
 import { kaderisasi, ringkasanAnggota } from '@/stores/dashboard';
@@ -62,7 +63,8 @@ const kegiatanTerbuka = computed(() => {
         </template>
     </PageHeader>
 
-    <AnggotaProfilServer v-if="profileMode" :key="`profile-${bagian}`" class="mt-6" :profile="profile" />
+    <PribadiBerandaServer v-if="profile && bagian === 'beranda'" :profile="profile" />
+    <AnggotaProfilServer v-else-if="profileMode" :key="`profile-${bagian}`" class="mt-6" :profile="profile" />
     <div v-else-if="anggotaSaya || serverMode" :key="serverMode ? `server-${bagian}` : anggotaSaya.id">
         <PribadiRingkasan v-if="bagian === 'beranda'" :anggota="anggotaSaya" />
         <div v-else class="card mt-6 p-4 sm:p-6">

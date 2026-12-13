@@ -29,7 +29,7 @@ function formFromRule(rule) {
         template: rule?.number_format ?? formatAwal,
         reset: rule?.reset_policy === 'TERM' ? 'periode' : 'tahun',
         digit: rule?.minimum_digits ?? 3,
-        urutan: 'gabungan',
+        urutan: rule?.sequence_scope === 'CATEGORY' ? 'kelompok' : (rule?.sequence_scope === 'INDEX_CODE' ? 'kode' : 'gabungan'),
     };
 }
 
@@ -76,6 +76,9 @@ function submit() {
             number_format: form.template.trim(),
             reset_policy: form.reset === 'periode' ? 'TERM' : 'YEAR',
             minimum_digits: Number(form.digit),
+            ...(sertifikat ? {} : {
+                sequence_scope: form.urutan === 'kelompok' ? 'CATEGORY' : (form.urutan === 'kode' ? 'INDEX_CODE' : 'COMBINED'),
+            }),
         });
 
         return;

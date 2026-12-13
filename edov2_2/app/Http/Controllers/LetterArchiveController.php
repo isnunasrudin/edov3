@@ -157,14 +157,31 @@ class LetterArchiveController extends Controller
                 'organizationalUnit:id,legacy_name,level',
             ])
             ->orderByDesc('sent_or_received_date')
-            ->orderByDesc('id')
-            ->limit(100);
+            ->orderByDesc('id');
 
         if ($direction !== null) {
             $query->where('direction', $direction);
         }
 
-        $entries = $query->get()->map(fn (LetterArchiveEntry $entry): array => [
+        $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            $query->whereHas('letter', fn ($letter) => $letter
+                ->where('subject', 'ilike', '%'.$q.'%')
+                ->orWhere('full_number', 'ilike', '%'.$q.'%')
+                ->orWhereHas('parties', fn ($party) => $party->where('name_snapshot', 'ilike', '%'.$q.'%')));
+        }
+
+        $statusFilter = trim((string) $request->query('status', ''));
+        if ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
+
+        $kodeFilter = trim((string) $request->query('kode', ''));
+        if ($kodeFilter !== '') {
+            $query->whereHas('letter.indexCode', fn ($code) => $code->where('code', $kodeFilter));
+        }
+
+        $entries = $query->paginate(8)->withQueryString()->through(fn (LetterArchiveEntry $entry): array => [
             'id' => $entry->getKey(),
             'direction' => $entry->direction,
             'status' => $entry->status,
@@ -200,6 +217,11 @@ class LetterArchiveController extends Controller
         return Inertia::render('Dashboard/Persuratan', [
             'jenis' => $direction === 'OUTGOING' ? 'keluar' : 'masuk',
             'entries' => $entries,
+            'filters' => [
+                'q' => $q,
+                'status' => $statusFilter,
+                'kode' => $kodeFilter,
+            ],
             'drafts' => $direction === 'OUTGOING' ? $this->drafts($request) : [],
             'units' => $units,
             'indexCodes' => LetterIndexCode::query()

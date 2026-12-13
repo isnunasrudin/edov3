@@ -9,14 +9,26 @@ import EmptyState from '@/Components/EmptyState.vue';
 import CompletenessRing from '@/Components/Public/CompletenessRing.vue';
 import PacChecklistRow from '@/Components/Public/PacChecklistRow.vue';
 import {
-    pacStats,
-    publicCompleteness,
-    publicLevelSummary,
-    publicStatuses,
+    pacStats as fixturePacStats,
+    publicCompleteness as fixtureCompleteness,
+    publicLevelSummary as fixtureLevelSummary,
+    publicStatuses as fixtureStatuses,
 } from '@/data/public';
 import { formatNumber } from '@/utils/format';
 
 defineOptions({ layout: PublicLayout, inheritAttrs: false });
+
+const props = defineProps({
+    levelSummary: { type: Array, default: () => [] },
+    completeness: { type: Object, default: null },
+    pacStats: { type: Array, default: () => [] },
+    statuses: { type: Array, default: () => [] },
+});
+
+const publicLevelSummary = computed(() => (props.levelSummary.length ? props.levelSummary : fixtureLevelSummary));
+const publicCompleteness = computed(() => (props.completeness ?? fixtureCompleteness));
+const publicStatuses = computed(() => (props.statuses.length ? props.statuses : fixtureStatuses));
+const pacStats = computed(() => (props.pacStats.length ? props.pacStats : fixturePacStats));
 
 const query = ref('');
 const statusFilter = ref('semua');
@@ -25,7 +37,7 @@ const expanded = ref([]);
 const filteredPacs = computed(() => {
     const term = query.value.toLowerCase().trim();
 
-    return pacStats
+    return pacStats.value
         .filter((row) => statusFilter.value === 'semua' || row.status === statusFilter.value)
         .filter(
             (row) =>
@@ -40,7 +52,7 @@ const statusCounts = computed(() =>
     Object.fromEntries(
         publicStatuses.map((status) => [
             status.key,
-            pacStats.filter((row) => row.status === status.key).length,
+            pacStats.value.filter((row) => row.status === status.key).length,
         ]),
     ),
 );

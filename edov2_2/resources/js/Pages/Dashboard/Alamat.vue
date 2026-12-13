@@ -1,17 +1,20 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import AlamatFormModal from '@/Components/AlamatFormModal.vue';
 import AlamatTreeNode from '@/Components/AlamatTreeNode.vue';
-import { alamatDipakai, dashboard, deleteAlamat } from '@/stores/dashboard';
 import { useAlamatTree } from '@/composables/useAlamatTree';
 import { showToast } from '@/composables/useToast';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
+
+const props = defineProps({
+    stats: { type: Object, default: () => ({ total: 0, provinsi: 0, kabupaten: 0, kecamatan: 0, desa: 0 }) },
+});
 
 const query = ref('');
 const formOpen = ref(false);
@@ -20,14 +23,6 @@ const parentId = ref('');
 const deleting = ref(null);
 
 const { tree, status, truncated, toggle, loadBranch, expandBranch, retry } = useAlamatTree(query);
-
-const stats = computed(() => ({
-    total: dashboard.alamat.length,
-    provinsi: dashboard.alamat.filter((item) => item.tingkat === 'provinsi').length,
-    kabupaten: dashboard.alamat.filter((item) => item.tingkat === 'kabupaten').length,
-    kecamatan: dashboard.alamat.filter((item) => item.tingkat === 'kecamatan').length,
-    desa: dashboard.alamat.filter((item) => item.tingkat === 'desa').length,
-}));
 
 function openCreateRoot() {
     editing.value = null;
@@ -55,28 +50,35 @@ function onSaved(saved) {
     showToast(`Alamat ${saved.nama} berhasil disimpan.`);
 }
 
-function requestDelete(node) {
-    if (alamatDipakai(node.id)) {
-        showToast('Alamat masih dipakai data anggota atau pimpinan.', 'error');
-        return;
-    }
+function simpanAlamat(payload) {
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => {
+            formOpen.value = false;
+            editing.value = null;
+            parentId.value = '';
+            showToast('Alamat disimpan.');
+        },
+        onError: (errors) => showToast(errors.kode ?? errors.nama ?? 'Alamat gagal disimpan.', 'error'),
+    };
 
+    editing.value
+        ? router.patch(`/dashboard/alamat/${editing.value.id}`, payload, options)
+        : router.post('/dashboard/alamat', payload, options);
+}
+
+function requestDelete(node) {
     deleting.value = node;
 }
 
 function confirmDelete() {
     if (!deleting.value) return;
 
-    const deleted = deleteAlamat(deleting.value.id);
-
-    if (!deleted) {
-        showToast('Alamat yang masih dipakai atau memiliki turunan tidak dapat dihapus.', 'error');
-        deleting.value = null;
-        return;
-    }
-
-    showToast(`Alamat ${deleting.value.nama} dihapus.`);
-    deleting.value = null;
+    router.delete(`/dashboard/alamat/${deleting.value.id}`, {
+        preserveScroll: true,
+        onSuccess: () => { showToast(`Alamat ${deleting.value.nama} dihapus.`); deleting.value = null; },
+        onError: (errors) => { showToast(errors.address ?? 'Alamat yang masih dipakai atau memiliki turunan tidak dapat dihapus.', 'error'); deleting.value = null; },
+    });
 }
 </script>
 
@@ -171,15 +173,16 @@ function confirmDelete() {
 
     <p class="mt-4 text-[11px] text-muted">
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Tambah, ubah, dan hapus hanya tersimpan di sesi prototipe. Perubahan tetap dipakai pada form anggota dan pimpinan selama sesi ini.
+        Tambah, ubah, dan hapus tersimpan di database dan langsung dipakai pada form anggota serta pimpinan.
     </p>
 
     <AlamatFormModal
         :open="formOpen"
         :item="editing"
         :parent-id="parentId"
+        server
         @close="formOpen = false; editing = null; parentId = ''"
-        @saved="onSaved"
+        @submit="simpanAlamat"
     />
     <ConfirmModal
         :open="!!deleting"

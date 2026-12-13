@@ -57,11 +57,26 @@ class TrainingEventController extends Controller
                 : $query->whereHas('organizationalUnits', fn ($builder) => $builder->whereIn('organizational_units.id', $unitIds));
         }
 
-        $events = $query->orderBy('start_date')->orderBy('created_at')->get();
+        $search = trim((string) $request->query('q', ''));
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search): void {
+                $builder->where('location', 'ilike', '%'.$search.'%')
+                    ->orWhereHas('trainingType', fn ($type) => $type
+                        ->where('code', 'ilike', '%'.$search.'%')
+                        ->orWhere('name', 'ilike', '%'.$search.'%'));
+            });
+        }
+
+        $typeFilter = $request->query('type');
+        if (in_array($typeFilter, ['formal', 'nonformal'], true)) {
+            $query->whereHas('trainingType', fn ($type) => $type->where('type', $typeFilter === 'formal' ? 'FORMAL' : 'NONFORMAL'));
+        }
+
+        $events = $query->orderBy('start_date')->orderBy('created_at')->paginate(8)->withQueryString();
         $canManage = $access->hasAnyCapability($request->user(), 'event.manage');
 
         return Inertia::render('Dashboard/Kaderisasi', [
-            'events' => $events->map(fn (TrainingEvent $event): array => [
+            'events' => $events->through(fn (TrainingEvent $event): array => [
                 'id' => $event->getKey(),
                 'code' => $event->trainingType?->code,
                 'name' => $event->trainingType?->name,
@@ -79,7 +94,11 @@ class TrainingEventController extends Controller
                 'registration_start_date' => $event->registration_start_date?->toDateString(),
                 'registration_end_date' => $event->registration_end_date?->toDateString(),
                 'force_registration_open' => (bool) $event->force_registration_open,
-            ])->all(),
+            ]),
+            'filters' => [
+                'q' => $search,
+                'type' => $typeFilter ?? 'semua',
+            ],
             'stats' => $this->memberStats(),
             'canManage' => $canManage,
             'canSettings' => $access->hasAnyCapability($request->user(), 'setting.manage'),

@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\AddressController;
 use App\Http\Controllers\AddressReferenceController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\CertificateNumberController;
 use App\Http\Controllers\CertificateNumberingRuleController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KaderisasiSettingsController;
 use App\Http\Controllers\KtaController;
 use App\Http\Controllers\LetterArchiveController;
@@ -13,23 +15,27 @@ use App\Http\Controllers\LetterAttachmentController;
 use App\Http\Controllers\LetterDraftController;
 use App\Http\Controllers\LetterIndexCodeController;
 use App\Http\Controllers\LetterIssueController;
+use App\Http\Controllers\LetterNumberingRuleController;
 use App\Http\Controllers\LetterTemplateController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberNumberController;
 use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\MembershipCardBatchController;
 use App\Http\Controllers\OrganizationalContextController;
+use App\Http\Controllers\OrganizationalUnitController;
+use App\Http\Controllers\PositionTypeController;
 use App\Http\Controllers\PribadiController;
+use App\Http\Controllers\PublicController;
 use App\Http\Controllers\TrainingEventController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 // Publik
-Route::inertia('/', 'Public/Home')->name('home');
-Route::inertia('/statistik/pimpinan', 'Public/StatistikPimpinan')->name('statistik.pimpinan');
-Route::inertia('/template-surat', 'Public/TemplateSurat')->name('template-surat');
-Route::inertia('/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salinan' => true, 'publik' => true])->name('template-surat.tulis');
+Route::get('/', [PublicController::class, 'home'])->name('home');
+Route::get('/statistik/pimpinan', [PublicController::class, 'statistics'])->name('statistik.pimpinan');
+Route::get('/template-surat', [LetterTemplateController::class, 'publicIndex'])->name('template-surat');
+Route::get('/template-surat/tulis', [LetterTemplateController::class, 'publicEditor'])->name('template-surat.tulis');
 
 // Autentikasi
 Route::inertia('/login', 'Auth/Login')->name('login');
@@ -59,7 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/konteks', [OrganizationalContextController::class, 'update'])->name('konteks.update');
     Route::delete('/dashboard/konteks', [OrganizationalContextController::class, 'destroy'])->name('konteks.destroy');
 
-    Route::inertia('/dashboard', 'Dashboard/Ringkasan')->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     // Pertahankan URL lama, termasuk tautan kembali dari kedua editor.
     Route::middleware('can:letters.view')->group(function () {
         Route::get('/dashboard/persuratan', [LetterArchiveController::class, 'index'])->name('persuratan');
@@ -72,6 +78,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:letters.manage')->group(function () {
         Route::post('/dashboard/persuratan/template-surat', [LetterTemplateController::class, 'store'])->name('persuratan.template-surat.store');
         Route::patch('/dashboard/persuratan/template-surat/{template}', [LetterTemplateController::class, 'update'])->name('persuratan.template-surat.update');
+        Route::patch('/dashboard/persuratan/template-surat/{template}/dokumen', [LetterTemplateController::class, 'updateDocument'])->name('persuratan.template-surat.dokumen');
         Route::delete('/dashboard/persuratan/template-surat/{template}', [LetterTemplateController::class, 'destroy'])->name('persuratan.template-surat.destroy');
     });
 
@@ -88,12 +95,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/dashboard/persuratan/arsip', [LetterArchiveController::class, 'store'])->name('persuratan.arsip.store');
         Route::delete('/dashboard/persuratan/arsip/{entry}', [LetterArchiveController::class, 'destroy'])->name('persuratan.arsip.destroy');
     });
-    Route::inertia('/dashboard/persuratan/template-surat/editor', 'Dashboard/TemplateSuratEditor')->name('persuratan.template-surat.editor');
-    Route::inertia('/dashboard/persuratan/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salinan' => true])->name('persuratan.template-surat.tulis');
+    Route::get('/dashboard/persuratan/template-surat/editor', [LetterTemplateController::class, 'editor'])->name('persuratan.template-surat.editor');
+    Route::get('/dashboard/persuratan/template-surat/tulis', [LetterTemplateController::class, 'publicEditor'])->name('persuratan.template-surat.tulis');
     Route::get('/dashboard/persuratan/nomor-sertifikat', [CertificateNumberController::class, 'index'])->middleware('can:events.view')->name('persuratan.nomor-sertifikat');
     Route::get('/dashboard/persuratan/nomor-sertifikat/pengaturan', [CertificateNumberingRuleController::class, 'index'])->middleware('can:settings.manage')->name('persuratan.nomor-sertifikat.pengaturan');
     Route::put('/dashboard/persuratan/nomor-sertifikat/pengaturan/{banom}', [CertificateNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.nomor-sertifikat.pengaturan.update');
-    Route::inertia('/dashboard/persuratan/pengaturan', 'Dashboard/PersuratanPengaturan')->name('persuratan.pengaturan');
+    Route::get('/dashboard/persuratan/pengaturan', [LetterNumberingRuleController::class, 'index'])->name('persuratan.pengaturan');
+    Route::put('/dashboard/persuratan/pengaturan/{banom}', [LetterNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.pengaturan.update');
     Route::get('/dashboard/persuratan/tulis', fn () => redirect()->route('persuratan.keluar'))->name('persuratan.tulis');
     Route::get('/dashboard/persuratan/tulis-baru', [LetterDraftController::class, 'edit'])->name('persuratan.tulis-baru');
     Route::middleware('can:letters.manage')->group(function () {
@@ -106,7 +114,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'destroy'])->name('persuratan.draf.destroy');
     });
     Route::prefix('/dashboard/pribadi')->name('pribadi.')->group(function () {
-        Route::inertia('/', 'Dashboard/PribadiData', ['bagian' => 'beranda'])->name('beranda');
+        Route::get('/', [PribadiController::class, 'beranda'])->name('beranda');
         Route::get('/profil', [PribadiController::class, 'profil'])->name('profil');
         Route::get('/pendidikan', [PribadiController::class, 'pendidikan'])->name('pendidikan');
         Route::get('/pengkaderan', [PribadiController::class, 'pengkaderan'])->name('pengkaderan');
@@ -137,8 +145,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/anggota/{member}/nia', [MemberNumberController::class, 'store'])->name('anggota.nia.store');
     Route::delete('/dashboard/anggota/{member}/nia', [MemberNumberController::class, 'destroy'])->name('anggota.nia.destroy');
     Route::get('/dashboard/anggota/{id}', [MemberProfileController::class, 'show'])->name('anggota.detail');
-    Route::inertia('/dashboard/pimpinan', 'Dashboard/Pimpinan')->name('pimpinan');
-    Route::get('/dashboard/pimpinan/{id}', fn (string $id) => Inertia::render('Dashboard/PimpinanDetail', ['id' => $id]))->name('pimpinan.detail');
+    Route::get('/dashboard/pimpinan', [OrganizationalUnitController::class, 'index'])->name('pimpinan');
+    Route::get('/dashboard/pimpinan/{id}', [OrganizationalUnitController::class, 'show'])->name('pimpinan.detail');
     Route::get('/dashboard/kaderisasi', [TrainingEventController::class, 'index'])->middleware('can:events.view')->name('kaderisasi');
     Route::post('/dashboard/kaderisasi', [TrainingEventController::class, 'store'])->middleware('can:events.manage')->name('kaderisasi.store');
     Route::patch('/dashboard/kaderisasi/{event}', [TrainingEventController::class, 'update'])->middleware('can:events.manage')->name('kaderisasi.update');
@@ -178,7 +186,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/kta/batch', [MembershipCardBatchController::class, 'store'])->name('kta.batch.store');
     Route::post('/dashboard/kta/batch/{batch}/kartu', [MembershipCardBatchController::class, 'storeItem'])->name('kta.batch.item.store');
     Route::patch('/dashboard/kta/batch/{batch}/cetak', [MembershipCardBatchController::class, 'print'])->name('kta.batch.print');
-    Route::inertia('/dashboard/jenis-jabatan', 'Dashboard/JenisJabatan')->name('jenis-jabatan');
-    Route::inertia('/dashboard/alamat', 'Dashboard/Alamat')->name('alamat');
+    Route::get('/dashboard/jenis-jabatan', [PositionTypeController::class, 'index'])->name('jenis-jabatan');
+    Route::post('/dashboard/jenis-jabatan', [PositionTypeController::class, 'store'])->middleware('can:settings.manage')->name('jenis-jabatan.store');
+    Route::patch('/dashboard/jenis-jabatan/{positionType}', [PositionTypeController::class, 'update'])->middleware('can:settings.manage')->name('jenis-jabatan.update');
+    Route::delete('/dashboard/jenis-jabatan/{positionType}', [PositionTypeController::class, 'destroy'])->middleware('can:settings.manage')->name('jenis-jabatan.destroy');
+    Route::get('/dashboard/alamat', [AddressController::class, 'index'])->name('alamat');
+    Route::post('/dashboard/alamat', [AddressController::class, 'store'])->middleware('can:settings.manage')->name('alamat.store');
+    Route::patch('/dashboard/alamat/{address}', [AddressController::class, 'update'])->middleware('can:settings.manage')->name('alamat.update');
+    Route::delete('/dashboard/alamat/{address}', [AddressController::class, 'destroy'])->middleware('can:settings.manage')->name('alamat.destroy');
     Route::get('/dashboard/alamat/data', AddressReferenceController::class)->name('alamat.data');
 });

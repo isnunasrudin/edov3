@@ -7,23 +7,31 @@ import HeroPreview from '@/Components/Public/HeroPreview.vue';
 import QuoteCard from '@/Components/Public/QuoteCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ProgressBar from '@/Components/ProgressBar.vue';
-import { publicFeatures, publicQuotes, publicStats } from '@/data/public';
+import { publicFeatures, publicQuotes, publicStats as fixtureStats } from '@/data/public';
 import { seedPrograms, statistikEventContoh } from '@/data/kaderisasi';
+import { computed } from 'vue';
 import { showToast } from '@/composables/useToast';
 import { formatLongDate } from '@/utils/format';
 import { judulKegiatan, totalKuota } from '@/utils/kaderisasi';
 
 defineOptions({ layout: PublicLayout, inheritAttrs: false });
 
+const props = defineProps({
+    stats: { type: Array, default: () => [] },
+    programs: { type: Array, default: () => [] },
+});
+
+const publicStats = computed(() => (props.stats.length ? props.stats : fixtureStats));
+
 // Kartu publik adalah cuplikan contoh, bukan proyeksi peserta dan berkas sesi admin.
-const programs = seedPrograms.slice(0, 3).map((program) => ({
+const programs = computed(() => (props.programs.length ? props.programs : seedPrograms.slice(0, 3).map((program) => ({
     id: program.id,
     nama: program.nama,
     judul: judulKegiatan(program),
     tanggal: program.tanggal,
     kuota: totalKuota(program),
     ...statistikEventContoh[program.id],
-}));
+}))));
 
 function handleFeature(feature) {
     if (feature.action === 'login') {

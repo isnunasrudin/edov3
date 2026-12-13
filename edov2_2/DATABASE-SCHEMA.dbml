@@ -188,10 +188,16 @@ Table position_types {
   allows_multiple_holders boolean [not null]
   restricted_to_village_or_institution_units boolean [not null]
   is_active boolean [not null, default: true]
+  sort_order integer [not null, default: 10, note: 'Urutan tampil pada Data Master']
+  is_default boolean [not null, default: false, note: 'Jabatan anggota default per banom; hanya tipe Anggota, otomatis di PK/PR']
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   indexes {
     (organization_code, code) [unique]
+    organization_code [unique, name: 'position_types_one_default_per_organization', note: 'Parsial: WHERE is_default']
+  }
+  checks {
+    `NOT is_default OR type = 'Anggota'`
   }
 }
 

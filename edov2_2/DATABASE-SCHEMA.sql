@@ -185,10 +185,13 @@ CREATE TABLE position_types (
     allows_multiple_holders boolean NOT NULL,
     restricted_to_village_or_institution_units boolean NOT NULL,
     is_active boolean NOT NULL DEFAULT true,
+    sort_order integer NOT NULL DEFAULT 10,
+    is_default boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE (organization_code, code)
+    UNIQUE (organization_code, code),
+    CHECK (NOT is_default OR type = 'Anggota')
 );
 
 CREATE TABLE memberships (
@@ -1111,6 +1114,9 @@ CREATE UNIQUE INDEX letter_numbering_rules_default_version_unique
 
 CREATE UNIQUE INDEX member_numbers_one_active
     ON member_numbers (member_id) WHERE revoked_at IS NULL;
+
+CREATE UNIQUE INDEX position_types_one_default_per_organization
+    ON position_types (organization_code) WHERE is_default;
 
 CREATE INDEX addresses_parent_code_idx ON addresses (parent_id, code);
 CREATE INDEX organizational_units_organization_address_idx ON organizational_units (organization_code, address_id);

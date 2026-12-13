@@ -6,6 +6,31 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 
 ### Tahap 1 — Fondasi
 
+**Sprint 0 — lingkungan, `files`, `addresses` (selesai 13 Des 2026)**
+
+- [x] `docker-compose.yml`: PostgreSQL 17-alpine, host port **5433** (5432 dipakai PostgreSQL sistem), volume `edo-pgdata`, healthcheck `pg_isready`.
+- [x] `.env` dan `.env.example` memakai `pgsql`; SQLite hanya untuk test yang tidak menyentuh constraint Postgres.
+- [x] Migrasi `files`: ULID, unik `(disk, storage_key)`, check `size_bytes >= 0`, FK `uploader_user_id` → `users` RESTRICT, hanya `created_at`.
+- [x] Migrasi `addresses`: ULID, self-FK `parent_id` RESTRICT, `code` unik, index `(parent_id, code)`, check `parent_id <> id`.
+- [x] Model `StoredFile` (tabel `files`, `HasUlids`, tanpa `updated_at`), model `Address` (relasi `parent`/`children`, `HasUlids`), factory keduanya.
+- [x] `AddressSeeder` mengimpor `resources/data/alamat.json` (53 baris: 1 provinsi, 4 kabupaten, 19 kecamatan, 27 desa, 2 komisariat). Idempoten lewat `code`; fixture `addr-*` dipetakan ke ULID saat impor.
+- [ ] Selisih dengan `DATABASE-SCHEMA.sql`: PK `char(26)` (Laravel `ulid()`) vs domain `varchar(26) COLLATE "C"`; `level` belum dibatasi nilai.
+- [ ] Peta ID fixture (`addr-*`) → ULID belum disimpan di skema; dibutuhkan saat kontrak props Inertia untuk alamat ditulis.
+- [ ] Feature test `files`/`addresses` ditunda sesuai [Keputusan arsitektur](#keputusan-arsitektur-13-des-2026).
+
+**Sprint 1 — organisasi, unit, role, jenis jabatan (selesai 13 Des 2026)**
+
+- [x] Migrasi `organizations` (PK teks `code`, collation `C`), `roles` (ULID, `code` unik), `organizational_units` (ULID; FK wilayah, induk, logo, organisasi; unik `(address_id, organization_code)`; index `(organization_code, address_id)`; check induk ≠ diri dan identitas wajib ada), `position_types` (ULID; FK role & organisasi; unik `(organization_code, code)`).
+- [x] Model `Organization` (PK teks), `Role`, `OrganizationalUnit` (cast `official_channels` JSONB, relasi organization/address/parent/children/logo, scope `active`), `PositionType` (cast boolean, konstanta kategori/tipe, scope `active`), plus factory dengan state `childOf`/`withAddress`/`memberPosition`.
+- [x] `OrganizationSeeder`: IPNU & IPPNU. `OrganizationalUnitSeeder`: 23 unit dari `seedPimpinan` (2 pp, 2 pw, 2 pc, 2 pci, 8 pac, 3 pk, 4 pr) dengan hierarki PP → PW → PC → PAC/PK/PR, kode alamat terpetakan, dan kanal resmi untuk 2 PC.
+- [x] `PositionTypeSeeder`: 18 jenis jabatan dari `seedJenisJabatan`; `allows_multiple_holders` mengikuti `jabatanBisaJamak()` (anggota + wakil ketua/sekretaris/bendahara), `restricted_to_village_or_institution_units` dari `hanyaPrPk`.
+- [x] Kolom `sort_order` dan `is_default` pada `position_types`: check `is_default` hanya untuk tipe Anggota, unique index parsial satu default per banom, seeder mengisi 1 default per banom. `DATABASE-DESIGN.md`, `DATABASE-SCHEMA.sql`, dua DBML, dan `DATABASE-ERD.puml` diselaraskan; SQL diuji terpasang bersih di database kosong.
+- [x] Seeder idempoten (ulang tetap 2/53/23/18); siklus `migrate:rollback` → `migrate` → `db:seed` teruji pulih.
+- [ ] `roles` masih kosong: capability matrix dan Admin Aplikasi baru diisi saat auth/policy (Sprint 2–3).
+- [ ] Jabatan default belum dipakai alur penugasan: mekanisme otomatis untuk PK/PR dan penyembunyian dari daftar kursi jabatan baru dibuat saat UI keanggotaan pindah ke server.
+- [ ] Nilai `level` unit belum dibatasi constraint; hanya konstanta `OrganizationalUnit::LEVELS`.
+- [ ] Kanal resmi baru terisi untuk 2 unit PC karena sumbernya literal `SEED_CONTACTS` di store frontend; unit lain `{}`.
+
 - [ ] Pertahankan akun dan sesi yang sudah ada. Tambahkan ULID akun, lalu siapkan tabel `files` sebelum tabel organisasi atau anggota yang merujuk berkas.
 - [ ] Bangun referensi wilayah dan organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan.
 - [ ] Hubungkan role ke jenis jabatan dan penugasan langsung per pimpinan melalui `organizational_unit_users`. Satu akun dapat memegang beberapa role di pimpinan yang sama. Tetapkan kemampuan role dan Admin Aplikasi di konfigurasi serta kode aplikasi.
@@ -506,6 +531,13 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 - [ ] **Layanan/backend:** ikuti [urutan implementasi aktif](#urutan-implementasi-aktif).
 
 ## Risiko & keputusan
+
+### Keputusan arsitektur (13 Des 2026)
+- [x] **DB dev: PostgreSQL via Docker** (`docker-compose.yml`, host port 5433 karena 5432 dipakai PostgreSQL sistem). SQLite hanya untuk test yang tidak menyentuh constraint Postgres.
+- [x] **Auth: manual** (tanpa Breeze/Fortify): login, register, reset, verifikasi kontak, middleware konteks jabatan. Tidak ada dependency baru.
+- [x] **Editor kanonik: `SuratEditorV2.vue`.** V1 dibekukan; draf `localStorage` lama butuh jalur impor sebelum dihapus.
+- [x] **Migrasi UI: Inertia props + `useForm`.** Store `reactive` dihapus per domain; tidak memakai lapisan adapter perantara.
+
 - **Route `/` sekarang publik**, dashboard dipindah ke `/dashboard`. Semua link internal dashboard wajib diperbarui.
 - **Statistik Pimpinan** memakai data kurasi dari halaman publik acuan; angka tidak real-time.
 - **Google login & Turnstile** hanya UI/prototipe; tidak ada integrasi.

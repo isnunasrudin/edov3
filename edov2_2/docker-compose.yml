@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: edo-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: edo
+      POSTGRES_USER: edo
+      POSTGRES_PASSWORD: secret
+    ports:
+      # 5432 dipakai PostgreSQL sistem; aplikasi memakai 5433.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - edo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edo -d edo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  edo-pgdata:

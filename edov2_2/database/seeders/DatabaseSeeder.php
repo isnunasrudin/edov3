@@ -15,11 +15,18 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        User::query()->firstOrCreate(
+            ['email' => 'test@example.com'],
+            ['name' => 'Test User', 'password' => bcrypt('password')],
+        );
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // Urutan mengikuti FK: organisasi dan wilayah sebelum unit, unit sebelum
+        // jenis jabatan yang merujuk organisasi.
+        $this->call([
+            OrganizationSeeder::class,
+            AddressSeeder::class,
+            OrganizationalUnitSeeder::class,
+            PositionTypeSeeder::class,
         ]);
     }
 }

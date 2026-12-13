@@ -145,6 +145,8 @@ package "Identity, Access, and Organization" {
         allows_multiple_holders : boolean
         restricted_to_village_or_institution_units : boolean
         is_active : boolean
+        sort_order : integer
+        is_default : boolean
         created_at : datetime
         updated_at : datetime
     }

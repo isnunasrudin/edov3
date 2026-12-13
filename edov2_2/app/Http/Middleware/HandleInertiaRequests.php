@@ -49,6 +49,7 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'context' => fn (): ?array => $this->context($request),
+            'hasMemberProfile' => fn (): bool => $request->user() instanceof User && $request->user()->member()->exists(),
         ];
     }
 

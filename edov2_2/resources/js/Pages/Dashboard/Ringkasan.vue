@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import KonteksPimpinan from '@/Components/KonteksPimpinan.vue';
 import StatCard from '@/Components/StatCard.vue';
 import BarChart from '@/Components/BarChart.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
@@ -57,6 +58,10 @@ function exportOverview() {
             <button class="btn-secondary min-h-11" @click="exportOverview"><i class="ph-light ph-download-simple text-base" aria-hidden="true"></i> Ekspor</button>
         </template>
     </PageHeader>
+
+    <div class="mt-4 max-w-md">
+        <KonteksPimpinan />
+    </div>
 
     <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard v-for="kpi in kpis" :key="kpi.label" :label="kpi.label" :value="formatNumber(kpi.value)" :hint="kpi.hint" :icon="kpi.icon" :tone="kpi.tone" />

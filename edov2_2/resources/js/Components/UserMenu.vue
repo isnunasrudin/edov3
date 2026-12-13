@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { kunjungiDenganSplash } from '@/utils/navigationSplash';
 import { showToast } from '@/composables/useToast';
-import { anggotaSaya, jabatanSaya, keluarDemo } from '@/stores/sessionDemo';
+import { anggotaSaya, keluarDemo } from '@/stores/sessionDemo';
 import { initials } from '@/utils/format';
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
@@ -21,10 +21,8 @@ const shortName = computed(() => nama.value.split(/\s+/).slice(0, 2).join(' '));
 
 const actions = computed(() => [
     { icon: 'ph-house', label: 'Beranda publik', route: '/' },
-    { icon: 'ph-user', label: 'Profil Saya', route: BAGIAN_PRIBADI.profil.href },
-    ...(props.pribadi
-        ? [{ icon: 'ph-buildings', label: 'Ruang Pimpinan', mode: 'ORGANIZATION' }]
-        : [{ icon: 'ph-user-circle', label: 'Ruang Pribadi', mode: 'PERSONAL' }]),
+    ...(page.props.hasMemberProfile ? [{ icon: 'ph-user', label: 'Profil Saya', route: BAGIAN_PRIBADI.profil.href }] : []),
+    ...(props.pribadi ? [] : [{ icon: 'ph-user-circle', label: 'Ruang Pribadi', mode: 'PERSONAL' }]),
     ...(authUser.value
         ? [{ icon: 'ph-sign-out', label: 'Keluar', logout: true, danger: true }]
         : [{ icon: 'ph-sign-in', label: 'Masuk', route: '/login' }]),
@@ -89,7 +87,7 @@ onBeforeUnmount(() => {
             <span class="hidden min-w-0 text-left sm:block">
                 <span class="block max-w-32 truncate text-xs font-bold leading-tight">{{ shortName }}</span>
                 <span class="block max-w-32 truncate text-[10px] text-muted">
-                    {{ pribadi ? 'Ruang Pribadi' : pimpinanAktif?.name ?? jabatanSaya?.pimpinan.nama ?? 'Ruang Pimpinan' }}
+                    {{ pribadi ? 'Ruang Pribadi' : pimpinanAktif?.name ?? 'Pilih Pimpinan' }}
                 </span>
             </span>
             <i class="ph-light ph-caret-down hidden text-xs text-muted sm:block" aria-hidden="true"></i>

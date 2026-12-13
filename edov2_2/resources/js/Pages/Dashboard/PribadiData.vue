@@ -7,6 +7,7 @@ import EmptyState from '@/Components/EmptyState.vue';
 import KtaPreview from '@/Components/KtaPreview.vue';
 import AnggotaProfilServer from '@/Components/AnggotaProfilServer.vue';
 import PribadiBerandaServer from '@/Components/PribadiBerandaServer.vue';
+import KonteksPimpinan from '@/Components/KonteksPimpinan.vue';
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 import { formatDate } from '@/utils/format';
 import { labelStatusPeserta } from '@/utils/kaderisasi';
@@ -25,6 +26,13 @@ const props = defineProps({
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user ?? null);
 const halaman = computed(() => BAGIAN_PRIBADI[props.bagian]);
+const tanpaProfil = computed(() => authUser.value !== null && props.profile === null);
+const judulHalaman = computed(() => (tanpaProfil.value ? 'Pilih Pimpinan' : halaman.value.label));
+const deskripsiHalaman = computed(() => (
+    tanpaProfil.value
+        ? 'Pilih pimpinan untuk membuka ruang organisasi.'
+        : halaman.value.description
+));
 const profileSections = ['profil', 'pendidikan', 'keanggotaan'];
 const serverMember = computed(() => (props.profile === null ? null : {
     nama: props.profile.name,
@@ -35,8 +43,8 @@ const serverMember = computed(() => (props.profile === null ? null : {
 </script>
 
 <template>
-    <Head :title="`${halaman.label} · EDO v2`" />
-    <PageHeader eyebrow="Pribadi" :title="halaman.label" :description="halaman.description" :icon="halaman.icon">
+    <Head :title="`${judulHalaman} · EDO v2`" />
+    <PageHeader eyebrow="Pribadi" :title="judulHalaman" :description="deskripsiHalaman" :icon="halaman.icon">
         <template #actions>
             <Link v-if="bagian !== 'beranda'" href="/dashboard" class="btn-secondary btn-sm min-h-10">
                 <i class="ph-light ph-arrow-left" aria-hidden="true"></i> Beranda Pribadi
@@ -82,9 +90,8 @@ const serverMember = computed(() => (props.profile === null ? null : {
         </div>
     </template>
 
-    <div v-else-if="authUser" class="card mt-6 pb-6 text-center">
-        <EmptyState icon="ph-user-circle" title="Profil anggota belum tertaut" description="Akun ini belum terhubung ke profil anggota, sehingga data pribadi, NIA, dan KTA belum tersedia. Hubungi Admin Keanggotaan untuk menautkan profil." />
-        <Link href="/dashboard" class="btn-secondary">Kembali ke Dashboard</Link>
+    <div v-else-if="authUser" class="mt-6 max-w-md">
+        <KonteksPimpinan />
     </div>
     <div v-else class="card mt-6 pb-6 text-center">
         <EmptyState icon="ph-user-circle" title="Belum ada akun aktif" description="Masuk atau buat akun untuk membuka data pribadi Anda." />

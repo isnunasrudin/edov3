@@ -50,6 +50,8 @@ class OrganizationalContextController extends Controller
         $request->session()->put([
             'active_organizational_unit_id' => $unit->getKey(),
             'active_membership_id' => $membershipId,
+            // Memilih pimpinan berarti masuk kembali ke ruang organisasi.
+            'dashboard_mode' => 'ORGANIZATION',
         ]);
 
         return back()->with('status', 'Organizational context updated.');
@@ -61,6 +63,7 @@ class OrganizationalContextController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         $request->session()->forget(['active_organizational_unit_id', 'active_membership_id']);
+        $request->session()->put('dashboard_mode', 'PERSONAL');
 
         return back()->with('status', 'Organizational context cleared.');
     }

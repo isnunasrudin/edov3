@@ -5,7 +5,6 @@ import AppSidebar from '@/Components/AppSidebar.vue';
 import AppHeader from '@/Components/AppHeader.vue';
 import ToastStack from '@/Components/ToastStack.vue';
 import { isRuangPribadi } from '@/utils/pribadi';
-import { splashRuangAktif } from '@/utils/navigationSplash';
 
 defineOptions({ inheritAttrs: false });
 
@@ -69,7 +68,7 @@ onBeforeUnmount(() => {
             <AppHeader :sidebar-open="sidebarOpen" :pribadi="pribadi" @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
             <main id="main" tabindex="-1" class="px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-                <Transition name="page" mode="out-in" :css="!splashRuangAktif">
+                <Transition name="page" mode="out-in">
                     <div :key="pageTransitionKey">
                         <slot />
                     </div>

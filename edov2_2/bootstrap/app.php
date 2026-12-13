@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureDashboardMode;
 use App\Http\Middleware\EnsureOrganizationalContext;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // StartSession), bukan pada stack global.
         $middleware->web(append: [
             EnsureOrganizationalContext::class,
+            EnsureDashboardMode::class,
             HandleInertiaRequests::class,
         ]);
 

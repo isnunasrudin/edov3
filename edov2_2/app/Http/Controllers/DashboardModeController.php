@@ -19,6 +19,11 @@ class DashboardModeController extends Controller
 
         $request->session()->put('dashboard_mode', $data['mode']);
 
+        if ($data['mode'] === 'PERSONAL') {
+            // Buka Ruang Pribadi sekaligus keluar dari konteks pimpinan.
+            $request->session()->forget(['active_organizational_unit_id', 'active_membership_id']);
+        }
+
         return redirect()->route('dashboard');
     }
 

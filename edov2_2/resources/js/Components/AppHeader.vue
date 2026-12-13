@@ -41,8 +41,13 @@ const titles = {
 };
 
 const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
+const hasContext = computed(() => Boolean(page.props.context?.active_organizational_unit_id));
 const pageTitle = computed(() => {
-    if (currentPath.value === '/dashboard') return props.pribadi ? 'Beranda Pribadi' : 'Ringkasan Organisasi';
+    if (currentPath.value === '/dashboard') {
+        if (!props.pribadi) return hasContext.value ? 'Ringkasan Organisasi' : 'Pilih Pimpinan';
+
+        return page.props.hasMemberProfile ? 'Beranda Pribadi' : 'Pilih Pimpinan';
+    }
     if (currentPath.value === PERSURATAN_PATH) return (ARSIP_SURAT[page.props.jenis] ?? ARSIP_SURAT.masuk).label;
     if (titles[currentPath.value]) return titles[currentPath.value];
     if (currentPath.value.startsWith('/dashboard/pimpinan/')) return 'Detail Pimpinan';

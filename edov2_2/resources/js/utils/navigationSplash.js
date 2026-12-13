@@ -1,13 +1,11 @@
 import { router } from '@inertiajs/vue3';
-import { computed, nextTick, shallowRef } from 'vue';
+import { nextTick, shallowRef } from 'vue';
 import { EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH, EDITOR_TEMPLATE_SURAT_PATH, TULIS_DARI_TEMPLATE_PATH, TULIS_TEMPLATE_PUBLIK_PATH } from './persuratan';
-import { isRuangPribadi } from './pribadi';
 
 const FADE_MS = 260;
 const WATCHDOG_MS = 30000;
 
 const profilEditor = (title) => ({ jenis: 'editor', title, label: 'Persuratan EDO', hint: 'Membuka editor…', minimumMs: 3000 });
-const profilRuang = (title) => ({ jenis: 'ruang', title, label: 'Ruang Kerja EDO', hint: 'Membuka ruang…', minimumMs: 700 });
 const EDITOR = new Map([
     [EDITOR_SURAT_PATH, profilEditor('Editor Surat')],
     [EDITOR_SURAT_BARU_PATH, profilEditor('Editor Surat Baru')],
@@ -15,24 +13,12 @@ const EDITOR = new Map([
     [TULIS_DARI_TEMPLATE_PATH, profilEditor('Surat dari Template')],
     [TULIS_TEMPLATE_PUBLIK_PATH, profilEditor('Surat dari Template')],
 ]);
-const RUANG = {
-    pribadi: profilRuang('Ruang Pribadi'),
-    pimpinan: profilRuang('Ruang Pimpinan'),
-};
-
 const aktif = shallowRef(null);
-export const splashRuangAktif = computed(() => aktif.value?.profil.jenis === 'ruang');
 
 function jalurLokal(href) {
     if (!href || typeof window === 'undefined') return null;
     const url = new URL(href, window.location.href);
     return url.origin === window.location.origin ? url.pathname.replace(/\/+$/, '') || '/' : null;
-}
-
-function ruang(path) {
-    if (isRuangPribadi(path) || path === '/dashboard/profil') return 'pribadi';
-    if (path === '/dashboard' || path?.startsWith('/dashboard/')) return 'pimpinan';
-    return null;
 }
 
 function profilKunjungan(asal, tujuan) {
@@ -43,9 +29,7 @@ function profilKunjungan(asal, tujuan) {
 }
 
 function cocokTujuan(ticket, path) {
-    return ticket.profil.jenis === 'editor'
-        ? EDITOR.get(path) === ticket.profil
-        : RUANG[ruang(path)] === ticket.profil;
+    return ticket.profil.jenis === 'editor' && EDITOR.get(path) === ticket.profil;
 }
 
 function mulaiSplash(profil, path) {

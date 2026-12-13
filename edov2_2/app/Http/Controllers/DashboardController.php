@@ -17,7 +17,13 @@ class DashboardController extends Controller
      */
     public function index(Request $request): Response
     {
-        if ($request->session()->get('dashboard_mode') === 'PERSONAL') {
+        // Tanpa pimpinan aktif, dashboard selalu jatuh ke ruang pribadi.
+        // Ini menyamakan tampilan setelah login dengan tampilan setelah
+        // keluar dari ruang pimpinan.
+        if ($request->session()->get('dashboard_mode') !== 'ORGANIZATION'
+            || ! $request->session()->has('active_organizational_unit_id')) {
+            $request->session()->put('dashboard_mode', 'PERSONAL');
+
             return app(PribadiController::class)->beranda($request);
         }
 

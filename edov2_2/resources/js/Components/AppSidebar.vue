@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { pendingSurat, totalAnggota, totalPimpinanAgregat } from '@/stores/dashboard';
 import { formatNumber } from '@/utils/format';
-import { jabatanSaya } from '@/stores/sessionDemo';
 import { DATA_SAYA } from '@/utils/pribadi';
 import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
 
@@ -15,18 +14,19 @@ defineProps({
 defineEmits(['close']);
 
 const page = usePage();
+const hasProfile = computed(() => Boolean(page.props.hasMemberProfile));
 const logo = '/images/edo.png';
 const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
 const konteks = computed(() => page.props.context ?? null);
 const konteksAktif = computed(() => (konteks.value?.units ?? []).find((unit) => unit.id === konteks.value?.active_organizational_unit_id) ?? null);
+const hasContext = computed(() => Boolean(konteks.value?.active_organizational_unit_id));
 function switchMode() {
-    router.post('/dashboard/mode', { mode: pribadi.value ? 'ORGANIZATION' : 'PERSONAL' });
+    router.post('/dashboard/mode', { mode: 'PERSONAL' });
 }
 
 const subjudul = computed(() => (
     konteksAktif.value?.name
-    ?? jabatanSaya.value?.pimpinan.nama
-    ?? 'Ruang Pimpinan'
+    ?? (hasContext.value ? 'Ruang Pimpinan' : 'Pilih Pimpinan')
 ));
 
 const suratLinks = [
@@ -100,9 +100,9 @@ function isActive(href) {
         </div>
 
         <div class="px-3 pb-2">
-            <button type="button" class="nav-link w-full border border-line/70 bg-elevated/50 text-left" @click="switchMode(); $emit('close')">
-                <i :class="['ph-light text-lg', pribadi ? 'ph-buildings' : 'ph-user-circle']" aria-hidden="true"></i>
-                <span>{{ pribadi ? 'Buka Ruang Pimpinan' : 'Buka Ruang Pribadi' }}</span>
+            <button v-if="!pribadi" type="button" class="nav-link w-full border border-line/70 bg-elevated/50 text-left" @click="switchMode(); $emit('close')">
+                <i class="ph-light ph-user-circle text-lg" aria-hidden="true"></i>
+                <span>Buka Ruang Pribadi</span>
                 <i class="ph-light ph-arrow-up-right ml-auto text-sm" aria-hidden="true"></i>
             </button>
         </div>
@@ -113,11 +113,13 @@ function isActive(href) {
                 :aria-current="currentPath === '/dashboard' ? 'page' : undefined" @click="$emit('close')">
                 <i class="ph-light ph-house text-lg" aria-hidden="true"></i> Beranda Pribadi
             </Link>
-            <p class="px-3 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Data Saya</p>
-            <Link v-for="link in DATA_SAYA" :key="link.href" :href="link.href" :class="['nav-link', { 'is-active': isActive(link.href) }]"
-                :aria-current="isActive(link.href) ? 'page' : undefined" @click="$emit('close')">
-                <i :class="['ph-light text-lg', link.icon]" aria-hidden="true"></i> {{ link.label }}
-            </Link>
+            <template v-if="hasProfile">
+                <p class="px-3 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Data Saya</p>
+                <Link v-for="link in DATA_SAYA" :key="link.href" :href="link.href" :class="['nav-link', { 'is-active': isActive(link.href) }]"
+                    :aria-current="isActive(link.href) ? 'page' : undefined" @click="$emit('close')">
+                    <i :class="['ph-light text-lg', link.icon]" aria-hidden="true"></i> {{ link.label }}
+                </Link>
+            </template>
         </nav>
         <nav v-else class="flex-1 overflow-y-auto px-3 pb-4" aria-label="Navigasi pimpinan">
             <p class="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">

@@ -1,4 +1,40 @@
-# Plan — EDO v2 Public Frontend
+# Plan — Implementasi EDO
+
+## Urutan implementasi aktif
+
+Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](database/erd/). PostgreSQL menjadi target rancangan. Terapkan melalui migrasi bertahap pada proyek Laravel yang sudah ada.
+
+### Tahap 1 — Fondasi
+
+- [ ] Pertahankan akun dan sesi yang sudah ada. Tambahkan ULID akun, lalu siapkan tabel `files` sebelum tabel organisasi atau anggota yang merujuk berkas.
+- [ ] Bangun referensi wilayah dan organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan.
+- [ ] Hubungkan role ke jenis jabatan dan penugasan langsung per pimpinan melalui `organizational_unit_users`. Satu akun dapat memegang beberapa role di pimpinan yang sama. Tetapkan kemampuan role dan Admin Aplikasi di konfigurasi serta kode aplikasi.
+- [ ] Simpan pilihan pimpinan dan jabatan aktif dalam sesi. Periksa ulang penugasan dan masa jabatan pada server saat mengakses data.
+
+### Tahap 2 — Persuratan dan arsip
+
+- [ ] Setelah fondasi siap, bangun katalog kode indeks IPNU, IPPNU, dan Surat Bersama. Hubungkan tiap template langsung ke satu kode indeks.
+- [ ] Simpan isi template dan draf sebagai JSON. Draf menyalin isi template dan memakai ID surat yang sama sejak dibuat hingga terbit.
+- [ ] Sambungkan penerbitan, nomor resmi, alokasi urut, PDF, dan pengarsipan. Arsip PDF yang sudah ada menyimpan nomor asli. Surat Bersama mencatat kedua alokasi dalam satu transaksi.
+- [ ] Hubungkan pengirim serta penerima di `letter_parties`, dan arsip milik masing-masing pimpinan di `letter_archive_entries`.
+
+### Tahap 3 — Kaderisasi dan sertifikasi
+
+- [ ] Mulai setelah Persuratan. Sambungkan kegiatan, pendaftaran, panitia, materi, penilaian, administrasi, dan penomoran sertifikat.
+- [ ] Simpan skema komponen pada snapshot materi dan rentang predikat pada `training_events.grade_bands_snapshot`. Perubahan rentang bawaan berlaku untuk kegiatan baru. Aksi **Hitung Ulang** menerapkan rentang terbaru ke kegiatan yang dipilih dengan tetap memakai angka nilai yang sudah tersimpan.
+
+### Tahap 4 — NIA, KTA, dan integrasi
+
+- [ ] Sambungkan penerbitan nomor anggota, pengajuan KTA, versi kartu, dan batch cetak.
+- [ ] Sambungkan batch sinkronisasi setelah data anggota dan kegiatan tersedia. Gunakan pemetaan ID sumber saat impor dan pertahankan nomor historis.
+
+### Tahap 5 — QA akhir
+
+Jalankan [QA akhir](#qa-akhir) setelah Tahap 1–4 selesai dan ada instruksi untuk menjalankan pengujian.
+
+## Riwayat prototipe frontend EDO v2
+
+Bagian berikut menyimpan batasan, progres, dan catatan QA dari pekerjaan prototipe. Urutan implementasi backend mengikuti tahap aktif di atas.
 
 ## Tujuan
 Membangun frontend publik EDO v2 di project Laravel + Inertia + Vue yang sudah ada, mengikuti menu dan konten dari `v2.pelajartrenggalek.or.id`, dengan design system EDO yang sudah dipakai dashboard.
@@ -466,7 +502,7 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 - [x] **Tahap 3 — Kaderisasi (frontend):** satu form buat/ubah; penyelenggara bisa beberapa pimpinan atau satu nama eksternal. Pendaftaran peserta memiliki status, klasifikasi, dan sertifikat sendiri; kuota terpisah per kategori. Katalog terpisah dari snapshot penugasan; nilai milik pendaftaran × penugasan. TOR/LPJ/dokumentasi/berkas lain memakai `File` sesi lokal. Penghapusan event membersihkan relasi lokal; pimpinan yang dipakai dan peserta/anggota/materi yang masih bernilai dilindungi. Angka publik tetap cuplikan contoh; dashboard menghitung dari relasi lokal. Tidak ada build, tes, atau QA.
 - [x] **Tahap 4 — Halaman turunan (frontend):** Detail Anggota/Profil Saya memuat CRUD Pendidikan, Keanggotaan, riwayat Pengkaderan/sertifikat, dan pratinjau KTA. Detail Pimpinan memuat event yang ditautkan sebagai penyelenggara. Profil membaca identitas/konteks jabatan demo, bukan URL anggota tetap; `/register?t=…` memakai event lokal dan status bukanya. Detail event memisahkan Materi, Nilai, Administrasi dan Pengaturan Event (tim/pembayaran); katalog, skema/predikat, dan template administrasi dikelola pada halaman global. Konteks tab memakai `?tab=`. Rincian PR/PK publik mengikuti struktur wilayah dan banom fixture; agregat contoh tidak diganti. Belum ada autentikasi/persistensi server, cetak KTA resmi, atau transaksi pembayaran. Tidak ada build, tes, atau QA.
 - [x] **Data Master Alamat — AJAX baca:** provinsi dimuat terlebih dahulu; turunan dimuat per induk saat dibuka. Pencarian server memakai nama/kode dan mengembalikan jalur induk. Sumber tetap fixture; perubahan tambah/ubah/hapus tetap di sesi lokal. Tidak ada build, tes, atau QA.
-- [ ] **Tahap 5 — Layanan/backend:** sambungkan kredensial/verifikasi, sesi dan konteks jabatan, policy server, pendaftaran dan penilaian event, penyimpanan/arsip, nomor anggota dan pengajuan/batch KTA, serta batch sinkronisasi. Verifikasi aplikasi hanya setelah diizinkan.
+- [ ] **Layanan/backend:** ikuti [urutan implementasi aktif](#urutan-implementasi-aktif).
 
 ## Risiko & keputusan
 - **Route `/` sekarang publik**, dashboard dipindah ke `/dashboard`. Semua link internal dashboard wajib diperbarui.
@@ -491,3 +527,11 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 - Masa khidmat bisa ditambah/diubah/dihapus dari detail pimpinan.
 - Grup Data Master hanya Jenis Jabatan & Alamat.
 - Tidak ada build/git yang dijalankan.
+
+## QA akhir
+
+- [ ] Terapkan migrasi pada database QA dan periksa relasi, pemetaan data impor, serta nomor historis yang perlu dipertahankan.
+- [ ] Periksa akun tanpa profil anggota, beberapa role pada satu pimpinan, akses lintas pimpinan, dan pencabutan akses saat sesi masih aktif.
+- [ ] Jalankan alur surat dari template dan dari awal, arsip PDF manual, Surat Bersama, serta satu dokumen yang tampil di inbox dan outbox pimpinan berbeda. Periksa juga penomoran serentak dan PDF final.
+- [ ] Periksa perubahan rentang predikat untuk kegiatan baru dan aksi Hitung Ulang untuk kegiatan lama. Pastikan angka nilai peserta tetap sama.
+- [ ] Periksa alur NIA dan KTA, sinkronisasi dan percobaan ulang, serta antrean regresi frontend dan editor yang tercatat di riwayat prototipe.

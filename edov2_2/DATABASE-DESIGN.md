@@ -443,6 +443,18 @@ erDiagram
 - Satu nomor sertifikat aktif per pendaftaran, termasuk pada kegiatan bersama. Nomor baru hanya untuk peserta `OK` dan event yang memenuhi cakupan penyelenggara di bawah Cabang Trenggalek. Unik per banom dengan perbandingan nomor yang dinormalisasi. Nomor terbit yang dibatalkan tetap tersimpan.
 - Seri sertifikat unik per `(organization_code, training_type_id, reset_key)`. Reset mengikuti tanggal terbit menurut tahun atau periode Cabang. Seri dikelompokkan per jenis kegiatan, bukan per event. Nomor manual tidak menggerakkan penghitung seri.
 
+### Contoh komponen penilaian per materi
+
+Satu materi dapat dinilai berdasarkan pengetahuan (**kognitif**), sikap (**afektif**), dan keterampilan praktik (**psikomotorik**). Tentukan komponen, batas nilai, dan bobot di `assessment_schemas.components`, lalu salin skema yang dipakai ke `training_material_assignments.material_snapshot`.
+
+| Komponen | Kunci | Bobot contoh | Nilai peserta dari 100 |
+|---|---|---:|---:|
+| Kognitif | `cognitive` | 40% | 90 |
+| Afektif | `affective` | 30% | 80 |
+| Psikomotorik | `psychomotor` | 30% | 85 |
+
+Nilai mentah peserta disimpan di `material_scores.component_scores`. Dalam contoh ini, `material_scores.calculated_score` untuk materi tersebut adalah **85,5**, dari (90 × 40%) + (80 × 30%) + (85 × 30%). Setelah semua materi dinilai, nilai akhir kegiatan dipetakan ke predikat melalui `training_events.grade_bands_snapshot`. **Hitung Ulang Predikat** memakai rentang predikat terbaru dengan angka nilai dan bobot materi yang sudah tersimpan.
+
 ## 3. Persuratan, template, draf, dan alokasi nomor
 
 ```mermaid
@@ -796,4 +808,12 @@ erDiagram
 - Tambahkan indeks untuk `addresses(parent_id, code)`, `organizational_units(organization_code, address_id)`, `leadership_terms(organizational_unit_id, start_date, end_date)`, `memberships(member_id, status)`, `training_enrollments(training_event_id, status, is_external)`, `letter_archive_entries(organizational_unit_id, direction, sent_or_received_date)`, `letters(full_number)`, dan `sync_items(batch_id, status)`.
 - Pakai `RESTRICT` untuk data referensi yang sudah dipakai arsip, nilai, atau penerbitan. Gunakan arsip logis untuk anggota, pimpinan, dan arsip surat yang perlu ditelusuri. `CASCADE` cocok untuk tabel penghubung atau data draf yang tidak mempunyai riwayat resmi.
 - Gunakan constraint unik dan FK sebagai lapisan utama. Pemeriksaan kuota, periode beririsan, kursi tunggal yang bergantung pada jenis jabatan, dan penerbit Surat Bersama melibatkan beberapa baris. Jalankan aturan ini dalam transaksi dengan kunci pada baris induk. Indeks unik bersyarat dapat dipakai jika mesin database mendukungnya.
-- Tahapan migrasi yang disarankan adalah fondasi identitas dan berkas, organisasi, kaderisasi, persuratan dan sertifikat, kemudian KTA dan integrasi. Gunakan tabel pemetaan ID sumber selama impor, laporkan relasi yang belum cocok, dan pertahankan nomor historis. Data fixture dipakai untuk pengembangan saja.
+
+### Urutan implementasi dan migrasi
+
+1. **Fondasi identitas, akses, organisasi, dan berkas.** Pertahankan tabel akun dan sesi yang sudah ada. Siapkan `files` setelah `users`, lalu buat tabel anggota, alamat, pimpinan, periode, jabatan, dan penugasan role. Ambil definisi lengkap `files` dari domain sinkronisasi tanpa harus membangun alur sinkronisasinya pada tahap ini.
+2. **Persuratan dan arsip.** Setelah fondasi tersedia, buat kode indeks, template, draf, penerbitan, penomoran, lampiran, dan entri Surat Masuk atau Surat Keluar per pimpinan.
+3. **Kaderisasi dan sertifikasi.** Mulai setelah Persuratan. Buat kegiatan, pendaftaran, materi, penilaian dengan snapshot predikat, administrasi, dan nomor sertifikat.
+4. **Nomor anggota, KTA, dan integrasi.** Lanjutkan pengelolaan NIA dan kartu, lalu sinkronisasi data yang merujuk anggota atau kegiatan.
+
+Saat impor, gunakan tabel pemetaan ID sumber, laporkan relasi yang belum cocok, dan pertahankan nomor historis. Data fixture dipakai untuk pengembangan saja.

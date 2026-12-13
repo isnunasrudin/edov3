@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AssessmentSchema;
+use App\Models\CertificateNumber;
 use App\Models\GradeBand;
 use App\Models\LetterAttachment;
 use App\Models\MaterialScore;
@@ -16,8 +17,12 @@ use App\Models\TrainingEvent;
 use App\Models\TrainingMaterial;
 use App\Models\TrainingMaterialAssignment;
 use App\Models\TrainingOrganizer;
+use App\Models\TrainingStaff;
 use App\Models\TrainingType;
+use App\Models\User;
 use App\Support\Access;
+use App\Support\CertificateNumbering;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,14 +45,19 @@ class TrainingEventController extends Controller
      */
     public function index(Request $request): Response
     {
-        $events = TrainingEvent::query()
-            ->with(['trainingType:id,code,name,type', 'organizationalUnits:id,legacy_name'])
-            ->withCount('enrollments')
-            ->orderBy('start_date')
-            ->orderBy('created_at')
-            ->get();
-
         $access = app(Access::class);
+        $query = TrainingEvent::query()
+            ->with(['trainingType:id,code,name,type', 'organizationalUnits:id,legacy_name,organization_code'])
+            ->withCount('enrollments');
+
+        if (! $access->isAdmin($request->user())) {
+            $unitIds = $this->eventUnitIds($request->user(), 'event.view');
+            $unitIds === []
+                ? $query->whereRaw('1 = 0')
+                : $query->whereHas('organizationalUnits', fn ($builder) => $builder->whereIn('organizational_units.id', $unitIds));
+        }
+
+        $events = $query->orderBy('start_date')->orderBy('created_at')->get();
         $canManage = $access->hasAnyCapability($request->user(), 'event.manage');
 
         return Inertia::render('Dashboard/Kaderisasi', [
@@ -72,6 +82,7 @@ class TrainingEventController extends Controller
             ])->all(),
             'stats' => $this->memberStats(),
             'canManage' => $canManage,
+            'canSettings' => $access->hasAnyCapability($request->user(), 'setting.manage'),
             'units' => $this->unitOptions(),
         ]);
     }
@@ -87,9 +98,12 @@ class TrainingEventController extends Controller
         $event = TrainingEvent::query()
             ->with([
                 'trainingType:id,code,name,type',
-                'organizationalUnits:id,legacy_name',
+                'organizationalUnits:id,legacy_name,organization_code',
             ])
             ->findOrFail($id);
+
+        $access = app(Access::class);
+        abort_unless($access->canViewEvent($request->user(), $event), 403);
 
         $enrollments = $event->enrollments()
             ->with('member:id,name,gender')
@@ -104,10 +118,21 @@ class TrainingEventController extends Controller
             ->where('training_event_id', $event->getKey())
             ->get();
 
+        $staff = $event->staff()
+            ->with('member:id,name')
+            ->orderBy('role')
+            ->get();
+
+        $certificates = CertificateNumber::query()
+            ->active()
+            ->whereIn('enrollment_id', $enrollments->pluck('id'))
+            ->get()
+            ->keyBy('enrollment_id');
+
         $accepted = $enrollments->where('status', '!=', TrainingEnrollment::STATUS_REJECTED);
         $usedInternal = $accepted->where('is_external', false)->count();
         $usedExternal = $accepted->where('is_external', true)->count();
-        $canManage = app(Access::class)->hasAnyCapability($request->user(), 'event.manage');
+        $canManage = $access->canManageEvent($request->user(), $event);
 
         return Inertia::render('Dashboard/KaderisasiDetail', [
             'id' => $event->getKey(),
@@ -155,8 +180,20 @@ class TrainingEventController extends Controller
                 'member_gender' => $enrollment->member?->gender,
                 'status' => $enrollment->status,
                 'is_external' => $enrollment->is_external,
+                'certificate' => ($number = $certificates->get($enrollment->getKey())) === null ? null : [
+                    'id' => $number->getKey(),
+                    'number' => $number->number,
+                    'banom' => $number->organization_code,
+                    'issue_date' => $number->issue_date?->toDateString(),
+                ],
             ])->all(),
             'organizerIds' => $event->organizationalUnits->pluck('id')->values()->all(),
+            'banoms' => $event->organizationalUnits
+                ->pluck('organization_code')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all(),
             'units' => $this->unitOptions(),
             'materialOptions' => $event->trainingType?->trainingMaterials()
                 ->where('training_materials.is_active', true)
@@ -170,6 +207,11 @@ class TrainingEventController extends Controller
                 ->values()
                 ->all() ?? [],
             'assignedMaterialIds' => $assignments->pluck('training_material_id')->values()->all(),
+            'staff' => $staff->map(fn (TrainingStaff $row): array => [
+                'member_id' => $row->member_id,
+                'member_name' => $row->member?->name,
+                'role' => $row->role,
+            ])->all(),
             'checklist' => $event->trainingType?->checklistItems()
                 ->get()
                 ->map(fn (TrainingChecklistItem $item): array => [
@@ -244,6 +286,14 @@ class TrainingEventController extends Controller
         $data = $this->validatedEvent($request);
         $type = $this->resolveTrainingType($data);
 
+        if (! app(Access::class)->isAdmin($request->user())) {
+            $units = OrganizationalUnit::query()->whereIn('id', (array) ($data['organizer_ids'] ?? []))->get();
+            abort_unless(
+                $units->contains(fn (OrganizationalUnit $unit): bool => app(Access::class)->can($request->user(), $unit, 'event.manage')),
+                403,
+            );
+        }
+
         $event = DB::transaction(function () use ($data, $type): TrainingEvent {
             $event = TrainingEvent::query()->create([
                 'training_type_id' => $type->getKey(),
@@ -284,6 +334,8 @@ class TrainingEventController extends Controller
      */
     public function update(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         $data = $this->validatedEvent($request);
         $type = $this->resolveTrainingType($data);
 
@@ -309,8 +361,10 @@ class TrainingEventController extends Controller
     /**
      * Hapus event beserta peserta, materi, dan nilainya.
      */
-    public function destroy(TrainingEvent $event): RedirectResponse
+    public function destroy(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         DB::transaction(function () use ($event): void {
             MaterialScore::query()->where('training_event_id', $event->getKey())->delete();
             TrainingMaterialAssignment::query()->where('training_event_id', $event->getKey())->delete();
@@ -327,6 +381,8 @@ class TrainingEventController extends Controller
      */
     public function storeEnrollment(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         $data = $request->validate([
             'member_id' => ['required', 'string', 'max:26', 'exists:members,id'],
         ]);
@@ -355,6 +411,8 @@ class TrainingEventController extends Controller
      */
     public function updateEnrollment(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         abort_unless($enrollment->training_event_id === $event->getKey(), 404);
 
         $data = $request->validate([
@@ -393,6 +451,8 @@ class TrainingEventController extends Controller
      */
     public function storeBand(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         $data = $this->validatedBand($request);
 
         GradeBand::query()->create([
@@ -410,6 +470,8 @@ class TrainingEventController extends Controller
      */
     public function updateBand(Request $request, TrainingEvent $event, GradeBand $band): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         abort_unless($band->training_type_id === $event->training_type_id, 404);
 
         $band->update($this->validatedBand($request));
@@ -420,8 +482,10 @@ class TrainingEventController extends Controller
     /**
      * Hapus satu rentang predikat milik jenis pengkaderan event.
      */
-    public function destroyBand(TrainingEvent $event, GradeBand $band): RedirectResponse
+    public function destroyBand(Request $request, TrainingEvent $event, GradeBand $band): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         abort_unless($band->training_type_id === $event->training_type_id, 404);
 
         $band->delete();
@@ -435,8 +499,10 @@ class TrainingEventController extends Controller
      * Nilai yang sudah tersimpan tidak diubah; hanya salinan rentang yang
      * dipakai untuk menampilkan predikat.
      */
-    public function recalculateBands(TrainingEvent $event): RedirectResponse
+    public function recalculateBands(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         $type = $event->trainingType;
 
         $bands = $type === null ? [] : $type->gradeBands()
@@ -462,6 +528,8 @@ class TrainingEventController extends Controller
      */
     public function updateMaterials(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         $data = $request->validate([
             'material_ids' => ['array'],
             'material_ids.*' => ['string', 'max:26', 'exists:training_materials,id'],
@@ -561,6 +629,8 @@ class TrainingEventController extends Controller
      */
     public function storeAttachment(Request $request, TrainingEvent $event): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         $data = $request->validate([
             'attachment_type' => ['required', Rule::in(TrainingChecklistItem::TYPES)],
             'session_key' => ['nullable', 'string', 'max:100'],
@@ -628,8 +698,10 @@ class TrainingEventController extends Controller
     /**
      * Hapus berkas administrasi event beserta berkas fisik yang tak terpakai.
      */
-    public function destroyAttachment(TrainingEvent $event, TrainingAttachment $attachment): RedirectResponse
+    public function destroyAttachment(Request $request, TrainingEvent $event, TrainingAttachment $attachment): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         abort_unless($attachment->training_event_id === $event->getKey(), 404);
 
         $file = $attachment->file;
@@ -646,8 +718,10 @@ class TrainingEventController extends Controller
     /**
      * Unduh berkas administrasi event.
      */
-    public function downloadAttachment(TrainingEvent $event, TrainingAttachment $attachment): StreamedResponse
+    public function downloadAttachment(Request $request, TrainingEvent $event, TrainingAttachment $attachment): StreamedResponse
     {
+        $this->authorizeEventView($request, $event);
+
         abort_unless($attachment->training_event_id === $event->getKey(), 404);
 
         $file = $attachment->file;
@@ -659,6 +733,89 @@ class TrainingEventController extends Controller
     }
 
     /**
+     * Ganti tim pengkaderan event (instruktur + satu penanggung jawab).
+     */
+    public function updateStaff(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        $data = $request->validate([
+            'trainer_ids' => ['array'],
+            'trainer_ids.*' => ['string', 'max:26', 'exists:members,id'],
+            'responsible_id' => ['nullable', 'string', 'max:26', 'exists:members,id'],
+        ]);
+
+        $trainerIds = array_values(array_unique(array_map('strval', $data['trainer_ids'] ?? [])));
+        $responsibleId = $data['responsible_id'] ?? null;
+
+        DB::transaction(function () use ($event, $trainerIds, $responsibleId): void {
+            TrainingStaff::query()->where('training_event_id', $event->getKey())->delete();
+
+            foreach ($trainerIds as $memberId) {
+                TrainingStaff::assign($event->getKey(), $memberId, TrainingStaff::ROLE_TRAINER);
+            }
+
+            if ($responsibleId !== null && $responsibleId !== '') {
+                TrainingStaff::assign($event->getKey(), $responsibleId, TrainingStaff::ROLE_RESPONSIBLE);
+            }
+        });
+
+        return back();
+    }
+
+    /**
+     * Terbitkan nomor sertifikat untuk satu peserta.
+     */
+    public function issueCertificate(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        abort_unless($enrollment->training_event_id === $event->getKey(), 404);
+
+        $data = $request->validate([
+            'banom' => ['required', Rule::in(CertificateNumbering::BANOMS)],
+            'issue_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        try {
+            app(CertificateNumbering::class)->issue(
+                $event,
+                $enrollment->loadMissing('member'),
+                $data['banom'],
+                $data['issue_date'],
+            );
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages([
+                'certificate' => $exception->getMessage(),
+            ]);
+        }
+
+        return back();
+    }
+
+    /**
+     * Batalkan nomor sertifikat aktif peserta (nomor tetap tersimpan).
+     */
+    public function voidCertificate(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        abort_unless($enrollment->training_event_id === $event->getKey(), 404);
+
+        $number = app(CertificateNumbering::class)->activeFor($enrollment);
+
+        if ($number === null) {
+            throw ValidationException::withMessages([
+                'certificate' => 'Peserta belum memiliki nomor sertifikat aktif.',
+            ]);
+        }
+
+        app(CertificateNumbering::class)->void($number);
+
+        return back();
+    }
+
+    /**
      * Simpan nilai satu peserta untuk seluruh materi event.
      *
      * Setiap komponen harus terisi penuh atau kosong semua. Materi yang
@@ -666,6 +823,8 @@ class TrainingEventController extends Controller
      */
     public function updateScores(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         abort_unless($enrollment->training_event_id === $event->getKey(), 404);
 
         if ($enrollment->status !== TrainingEnrollment::STATUS_OK) {
@@ -773,8 +932,10 @@ class TrainingEventController extends Controller
      *
      * Penjagaan nilai dan sertifikat menyusul saat tabelnya tersedia.
      */
-    public function destroyEnrollment(TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
+    public function destroyEnrollment(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
     {
+        $this->authorizeEventManage($request, $event);
+
         abort_unless($enrollment->training_event_id === $event->getKey(), 404);
 
         $enrollment->delete();
@@ -794,6 +955,30 @@ class TrainingEventController extends Controller
             'used' => $used,
             'remaining' => $limit === null ? null : max(0, $limit - $used),
         ];
+    }
+
+    /**
+     * Unit tempat akun memegang kapabilitas pada salah satu event.
+     *
+     * @return list<string>
+     */
+    private function eventUnitIds(User $user, string $capability): array
+    {
+        return app(Access::class)->units($user)
+            ->filter(fn (array $row): bool => in_array($capability, $row['capabilities'], true))
+            ->map(fn (array $row): string => $row['unit']->getKey())
+            ->values()
+            ->all();
+    }
+
+    private function authorizeEventView(Request $request, TrainingEvent $event): void
+    {
+        abort_unless(app(Access::class)->canViewEvent($request->user(), $event), 403);
+    }
+
+    private function authorizeEventManage(Request $request, TrainingEvent $event): void
+    {
+        abort_unless(app(Access::class)->canManageEvent($request->user(), $event), 403);
     }
 
     /**

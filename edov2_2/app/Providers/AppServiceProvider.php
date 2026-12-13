@@ -32,5 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('events.view', fn (User $user): bool => app(Access::class)->hasAnyCapability($user, 'event.view'));
 
         Gate::define('events.manage', fn (User $user): bool => app(Access::class)->hasAnyCapability($user, 'event.manage'));
+
+        Gate::define('settings.manage', fn (User $user): bool => app(Access::class)->hasAnyCapability($user, 'setting.manage'));
     }
 }

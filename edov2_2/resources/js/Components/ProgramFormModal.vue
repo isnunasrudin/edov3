@@ -4,16 +4,10 @@ import KaderisasiEventForm from './KaderisasiEventForm.vue';
 
 defineProps({
     open: { type: Boolean, default: false },
-    // Daftar unit dari server; null berarti form memakai store prototipe.
-    serverUnits: { type: Array, default: null },
+    units: { type: Array, default: () => [] },
     error: { type: String, default: '' },
 });
-const emit = defineEmits(['close', 'saved', 'submit']);
-
-function onSaved(program) {
-    emit('saved', program);
-    emit('close');
-}
+const emit = defineEmits(['close', 'submit']);
 </script>
 
 <template>
@@ -25,7 +19,7 @@ function onSaved(program) {
         @close="emit('close')"
     >
         <div v-if="open" class="p-5 sm:p-6">
-            <KaderisasiEventForm :server-units="serverUnits" :submit-error="error" @saved="onSaved" @submit="emit('submit', $event)" />
+            <KaderisasiEventForm :units="units" :submit-error="error" @submit="emit('submit', $event)" />
         </div>
     </BaseModal>
 </template>

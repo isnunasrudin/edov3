@@ -1,53 +1,33 @@
 <script setup>
-import { computed, nextTick, reactive, ref, shallowRef, useId, watch } from 'vue';
+import { computed, nextTick, reactive, ref, useId, watch } from 'vue';
 import SearchSelect from './SearchSelect.vue';
 import DateRangePicker from './DateRangePicker.vue';
-import KaderisasiLogo from './KaderisasiLogo.vue';
-import ImageCropDialog from './ImageCropDialog.vue';
 import { FORMAL_PENGKADERAN } from '@/data/reference';
-import { dashboard, kaderisasi, pimpinanById } from '@/stores/dashboard';
-import { IMAGE_ACCEPT } from '@/stores/kaderisasi';
-import { showToast } from '@/composables/useToast';
 import { todayISO } from '@/utils/format';
 import { tipeEvent } from '@/utils/kaderisasi';
 
 const props = defineProps({
     item: { type: Object, default: null },
-    // Daftar unit dari server; null berarti form memakai store prototipe.
-    serverUnits: { type: Array, default: null },
+    units: { type: Array, required: true },
     submitError: { type: String, default: '' },
 });
-const emit = defineEmits(['saved', 'submit']);
-const serverMode = computed(() => Array.isArray(props.serverUnits));
+const emit = defineEmits(['submit']);
 const prefix = useId();
 const field = (key) => `${prefix}-${key}`;
 const errors = ref({});
 const errorSummary = ref(null);
-const logoInput = ref(null);
-const logoEditor = ref(null);
 
 const form = reactive({});
 const snapshot = ref('');
-const initialLogo = shallowRef(null);
-const serialize = () => JSON.stringify({ ...form, logo: undefined });
-const dirty = computed(() => serialize() !== snapshot.value || form.logo !== initialLogo.value);
+const serialize = () => JSON.stringify(form);
+const dirty = computed(() => serialize() !== snapshot.value);
 
-const pimpinanOptions = computed(() => {
-    if (serverMode.value) {
-        return props.serverUnits
-            .filter((row) => !form.organizerIds.includes(row.id))
-            .map((row) => ({ value: row.id, label: row.name, description: 'Pimpinan' }));
-    }
-
-    return dashboard.pimpinan
-        .filter((row) => !form.organizerIds.includes(row.id))
-        .map((row) => ({ value: row.id, label: row.nama, description: `${row.level} · ${row.org} · ${row.region}` }));
-});
+const pimpinanOptions = computed(() => props.units
+    .filter((row) => !form.organizerIds.includes(row.id))
+    .map((row) => ({ value: row.id, label: row.name, description: 'Pimpinan' })));
 
 function namaPimpinan(id) {
-    return serverMode.value
-        ? (props.serverUnits.find((row) => row.id === id)?.name ?? id)
-        : (pimpinanById(id)?.nama ?? id);
+    return props.units.find((row) => row.id === id)?.name ?? id;
 }
 
 const eventDate = computed({
@@ -67,11 +47,7 @@ const registrationRange = computed({
 
 function populate(item) {
     const type = item ? tipeEvent(item) : 'formal';
-    const organizerIds = item
-        ? (serverMode.value
-            ? (item.organizerIds ?? [])
-            : kaderisasi.daftarPenyelenggara(item.id).map((row) => row.id))
-        : [];
+    const organizerIds = item?.organizerIds ?? [];
     Object.assign(form, {
         type,
         jenjang: item && type === 'formal' ? item.nama : 'MAKESTA',
@@ -83,7 +59,6 @@ function populate(item) {
         startTime: item?.startTime ?? '',
         durasi: item?.durasi ?? 2,
         lokasi: item?.lokasi ?? '',
-        logo: item?.logo ?? null,
         registrationFrom: item?.registrationFrom ?? '',
         registrationUntil: item?.registrationUntil ?? '',
         kuotaInternal: item?.kuotaInternal ?? '',
@@ -91,9 +66,7 @@ function populate(item) {
         registrationForced: item?.registrationForced ?? false,
     });
     snapshot.value = serialize();
-    initialLogo.value = form.logo;
     errors.value = {};
-    if (logoInput.value) logoInput.value.value = '';
 }
 
 watch(() => [props.item?.id, props.item?.updated_at], () => populate(props.item), { immediate: true });
@@ -107,67 +80,35 @@ function removeOrganizer(id) {
     nextTick(() => document.getElementById(field('organizerIds'))?.focus());
 }
 
-async function editLogo(source) {
-    const result = await logoEditor.value?.edit(source);
-    if (!result) return;
-    delete errors.value.logo;
-    form.logo = result;
-}
-
-function onLogo(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file) editLogo(file);
-}
-
 async function submit() {
     const invalidNumber = ['durasi', 'kuotaInternal', 'kuotaExternal']
         .find((key) => document.getElementById(field(key))?.validity.badInput);
 
-    if (serverMode.value) {
-        if (invalidNumber) {
-            errors.value = { [invalidNumber]: 'Isi bilangan bulat yang valid.' };
-            await nextTick();
-            document.getElementById(field(invalidNumber))?.focus();
-            return;
-        }
-
-        errors.value = {};
-        emit('submit', {
-            type: form.type,
-            training_type_code: form.type === 'formal' ? form.jenjang : null,
-            name: form.type === 'nonformal' ? form.nama.trim() : null,
-            start_date: form.tanggal,
-            start_time: form.startTime || null,
-            duration_days: Number(form.durasi),
-            location: form.lokasi,
-            is_external: form.isExternal,
-            external_organizer_name: form.isExternal ? form.externalPelaksana.trim() : null,
-            organizer_ids: form.isExternal ? [] : [...form.organizerIds],
-            registration_start_date: form.registrationFrom || null,
-            registration_end_date: form.registrationUntil || null,
-            force_registration_open: form.registrationForced,
-            internal_capacity: form.kuotaInternal === '' ? null : Number(form.kuotaInternal),
-            external_capacity: form.kuotaExternal === '' ? null : Number(form.kuotaExternal),
-        });
-
-        return;
-    }
-
-    const result = invalidNumber
-        ? { errors: { [invalidNumber]: 'Isi bilangan bulat yang valid.' } }
-        : kaderisasi.simpanEvent(form, props.item?.id ?? null);
-    errors.value = result.errors ?? {};
-    if (!result.program) {
-        const first = Object.keys(errors.value)[0];
-        const key = first === 'nama' && form.type === 'formal' ? 'jenjang' : first;
+    if (invalidNumber) {
+        errors.value = { [invalidNumber]: 'Isi bilangan bulat yang valid.' };
         await nextTick();
-        (document.getElementById(field(key)) ?? errorSummary.value)?.focus();
+        document.getElementById(field(invalidNumber))?.focus();
         return;
     }
-    populate(result.program);
-    showToast(`Event “${result.program.nama}” berhasil ${props.item ? 'diperbarui' : 'dibuat'}.`, 'success');
-    emit('saved', result.program);
+
+    errors.value = {};
+    emit('submit', {
+        type: form.type,
+        training_type_code: form.type === 'formal' ? form.jenjang : null,
+        name: form.type === 'nonformal' ? form.nama.trim() : null,
+        start_date: form.tanggal,
+        start_time: form.startTime || null,
+        duration_days: Number(form.durasi),
+        location: form.lokasi,
+        is_external: form.isExternal,
+        external_organizer_name: form.isExternal ? form.externalPelaksana.trim() : null,
+        organizer_ids: form.isExternal ? [] : [...form.organizerIds],
+        registration_start_date: form.registrationFrom || null,
+        registration_end_date: form.registrationUntil || null,
+        force_registration_open: form.registrationForced,
+        internal_capacity: form.kuotaInternal === '' ? null : Number(form.kuotaInternal),
+        external_capacity: form.kuotaExternal === '' ? null : Number(form.kuotaExternal),
+    });
 }
 </script>
 
@@ -287,28 +228,6 @@ async function submit() {
                     </div>
                 </div>
 
-                <div v-if="!serverMode" class="rounded-xl border border-line bg-elevated/40 p-4">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Logo kegiatan</p>
-                    <div class="mt-3 flex items-center gap-3">
-                        <span class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-soft text-brand ring-1 ring-line/60">
-                            <KaderisasiLogo :logo="form.logo"><i class="ph-light ph-image text-xl" aria-hidden="true"></i></KaderisasiLogo>
-                        </span>
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button :id="field('logo')" type="button" class="btn-secondary min-h-11" :aria-describedby="field('logo-hint')" @click="logoInput?.click()">
-                                    <i class="ph-light ph-upload-simple" aria-hidden="true"></i>
-                                    {{ form.logo ? 'Ganti logo' : 'Pilih logo' }}
-                                </button>
-                                <button v-if="form.logo" type="button" class="btn-ghost btn-sm min-h-11" @click="editLogo(form.logo)">Edit logo</button>
-                                <button v-if="form.logo" type="button" class="btn-ghost btn-sm min-h-11" @click="form.logo = null; delete errors.logo">Hapus logo</button>
-                            </div>
-                            <p :id="field('logo-hint')" class="mt-1 break-all text-[11px] text-muted">{{ form.logo?.name ?? 'JPG/PNG/WebP · berkas awal maks. 10 MB, hasil maks. 2 MB' }}</p>
-                            <p v-if="errors.logo" role="alert" class="mt-1 text-[11px] font-medium text-danger">{{ errors.logo }}</p>
-                            <input ref="logoInput" hidden type="file" :accept="IMAGE_ACCEPT.join(',')" @change="onLogo" />
-                            <ImageCropDialog ref="logoEditor" title="Atur Logo Kegiatan" />
-                        </div>
-                    </div>
-                </div>
             </section>
         </div>
 

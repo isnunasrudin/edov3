@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\OrganizationalUnit;
 use App\Models\OrganizationalUnitUser;
+use App\Models\TrainingEvent;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -89,6 +90,38 @@ final class Access
 
         return $this->units($user)->contains(
             fn (array $row): bool => in_array($capability, $row['capabilities'], true),
+        );
+    }
+
+    /**
+     * Apakah akun boleh melihat event: Admin Aplikasi atau unit penyelenggara
+     * yang memberinya `event.view`.
+     */
+    public function canViewEvent(User $user, TrainingEvent $event): bool
+    {
+        return $this->canOnEvent($user, $event, 'event.view');
+    }
+
+    /**
+     * Apakah akun boleh mengelola event: Admin Aplikasi atau unit penyelenggara
+     * yang memberinya `event.manage`.
+     */
+    public function canManageEvent(User $user, TrainingEvent $event): bool
+    {
+        return $this->canOnEvent($user, $event, 'event.manage');
+    }
+
+    /**
+     * Kapabilitas akun pada unit-unit penyelenggara event.
+     */
+    private function canOnEvent(User $user, TrainingEvent $event, string $capability): bool
+    {
+        if ($this->isAdmin($user)) {
+            return true;
+        }
+
+        return $event->organizationalUnits()->get()->contains(
+            fn (OrganizationalUnit $unit): bool => $this->can($user, $unit, $capability),
         );
     }
 

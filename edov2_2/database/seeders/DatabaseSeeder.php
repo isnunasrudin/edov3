@@ -56,6 +56,7 @@ class DatabaseSeeder extends Seeder
             LetterIndexCodeSeeder::class,
             LetterNumberingRuleSeeder::class,
             LetterTemplateSeeder::class,
+            CertificateNumberingRuleSeeder::class,
         ]);
     }
 }

@@ -4,6 +4,9 @@ use App\Http\Controllers\AddressReferenceController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\CertificateNumberController;
+use App\Http\Controllers\CertificateNumberingRuleController;
+use App\Http\Controllers\KaderisasiSettingsController;
 use App\Http\Controllers\LetterArchiveController;
 use App\Http\Controllers\LetterAttachmentController;
 use App\Http\Controllers\LetterDraftController;
@@ -24,7 +27,7 @@ Route::inertia('/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salin
 
 // Autentikasi
 Route::inertia('/login', 'Auth/Login')->name('login');
-Route::inertia('/register', 'Auth/Register')->name('register');
+Route::get('/register', [RegisterController::class, 'show'])->name('register');
 Route::inertia('/reset-pass', 'Auth/ResetPassword')->name('password.request');
 Route::get('/reset-pass/{token}', fn (string $token, Request $request) => Inertia::render('Auth/ResetPassword', [
     'token' => $token,
@@ -81,8 +84,9 @@ Route::middleware('auth')->group(function () {
     });
     Route::inertia('/dashboard/persuratan/template-surat/editor', 'Dashboard/TemplateSuratEditor')->name('persuratan.template-surat.editor');
     Route::inertia('/dashboard/persuratan/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salinan' => true])->name('persuratan.template-surat.tulis');
-    Route::inertia('/dashboard/persuratan/nomor-sertifikat', 'Dashboard/NomorSertifikat')->name('persuratan.nomor-sertifikat');
-    Route::inertia('/dashboard/persuratan/nomor-sertifikat/pengaturan', 'Dashboard/NomorSertifikatPengaturan')->name('persuratan.nomor-sertifikat.pengaturan');
+    Route::get('/dashboard/persuratan/nomor-sertifikat', [CertificateNumberController::class, 'index'])->middleware('can:events.view')->name('persuratan.nomor-sertifikat');
+    Route::get('/dashboard/persuratan/nomor-sertifikat/pengaturan', [CertificateNumberingRuleController::class, 'index'])->middleware('can:settings.manage')->name('persuratan.nomor-sertifikat.pengaturan');
+    Route::put('/dashboard/persuratan/nomor-sertifikat/pengaturan/{banom}', [CertificateNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.nomor-sertifikat.pengaturan.update');
     Route::inertia('/dashboard/persuratan/pengaturan', 'Dashboard/PersuratanPengaturan')->name('persuratan.pengaturan');
     Route::get('/dashboard/persuratan/tulis', fn () => redirect()->route('persuratan.keluar'))->name('persuratan.tulis');
     Route::get('/dashboard/persuratan/tulis-baru', [LetterDraftController::class, 'edit'])->name('persuratan.tulis-baru');
@@ -123,7 +127,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/kaderisasi', [TrainingEventController::class, 'store'])->middleware('can:events.manage')->name('kaderisasi.store');
     Route::patch('/dashboard/kaderisasi/{event}', [TrainingEventController::class, 'update'])->middleware('can:events.manage')->name('kaderisasi.update');
     Route::delete('/dashboard/kaderisasi/{event}', [TrainingEventController::class, 'destroy'])->middleware('can:events.manage')->name('kaderisasi.destroy');
-    Route::inertia('/dashboard/kaderisasi/pengaturan', 'Dashboard/KaderisasiPengaturan')->name('kaderisasi.settings');
+    Route::get('/dashboard/kaderisasi/pengaturan', [KaderisasiSettingsController::class, 'index'])->middleware('can:settings.manage')->name('kaderisasi.settings');
+    Route::post('/dashboard/kaderisasi/pengaturan/materi', [KaderisasiSettingsController::class, 'storeMaterial'])->middleware('can:settings.manage')->name('kaderisasi.settings.materi.store');
+    Route::patch('/dashboard/kaderisasi/pengaturan/materi/{material}', [KaderisasiSettingsController::class, 'updateMaterial'])->middleware('can:settings.manage')->name('kaderisasi.settings.materi.update');
+    Route::delete('/dashboard/kaderisasi/pengaturan/materi/{material}', [KaderisasiSettingsController::class, 'destroyMaterial'])->middleware('can:settings.manage')->name('kaderisasi.settings.materi.destroy');
+    Route::put('/dashboard/kaderisasi/pengaturan/skema/{trainingType}', [KaderisasiSettingsController::class, 'updateSchema'])->middleware('can:settings.manage')->name('kaderisasi.settings.skema.update');
+    Route::put('/dashboard/kaderisasi/pengaturan/predikat/{trainingType}', [KaderisasiSettingsController::class, 'updateBands'])->middleware('can:settings.manage')->name('kaderisasi.settings.predikat.update');
     Route::get('/dashboard/kaderisasi/{id}', [TrainingEventController::class, 'show'])->middleware('can:events.view')->name('kaderisasi.detail');
     Route::post('/dashboard/kaderisasi/{event}/peserta', [TrainingEventController::class, 'storeEnrollment'])->middleware('can:events.manage')->name('kaderisasi.peserta.store');
     Route::patch('/dashboard/kaderisasi/{event}/peserta/{enrollment}', [TrainingEventController::class, 'updateEnrollment'])->middleware('can:events.manage')->name('kaderisasi.peserta.update');
@@ -132,8 +141,11 @@ Route::middleware('auth')->group(function () {
     Route::put('/dashboard/kaderisasi/{event}/materi', [TrainingEventController::class, 'updateMaterials'])->middleware('can:events.manage')->name('kaderisasi.materi.update');
     Route::put('/dashboard/kaderisasi/{event}/predikat', [TrainingEventController::class, 'recalculateBands'])->middleware('can:events.manage')->name('kaderisasi.predikat.update');
     Route::post('/dashboard/kaderisasi/{event}/berkas', [TrainingEventController::class, 'storeAttachment'])->middleware('can:events.manage')->name('kaderisasi.berkas.store');
+    Route::put('/dashboard/kaderisasi/{event}/tim', [TrainingEventController::class, 'updateStaff'])->middleware('can:events.manage')->name('kaderisasi.tim.update');
     Route::delete('/dashboard/kaderisasi/{event}/berkas/{attachment}', [TrainingEventController::class, 'destroyAttachment'])->middleware('can:events.manage')->name('kaderisasi.berkas.destroy');
     Route::get('/dashboard/kaderisasi/{event}/berkas/{attachment}', [TrainingEventController::class, 'downloadAttachment'])->middleware('can:events.view')->name('kaderisasi.berkas.download');
+    Route::post('/dashboard/kaderisasi/{event}/sertifikat/{enrollment}', [TrainingEventController::class, 'issueCertificate'])->middleware('can:events.manage')->name('kaderisasi.sertifikat.store');
+    Route::delete('/dashboard/kaderisasi/{event}/sertifikat/{enrollment}', [TrainingEventController::class, 'voidCertificate'])->middleware('can:events.manage')->name('kaderisasi.sertifikat.destroy');
     Route::post('/dashboard/kaderisasi/{event}/predikat', [TrainingEventController::class, 'storeBand'])->middleware('can:events.manage')->name('kaderisasi.predikat.store');
     Route::patch('/dashboard/kaderisasi/{event}/predikat/{band}', [TrainingEventController::class, 'updateBand'])->middleware('can:events.manage')->name('kaderisasi.predikat.band.update');
     Route::delete('/dashboard/kaderisasi/{event}/predikat/{band}', [TrainingEventController::class, 'destroyBand'])->middleware('can:events.manage')->name('kaderisasi.predikat.band.destroy');

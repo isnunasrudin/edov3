@@ -1,58 +1,72 @@
 <script setup>
-import { computed, nextTick, reactive, ref, useId } from 'vue';
+import { computed, reactive, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
 import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import EmptyState from './EmptyState.vue';
-import KaderisasiKomponenEditor from './KaderisasiKomponenEditor.vue';
-import { FORMAL_PENGKADERAN } from '@/data/reference';
-import { kaderisasi } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 
-const { referensi } = kaderisasi;
-const prefix = useId();
-const field = (key) => `${prefix}-${key}`;
-const term = ref('');
-const open = ref(false);
+const props = defineProps({
+    materials: { type: Array, default: () => [] },
+    trainingTypes: { type: Array, default: () => [] },
+    canManage: { type: Boolean, default: false },
+});
+
+const formalTypes = computed(() => props.trainingTypes.filter((row) => row.type === 'FORMAL'));
+const modalOpen = ref(false);
 const editing = ref(null);
 const deleting = ref(null);
 const error = ref('');
-const summary = ref(null);
-const copyFrom = ref('');
-const form = reactive({});
-const rows = computed(() => referensi.daftarKatalog().filter((row) => `${row.kode} ${row.nama}`.toLowerCase().includes(term.value.trim().toLowerCase())));
+const form = reactive({ code: '', name: '', names_by_gender: { L: '', P: '' }, is_active: true, training_type_codes: [] });
 
 function openForm(row = null) {
     editing.value = row;
-    copyFrom.value = '';
+    form.code = row?.code ?? '';
+    form.name = row?.name ?? '';
+    form.names_by_gender = { L: row?.names_by_gender?.L ?? row?.name ?? '', P: row?.names_by_gender?.P ?? row?.name ?? '' };
+    form.is_active = row?.is_active ?? true;
+    form.training_type_codes = [...(row?.training_type_codes ?? [])];
     error.value = '';
-    Object.assign(form, {
-        kode: row?.kode ?? '', nama: row?.nama ?? '', description: row?.description ?? '',
-        nameByGender: { L: row?.nameByGender?.L ?? '', P: row?.nameByGender?.P ?? '' },
-        trainingCodes: row ? [...row.trainingCodes] : [],
-        active: row?.active ?? true, order: row?.order ?? 0,
-        components: row ? row.components.map((part) => ({ ...part })) : referensi.skemaJenjang('MAKESTA'),
+    modalOpen.value = true;
+}
+
+function toggleType(code) {
+    form.training_type_codes = form.training_type_codes.includes(code)
+        ? form.training_type_codes.filter((row) => row !== code)
+        : [...form.training_type_codes, code];
+}
+
+function submit() {
+    error.value = '';
+    const payload = {
+        code: form.code.trim(),
+        name: form.name.trim(),
+        names_by_gender: { L: form.names_by_gender.L.trim(), P: form.names_by_gender.P.trim() },
+        is_active: form.is_active,
+        training_type_codes: form.training_type_codes,
+    };
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => {
+            modalOpen.value = false;
+            showToast(editing.value ? 'Materi katalog diperbarui.' : 'Materi katalog ditambahkan.');
+        },
+        onError: (errors) => {
+            error.value = errors.code ?? errors.name ?? errors.training_type_codes ?? errors.names_by_gender?.L ?? errors.names_by_gender?.P ?? 'Materi gagal disimpan.';
+        },
+    };
+
+    if (editing.value) router.patch(`/dashboard/kaderisasi/pengaturan/materi/${editing.value.id}`, payload, options);
+    else router.post('/dashboard/kaderisasi/pengaturan/materi', payload, options);
+}
+
+function confirmDelete() {
+    if (!deleting.value) return;
+    router.delete(`/dashboard/kaderisasi/pengaturan/materi/${deleting.value.id}`, {
+        preserveScroll: true,
+        onSuccess: () => { deleting.value = null; showToast('Materi katalog dihapus.'); },
+        onError: () => { deleting.value = null; showToast('Materi tidak dapat dihapus.', 'error'); },
     });
-    open.value = true;
-}
-
-async function save() {
-    const result = referensi.simpanKatalog(form, editing.value?.id ?? null);
-    error.value = result.error ?? '';
-    if (result.error) {
-        await nextTick();
-        summary.value?.focus();
-        return;
-    }
-    open.value = false;
-    showToast('Materi katalog disimpan.');
-}
-
-function remove() {
-    const row = deleting.value;
-    if (!row) return;
-    const removed = referensi.hapusKatalog(row.id);
-    deleting.value = null;
-    showToast(removed ? 'Materi katalog dihapus.' : 'Materi yang sudah ditugaskan hanya dapat dinonaktifkan.', removed ? 'success' : 'error');
 }
 </script>
 
@@ -61,65 +75,94 @@ function remove() {
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold">Katalog Materi</h2>
-                <p class="mt-1 text-xs text-muted">Perubahan katalog tidak mengubah salinan materi yang sudah ditugaskan pada event.</p>
+                <p class="mt-1 text-xs text-muted">Materi dipakai lintas event. Skema penilaian diatur pada tab Penilaian.</p>
             </div>
-            <button type="button" class="btn-primary min-h-11" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Materi</button>
+            <button v-if="canManage" type="button" class="btn-secondary min-h-11" @click="openForm()">
+                <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Materi
+            </button>
         </div>
-        <input v-model="term" type="search" aria-label="Cari materi" placeholder="Cari nama atau kode…" class="input min-h-11 max-w-sm" />
-        <div v-if="rows.length" class="overflow-x-auto">
-            <table class="tbl min-w-[650px]">
-                <caption class="sr-only">Daftar materi katalog</caption>
-                <thead class="bg-elevated/70"><tr><th scope="col" class="th">Materi</th><th scope="col" class="th">Jenjang</th><th scope="col" class="th">Penugasan</th><th scope="col" class="th text-right">Aksi</th></tr></thead>
+        <p v-if="!canManage" class="rounded-xl bg-info-soft p-3 text-xs text-info">Akun ini hanya dapat melihat katalog.</p>
+
+        <div v-if="materials.length" class="overflow-x-auto">
+            <table class="tbl min-w-[760px]">
+                <caption class="sr-only">Katalog materi pengkaderan</caption>
+                <thead class="bg-elevated/70">
+                    <tr>
+                        <th scope="col" class="th">Kode</th>
+                        <th scope="col" class="th">Nama</th>
+                        <th scope="col" class="th">Jenis</th>
+                        <th scope="col" class="th">Status</th>
+                        <th scope="col" class="th text-right">Aksi</th>
+                    </tr>
+                </thead>
                 <tbody class="divide-y divide-line">
-                    <tr v-for="row in rows" :key="row.id">
-                        <td class="td"><p class="text-sm font-semibold">{{ row.nama }}</p><p class="text-[11px] text-muted">{{ row.kode }} · {{ row.active ? 'Aktif' : 'Nonaktif' }}</p></td>
-                        <td class="td max-w-xs text-xs text-muted">{{ row.trainingCodes.join(', ') }}</td>
-                        <td class="td font-mono text-xs">{{ referensi.countAssignments(row.id) }}</td>
-                        <td class="td"><div class="flex justify-end gap-1">
-                            <button type="button" class="icon-btn-sm h-11 w-11" :aria-label="`Ubah ${row.nama}`" title="Ubah materi" @click="openForm(row)"><i class="ph-light ph-pencil-simple" aria-hidden="true"></i></button>
-                            <button type="button" class="icon-btn-sm h-11 w-11 hover:text-danger" :disabled="referensi.countAssignments(row.id) > 0" :aria-label="`Hapus ${row.nama}`" :title="referensi.countAssignments(row.id) ? 'Sudah ditugaskan; nonaktifkan dari form ubah' : 'Hapus materi'" @click="deleting = row"><i class="ph-light ph-trash" aria-hidden="true"></i></button>
-                        </div></td>
+                    <tr v-for="row in materials" :key="row.id">
+                        <td class="td font-mono text-xs">{{ row.code }}</td>
+                        <td class="td">
+                            <p class="text-sm font-semibold">{{ row.name }}</p>
+                            <p class="text-[11px] text-muted">L: {{ row.names_by_gender?.L || row.name }} · P: {{ row.names_by_gender?.P || row.name }}</p>
+                        </td>
+                        <td class="td max-w-56 text-[11px]">{{ row.training_type_codes.join(', ') || '—' }}</td>
+                        <td class="td">
+                            <span :class="['badge', row.is_active ? 'bg-success-soft text-success' : 'border border-line bg-elevated text-muted']">{{ row.is_active ? 'Aktif' : 'Non-aktif' }}</span>
+                        </td>
+                        <td class="td">
+                            <div class="flex justify-end gap-1">
+                                <button v-if="canManage" type="button" class="icon-btn-sm h-11 w-11" :aria-label="`Ubah ${row.name}`" title="Ubah materi" @click="openForm(row)">
+                                    <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                </button>
+                                <button v-if="canManage" type="button" class="icon-btn-sm h-11 w-11 hover:text-danger" :aria-label="`Hapus ${row.name}`" title="Hapus materi" @click="deleting = row">
+                                    <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </td>
                     </tr>
                 </tbody>
             </table>
         </div>
-        <EmptyState v-else icon="ph-book-open" title="Materi tidak ditemukan" description="Ubah pencarian atau tambahkan materi ke katalog." />
-    </div>
+        <EmptyState v-else icon="ph-book-open" title="Katalog kosong" description="Tambahkan materi pertama untuk dipakai pada event." />
 
-    <BaseModal :open="open" :title="editing ? 'Ubah Materi Katalog' : 'Tambah Materi Katalog'" size="xl" @close="open = false">
-        <form class="space-y-4 p-5 sm:p-6" novalidate @submit.prevent="save">
-            <p v-if="error" ref="summary" tabindex="-1" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div><label :for="field('kode')" class="label">Kode <span class="text-danger">*</span></label><input :id="field('kode')" v-model.trim="form.kode" class="input min-h-11" maxlength="64" required /></div>
-                <div><label :for="field('nama')" class="label">Nama Materi <span class="text-danger">*</span></label><input :id="field('nama')" v-model.trim="form.nama" class="input min-h-11" maxlength="255" required /></div>
-                <div><label :for="field('name-l')" class="label">Nama untuk IPNU (opsional)</label><input :id="field('name-l')" v-model="form.nameByGender.L" class="input min-h-11" maxlength="255" /></div>
-                <div><label :for="field('name-p')" class="label">Nama untuk IPPNU (opsional)</label><input :id="field('name-p')" v-model="form.nameByGender.P" class="input min-h-11" maxlength="255" /></div>
-                <div class="sm:col-span-2"><label :for="field('description')" class="label">Deskripsi</label><textarea :id="field('description')" v-model="form.description" class="input min-h-19 py-2" rows="2"></textarea></div>
-                <div><label :for="field('order')" class="label">Urutan katalog <span class="text-danger">*</span></label><input :id="field('order')" v-model.number="form.order" type="number" min="0" step="1" class="input min-h-11" required /></div>
-                <label class="flex min-h-11 items-center gap-2 self-end rounded-lg border border-line px-3 text-xs"><input v-model="form.active" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" /> Aktif agar bisa ditugaskan</label>
-            </div>
-            <fieldset class="rounded-xl border border-line p-3">
-                <legend class="px-1 text-xs font-semibold">Jenjang tujuan <span class="text-danger">*</span></legend>
-                <div class="grid grid-cols-2 gap-x-2 sm:grid-cols-4">
-                    <label v-for="type in FORMAL_PENGKADERAN" :key="type.shortname" class="flex min-h-11 items-center gap-2 text-xs"><input v-model="form.trainingCodes" :value="type.shortname" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" /> {{ type.shortname }}</label>
-                </div>
-            </fieldset>
-            <div class="space-y-2">
-                <h3 class="text-sm font-semibold">Skema Penilaian</h3>
-                <div class="flex flex-wrap items-end gap-2">
-                    <div class="min-w-36 flex-1"><label :for="field('default')" class="label">Salin skema bawaan jenjang (opsional)</label>
-                        <select :id="field('default')" v-model="copyFrom" class="select min-h-11"><option value="">Pilih jenjang</option><option v-for="type in FORMAL_PENGKADERAN" :key="type.shortname" :value="type.shortname">{{ type.shortname }}</option></select>
+        <BaseModal :open="modalOpen" :title="editing ? 'Ubah Materi' : 'Tambah Materi'" subtitle="Nama dapat berbeda per gender. Pilih jenis pengkaderan yang memakai materi ini." size="lg" @close="modalOpen = false">
+            <form class="space-y-4 p-5" @submit.prevent="submit">
+                <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <div>
+                        <label for="katalog-kode" class="label">Kode <span class="text-danger">*</span></label>
+                        <input id="katalog-kode" v-model="form.code" class="input min-h-11 font-mono" maxlength="64" required />
                     </div>
-                    <button type="button" class="btn-secondary min-h-11" :disabled="!copyFrom" @click="form.components = referensi.skemaJenjang(copyFrom)">Salin ke form</button>
+                    <div class="sm:col-span-2">
+                        <label for="katalog-nama" class="label">Nama materi <span class="text-danger">*</span></label>
+                        <input id="katalog-nama" v-model="form.name" class="input min-h-11" maxlength="255" required />
+                    </div>
+                    <div>
+                        <label for="katalog-l" class="label">Nama (putra)</label>
+                        <input id="katalog-l" v-model="form.names_by_gender.L" class="input min-h-11" maxlength="255" />
+                    </div>
+                    <div>
+                        <label for="katalog-p" class="label">Nama (putri)</label>
+                        <input id="katalog-p" v-model="form.names_by_gender.P" class="input min-h-11" maxlength="255" />
+                    </div>
+                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-xs">
+                        <input v-model="form.is_active" type="checkbox" class="h-4 w-4 rounded border-line text-brand" />
+                        Aktif
+                    </label>
                 </div>
-                <KaderisasiKomponenEditor v-model="form.components" />
-            </div>
-            <div class="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-                <button type="button" class="btn-secondary min-h-11" @click="open = false">Batal</button>
-                <button type="submit" class="btn-primary min-h-11">Simpan Materi</button>
-            </div>
-        </form>
-    </BaseModal>
+                <fieldset>
+                    <legend class="label">Jenis pengkaderan <span class="text-danger">*</span></legend>
+                    <div class="grid gap-1.5 sm:grid-cols-2">
+                        <label v-for="type in formalTypes" :key="type.code" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 text-xs">
+                            <input :checked="form.training_type_codes.includes(type.code)" type="checkbox" class="h-4 w-4 rounded border-line text-brand" @change="toggleType(type.code)" />
+                            {{ type.code }}
+                        </label>
+                    </div>
+                </fieldset>
+                <div class="flex justify-end gap-2 border-t border-line pt-4">
+                    <button type="button" class="btn-secondary min-h-11" @click="modalOpen = false">Batal</button>
+                    <button type="submit" class="btn-primary min-h-11">{{ editing ? 'Simpan Materi' : 'Tambah Materi' }}</button>
+                </div>
+            </form>
+        </BaseModal>
 
-    <ConfirmModal :open="!!deleting" title="Hapus materi katalog?" :message="`Materi “${deleting?.nama ?? ''}” akan dihapus dari katalog.`" @close="deleting = null" @confirm="remove" />
+        <ConfirmModal :open="!!deleting" title="Hapus materi katalog?" :message="`Materi “${deleting?.name ?? ''}” akan dihapus. Materi yang sudah ditugaskan pada event tidak dapat dihapus.`" confirm-label="Hapus materi" @close="deleting = null" @confirm="confirmDelete" />
+    </div>
 </template>

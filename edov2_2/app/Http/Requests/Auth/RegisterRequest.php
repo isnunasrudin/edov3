@@ -62,6 +62,7 @@ class RegisterRequest extends FormRequest
             'gender' => ['required', Rule::in(array_keys(Member::GENDERS))],
             'password' => ['required', 'string', 'min:8', 'max:255'],
             'agreement' => ['accepted'],
+            'training_event_id' => ['nullable', 'string', 'max:26', 'exists:training_events,id'],
         ];
     }
 

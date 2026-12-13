@@ -106,6 +106,16 @@ class TrainingEvent extends Model
     }
 
     /**
+     * Tim pengkaderan (instruktur dan penanggung jawab).
+     *
+     * @return HasMany<TrainingStaff, $this>
+     */
+    public function staff(): HasMany
+    {
+        return $this->hasMany(TrainingStaff::class);
+    }
+
+    /**
      * Berkas administrasi event.
      *
      * @return HasMany<TrainingAttachment, $this>

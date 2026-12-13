@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { persuratan } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 import { TOKEN_NOMOR, TOKEN_SERTIFIKAT, TEMPLATE_SERTIFIKAT_DEFAULT, formatNomorSurat, templateNomorDefault, validasiTemplateNomor } from '@/utils/nomorSurat';
@@ -7,7 +7,13 @@ import { TOKEN_NOMOR, TOKEN_SERTIFIKAT, TEMPLATE_SERTIFIKAT_DEFAULT, formatNomor
 const props = defineProps({
     banom: { type: String, required: true },
     dokumen: { type: String, default: 'surat' },
+    // Aturan dari server; null berarti komponen memakai store prototipe.
+    rule: { type: Object, default: null },
+    canManage: { type: Boolean, default: true },
+    submitError: { type: String, default: '' },
 });
+const emit = defineEmits(['submit']);
+const serverMode = computed(() => props.rule !== null);
 const sertifikat = props.dokumen === 'sertifikat';
 const penomoran = sertifikat ? persuratan.penomoranSertifikat : persuratan.penomoran;
 const tokenTersedia = sertifikat ? TOKEN_SERTIFIKAT : TOKEN_NOMOR;
@@ -18,9 +24,22 @@ const contoh = sertifikat ? [
     { label: 'MAKESTA di C', kegiatan: 'MAKESTA', idKegiatan: 'EVT-3', urut: 3 },
     { label: 'LAKMUD di C', kegiatan: 'LAKMUD', idKegiatan: 'EVT-4', urut: 1 },
 ] : ['A', 'B', 'SK'].map((kode) => ({ label: `Kode ${kode}`, kode }));
-const form = reactive({ ...penomoran.aturanBanom(props.banom) });
+function formFromRule(rule) {
+    return {
+        template: rule?.number_format ?? formatAwal,
+        reset: rule?.reset_policy === 'TERM' ? 'periode' : 'tahun',
+        digit: rule?.minimum_digits ?? 3,
+        urutan: 'gabungan',
+    };
+}
+
+const form = reactive(serverMode.value ? formFromRule(props.rule) : { ...penomoran.aturanBanom(props.banom) });
 const input = ref(null);
 const error = ref('');
+
+watch(() => props.rule, (rule) => {
+    if (serverMode.value && rule) Object.assign(form, formFromRule(rule));
+});
 const masalahFormat = computed(() => validasiTemplateNomor(form.template.trim(), form.reset, props.dokumen));
 const token = (key) => `{${key}}`;
 const preview = computed(() => masalahFormat.value ? [] : contoh.map((row, i) => ({
@@ -46,6 +65,22 @@ function sisipkan(key) {
 }
 
 function submit() {
+    if (!props.canManage) return;
+
+    if (serverMode.value) {
+        error.value = masalahFormat.value;
+
+        if (masalahFormat.value) return;
+
+        emit('submit', {
+            number_format: form.template.trim(),
+            reset_policy: form.reset === 'periode' ? 'TERM' : 'YEAR',
+            minimum_digits: Number(form.digit),
+        });
+
+        return;
+    }
+
     const result = penomoran.simpanAturan(props.banom, form);
     error.value = result.error ?? '';
     if (!result.saved) return;
@@ -56,7 +91,7 @@ function submit() {
 
 <template>
     <form class="space-y-5 p-4 sm:p-5" novalidate @submit.prevent="submit" @input="error = ''">
-        <p v-if="error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
+        <p v-if="submitError || error" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs text-danger">{{ submitError || error }}</p>
         <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             <div class="min-w-0 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -64,15 +99,15 @@ function submit() {
                         <h3 class="text-sm font-bold">Struktur nomor {{ banom }}</h3>
                         <p class="mt-1 text-xs text-muted">Atur urutan komponen dan pemisah, misalnya tanda garis miring.</p>
                     </div>
-                    <button type="button" class="btn-ghost btn-sm" @click="form.template = formatAwal; error = ''">Kembalikan format awal</button>
+                    <button type="button" class="btn-ghost btn-sm" :disabled="!canManage" @click="form.template = formatAwal; error = ''">Kembalikan format awal</button>
                 </div>
                 <div>
                     <label for="template-nomor-surat" class="label">Format nomor {{ dokumen }}</label>
-                    <textarea id="template-nomor-surat" ref="input" v-model="form.template" rows="2" maxlength="160" required class="input h-auto py-2 font-mono"
+                    <textarea id="template-nomor-surat" ref="input" v-model="form.template" rows="2" maxlength="160" required :disabled="!canManage" class="input h-auto py-2 font-mono"
                         :aria-invalid="!!masalahFormat" aria-describedby="petunjuk-template"></textarea>
                     <p id="petunjuk-template" class="mt-1 text-xs" :class="masalahFormat ? 'text-danger' : 'text-muted'">{{ masalahFormat || 'Pilih komponen untuk menyisipkannya di posisi kursor.' }}</p>
                     <div class="mt-2 flex flex-wrap gap-1.5" aria-label="Komponen format nomor">
-                        <button v-for="(label, key) in tokenTersedia" :key="key" type="button" class="chip font-mono" :title="label"
+                        <button v-for="(label, key) in tokenTersedia" :key="key" type="button" :disabled="!canManage" class="chip font-mono" :title="label"
                             :aria-label="`Sisipkan ${token(key)}: ${label}`" @click="sisipkan(key)">{{ token(key) }}</button>
                     </div>
                     <p v-if="form.template.includes('{periode}')" class="mt-2 text-xs text-muted"><code>{periode}</code> memakai urutan kepengurusan {{ sertifikat ? `PC ${banom} Trenggalek` : 'penerbit' }} dari Detail Pimpinan → Periode. Contoh: ke-20 ditulis <code>XX</code>.</p>
@@ -92,14 +127,14 @@ function submit() {
                     </div>
                     <div>
                         <label for="mode-reset-surat" class="label">Mulai kembali dari 1</label>
-                        <select id="mode-reset-surat" v-model="form.reset" class="select">
+                        <select id="mode-reset-surat" v-model="form.reset" class="select" :disabled="!canManage">
                             <option value="tahun">Setiap tahun kalender</option>
                             <option value="periode">Setiap masa khidmat/bakti</option>
                         </select>
                     </div>
                     <div>
                         <label for="digit-nomor-surat" class="label">Digit minimum nomor urut</label>
-                        <select id="digit-nomor-surat" v-model="form.digit" class="select font-mono">
+                        <select id="digit-nomor-surat" v-model="form.digit" class="select font-mono" :disabled="!canManage">
                             <option v-for="digit in 6" :key="digit" :value="digit">{{ String(1).padStart(digit, '0') }} · {{ digit }} digit</option>
                         </select>
                     </div>
@@ -121,7 +156,7 @@ function submit() {
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <p class="text-xs text-muted">Perubahan berlaku untuk nomor berikutnya. Nomor yang sudah tercatat tidak ditulis ulang.</p>
-            <button type="submit" class="btn-primary min-h-10"><i class="ph-light ph-check" aria-hidden="true"></i> Simpan Aturan</button>
+            <button type="submit" class="btn-primary min-h-10" :disabled="!canManage"><i class="ph-light ph-check" aria-hidden="true"></i> Simpan Aturan</button>
         </div>
     </form>
 </template>

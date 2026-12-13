@@ -7,20 +7,39 @@ import PasswordField from '@/Components/PasswordField.vue';
 import { showToast } from '@/composables/useToast';
 import { usePageQuery } from '@/composables/usePageQuery';
 import { AGGREGATES } from '@/data/aggregates';
-import { kaderisasi } from '@/stores/dashboard';
-import { anggotaSaya } from '@/stores/sessionDemo';
-import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 import { formatLongDate, formatNumber } from '@/utils/format';
-import { judulKegiatan, registrationLabel, registrationOpen } from '@/utils/kaderisasi';
+import { judulKegiatan, registrationLabel } from '@/utils/kaderisasi';
 
 defineOptions({ layout: AuthLayout, inheritAttrs: false });
 
+const props = defineProps({
+    trainingEvent: { type: Object, default: null },
+});
+
 const { query } = usePageQuery();
 const trainingId = computed(() => query.value.get('t'));
-const event = computed(() => trainingId.value === null ? null : kaderisasi.programById(trainingId.value));
-const blocked = computed(() => trainingId.value !== null && !registrationOpen(event.value));
+function normalizeServerEvent(row) {
+    return {
+        id: row.id,
+        nama: row.code,
+        fullname: row.name,
+        tanggal: row.start_date,
+        lokasi: row.location,
+        pelaksana: row.organizers?.length ? row.organizers.join(' & ') : '—',
+        registrationFrom: row.registration_start_date,
+        registrationUntil: row.registration_end_date,
+        registrationForced: row.force_registration_open,
+    };
+}
+
+const event = computed(() => (props.trainingEvent === null ? null : normalizeServerEvent(props.trainingEvent)));
+
+const blocked = computed(() => trainingId.value !== null && props.trainingEvent?.registration_open !== true);
+
+function pelaksana(row) {
+    return row?.pelaksana ?? '—';
+}
 const loginHref = computed(() => trainingId.value === null ? '/login' : `/login?t=${encodeURIComponent(trainingId.value)}`);
-const registerAsSelfHref = computed(() => `${BAGIAN_PRIBADI.pengkaderan.href}?t=${encodeURIComponent(trainingId.value)}`);
 
 const form = reactive({
     name: '',
@@ -97,12 +116,13 @@ async function submit() {
         gender: form.gender,
         password: form.password,
         agreement: form.agreement ? 1 : 0,
+        training_event_id: trainingId.value,
     }, {
         onError: (serverErrors) => {
             for (const key of ['name', 'identifier', 'gender', 'password', 'agreement']) {
                 errors[key] = serverErrors[key] ?? '';
             }
-            errors.registration = serverErrors.identifier ?? '';
+            errors.registration = serverErrors.identifier ?? serverErrors.training_event_id ?? '';
 
             showSummary.value = true;
             nextTick(() => summaryEl.value?.focus());
@@ -170,13 +190,12 @@ onMounted(() => nameInput.value?.focus());
                     <div v-if="trainingId !== null" class="mb-5 space-y-2 rounded-xl border border-line bg-elevated p-4" aria-live="polite">
                         <template v-if="event">
                             <p class="text-sm font-semibold">{{ judulKegiatan(event) }}</p>
-                            <p class="text-xs text-muted">{{ kaderisasi.labelPelaksana(event) }} · {{ formatLongDate(event.tanggal) }}<span v-if="event.lokasi"> · {{ event.lokasi }}</span></p>
+                            <p class="text-xs text-muted">{{ pelaksana(event) }} · {{ formatLongDate(event.tanggal) }}<span v-if="event.lokasi"> · {{ event.lokasi }}</span></p>
                             <p :class="['text-xs font-semibold', blocked ? 'text-danger' : 'text-brand']">{{ registrationLabel(event) }}</p>
                             <p v-if="!blocked" class="text-[11px] text-muted">Pengajuan menunggu konfirmasi. Panitia menentukan klasifikasi dan ketersediaan kuota.</p>
                         </template>
-                        <p v-else class="text-sm font-semibold">Event tidak tersedia di sesi prototipe ini.</p>
+                        <p v-else class="text-sm font-semibold">Event pengkaderan tidak ditemukan.</p>
                         <Link v-if="blocked" href="/register" class="inline-flex min-h-11 items-center text-xs font-semibold text-brand underline">Buat akun tanpa event</Link>
-                        <Link v-else-if="anggotaSaya" :href="registerAsSelfHref" class="inline-flex min-h-11 items-center text-xs font-semibold text-brand underline">Lanjutkan sebagai {{ anggotaSaya.nama }} (Demo)</Link>
                     </div>
 
                     <form v-if="!blocked" class="space-y-4" :aria-busy="loading" novalidate @submit.prevent="submit">

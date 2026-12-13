@@ -68,6 +68,8 @@ function normalizeEvent(row) {
     };
 }
 
+const rows = computed(() => (props.events?.data ?? []).map(normalizeEvent));
+
 function resetFilters() {
     query.value = '';
     type.value = 'semua';

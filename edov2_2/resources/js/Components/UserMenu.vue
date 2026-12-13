@@ -1,9 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { kunjungiDenganSplash } from '@/utils/navigationSplash';
+import { batalkanSplashAktif, kunjungiDenganSplash, mulaiSplashRuang } from '@/utils/navigationSplash';
 import { showToast } from '@/composables/useToast';
-import { anggotaSaya, keluarDemo } from '@/stores/sessionDemo';
 import { initials } from '@/utils/format';
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
@@ -16,7 +15,7 @@ const root = ref(null);
 const authUser = computed(() => page.props.auth?.user ?? null);
 const konteks = computed(() => page.props.context ?? null);
 const pimpinanAktif = computed(() => (konteks.value?.units ?? []).find((unit) => unit.id === konteks.value?.active_organizational_unit_id) ?? null);
-const nama = computed(() => authUser.value?.name ?? anggotaSaya.value?.nama ?? 'Tamu');
+const nama = computed(() => authUser.value?.name ?? 'Tamu');
 const shortName = computed(() => nama.value.split(/\s+/).slice(0, 2).join(' '));
 
 const actions = computed(() => [
@@ -32,19 +31,20 @@ function run(action) {
     open.value = false;
 
     if (action.logout) {
-        keluarDemo();
         showToast('Sesi diakhiri.', 'info');
         router.post('/logout');
         return;
     }
 
-    if (action.danger) {
-        keluarDemo();
-        showToast('Anda keluar dari sesi demo.', 'info');
-    }
-
     if (action.mode) {
-        router.post('/dashboard/mode', { mode: action.mode });
+        mulaiSplashRuang(action.mode);
+
+        router.post('/dashboard/mode', { mode: action.mode }, {
+            showProgress: false,
+            onError: () => batalkanSplashAktif(),
+            onHttpException: () => batalkanSplashAktif(),
+            onNetworkError: () => batalkanSplashAktif(),
+        });
 
         return;
     }

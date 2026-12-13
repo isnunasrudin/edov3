@@ -187,7 +187,7 @@ function downloadKta() {
         </div>
 
         <div class="lg:sticky lg:top-24 lg:self-start">
-            <KtaPreview v-if="selected?.nia" v-reveal :member="selected" />
+            <KtaPreview v-if="selected?.nia" v-reveal :member="selected" :card="selected.card" />
             <EmptyState v-else class="card" icon="ph-identification-badge" title="Pratinjau tidak tersedia" description="Pilih anggota dengan NIA untuk melihat KTA." />
 
             <p v-if="selected?.card" class="mt-2 text-[11px] text-muted">Kartu versi {{ selected.card.version }} terbit {{ selected.card.issued_at }} · {{ selected.card.verification_code }}</p>

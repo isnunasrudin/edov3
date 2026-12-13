@@ -32,7 +32,6 @@ const titles = {
     '/dashboard/pimpinan': 'Manajemen Pimpinan',
     '/dashboard/kaderisasi': 'Kaderisasi',
     '/dashboard/kaderisasi/pengaturan': 'Pengaturan Pengkaderan',
-    '/dashboard/impersonate': 'Impersonate',
     '/dashboard/sinkronisasi': 'Sinkronisasi SISTA & Sirekan',
     '/dashboard/kta': 'Kartu Tanda Anggota',
     '/dashboard/jenis-jabatan': 'Jenis Jabatan',

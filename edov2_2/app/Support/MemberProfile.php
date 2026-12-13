@@ -2,11 +2,13 @@
 
 namespace App\Support;
 
+use App\Models\Address;
 use App\Models\CertificateNumber;
 use App\Models\LeadershipTerm;
 use App\Models\Member;
 use App\Models\MemberNumber;
 use App\Models\MembershipCard;
+use App\Models\MembershipCardRequest;
 use App\Models\PositionType;
 use App\Models\TrainingEnrollment;
 use Illuminate\Http\Request;
@@ -38,27 +40,96 @@ final class MemberProfile
         $certificates = CertificateNumber::query()->active()
             ->whereIn('enrollment_id', $trainings->pluck('id'))->get()->keyBy('enrollment_id');
 
+        $cardRequest = MembershipCardRequest::query()
+            ->where('member_id', $member->getKey())
+            ->where('status', MembershipCardRequest::STATUS_SUBMITTED)
+            ->latest('submitted_at')
+            ->first();
+
         $contacts = $member->contacts->keyBy('channel');
         $access = app(Access::class);
+
+        $completionFields = [
+            'name' => filled($member->name),
+            'gender' => filled($member->gender),
+            'birth_place' => filled($member->birth_place),
+            'birth_date' => $member->birth_date !== null,
+            'joined_year' => $member->joined_year !== null,
+            'address' => $member->address_id !== null,
+            'occupation' => filled($member->occupation),
+            'hobbies' => filled($member->hobbies),
+            'marital_status' => filled($member->marital_status),
+            'national_id' => $member->national_id_ciphertext !== null,
+            'email' => filled($contacts->get('email')?->normalized_value),
+            'telepon' => filled($contacts->get('telepon')?->normalized_value),
+            'whatsapp' => filled($contacts->get('whatsapp')?->normalized_value),
+            'education' => $member->educationRecords()->exists(),
+        ];
+        $completionTotal = count($completionFields);
+        $completionFilled = count(array_filter($completionFields));
+
+        $addresses = Address::query()
+            ->orderBy('name')
+            ->get(['id', 'parent_id', 'name', 'level']);
+        $addressById = $addresses->keyBy('id');
+        $addressLabels = [];
+
+        foreach ($addresses as $address) {
+            $path = [];
+            $node = $address;
+            $guard = 0;
+
+            while ($node !== null && $guard < 10) {
+                $path[] = $node->name;
+                $node = $node->parent_id === null ? null : $addressById->get($node->parent_id);
+                $guard++;
+            }
+
+            $addressLabels[$address->getKey()] = implode(' · ', array_reverse($path));
+        }
 
         return [
             'id' => $member->getKey(),
             'name' => $member->name,
             'gender' => $member->gender,
+            'photo_url' => $member->photo_file_id === null
+                ? null
+                : route('anggota.foto', ['member' => $member->getKey()]).'?v='.$member->photo_file_id,
+            'has_national_id' => $member->national_id_ciphertext !== null,
+            'national_id_last4' => NationalId::last4($member->national_id_ciphertext),
             'banom' => $member->gender === 'P' ? 'IPPNU' : 'IPNU',
             'birth_place' => $member->birth_place,
             'birth_date' => $member->birth_date?->toDateString(),
             'joined_year' => $member->joined_year,
             'address_id' => $member->address_id,
             'address' => $member->address?->name,
+            'address_level' => $member->address?->level,
+            'address_path' => $member->address_id === null ? null : ($addressLabels[$member->address_id] ?? $member->address?->name),
+            'neighborhood_unit_code' => $member->neighborhood_unit_code,
+            'community_unit_code' => $member->community_unit_code,
+            'hamlet' => $member->hamlet,
             'occupation' => $member->occupation,
             'hobbies' => $member->hobbies,
             'marital_status' => $member->marital_status,
             'nia' => $number?->number,
             'card' => $card === null ? null : [
+                'id' => $card->getKey(),
                 'version' => $card->version,
+                'status' => $card->status,
                 'verification_code' => $card->verification_code,
                 'issued_at' => $card->issued_at?->toDateString(),
+                'snapshot' => $card->display_snapshot,
+            ],
+            'card_request' => $cardRequest === null ? null : [
+                'id' => $cardRequest->getKey(),
+                'status' => $cardRequest->status,
+                'submitted_at' => $cardRequest->submitted_at?->toIso8601String(),
+            ],
+            'completion' => [
+                'percentage' => $completionTotal === 0 ? 0 : (int) round(($completionFilled / $completionTotal) * 100),
+                'filled' => $completionFilled,
+                'total' => $completionTotal,
+                'missing' => array_keys(array_filter($completionFields, fn (bool $filled): bool => ! $filled)),
             ],
             'is_self' => $member->user_id !== null && $member->user_id === $request->user()->getKey(),
             'can_manage' => $access->canManageMember($request->user(), $member),
@@ -91,14 +162,23 @@ final class MemberProfile
                 ])->all(),
             'options' => [
                 'terms' => LeadershipTerm::query()
-                    ->with('organizationalUnit:id,legacy_name')
+                    ->with('organizationalUnit:id,legacy_name,organization_code')
                     ->orderByDesc('start_date')
                     ->get(['id', 'organizational_unit_id', 'start_date', 'end_date', 'is_active'])
                     ->map(fn (LeadershipTerm $term): array => [
                         'id' => $term->getKey(),
                         'label' => ($term->organizationalUnit?->legacy_name ?? 'Pimpinan').' · '.$term->start_date?->format('Y').'–'.$term->end_date?->format('Y'),
+                        'organization_code' => $term->organizationalUnit?->organization_code,
                         'is_active' => (bool) $term->is_active,
                     ])->all(),
+                'addresses' => $addresses->map(fn (Address $address): array => [
+                    'id' => $address->getKey(),
+                    'parent_id' => $address->parent_id,
+                    'code' => $address->code,
+                    'name' => $address->name,
+                    'label' => $addressLabels[$address->getKey()] ?? $address->name,
+                    'level' => $address->level,
+                ])->values()->all(),
                 'positions' => PositionType::query()
                     ->where('is_active', true)
                     ->orderBy('sort_order')
@@ -114,8 +194,16 @@ final class MemberProfile
                 'event' => $enrollment->trainingEvent?->trainingType?->code,
                 'event_name' => $enrollment->trainingEvent?->trainingType?->name,
                 'start_date' => $enrollment->trainingEvent?->start_date?->toDateString(),
+                'location' => $enrollment->trainingEvent?->location,
                 'status' => $enrollment->status,
                 'certificate_number' => $certificates->get($enrollment->getKey())?->number,
+                'certificate_file' => $enrollment->certificate === null ? null : [
+                    'name' => $enrollment->certificate->original_name,
+                    'url' => route('kaderisasi.sertifikat.berkas.download', [
+                        $enrollment->training_event_id,
+                        $enrollment->getKey(),
+                    ]),
+                ],
             ])->all(),
         ];
     }

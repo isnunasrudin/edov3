@@ -94,7 +94,7 @@ function onKeydown(event) {
                 :aria-labelledby="titleId"
             >
                 <div
-                    class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
+                    class="absolute inset-0 bg-slate-950/60"
                     @click="$emit('close')"
                 ></div>
 

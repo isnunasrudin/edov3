@@ -9,7 +9,6 @@ use App\Http\Controllers\CertificateNumberController;
 use App\Http\Controllers\CertificateNumberingRuleController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardModeController;
-use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\KaderisasiSettingsController;
 use App\Http\Controllers\KtaController;
 use App\Http\Controllers\LetterArchiveController;
@@ -28,6 +27,7 @@ use App\Http\Controllers\OrganizationalUnitController;
 use App\Http\Controllers\PositionTypeController;
 use App\Http\Controllers\PribadiController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\TrainingEventController;
 use Illuminate\Http\Request;
@@ -62,6 +62,10 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
+Route::get('/foto-anggota/{member}', [MemberProfileController::class, 'photo'])
+    ->middleware('auth')
+    ->name('anggota.foto');
+
 // Dasbor — wajib login.
 Route::middleware('auth')->group(function () {
     // Konteks jabatan aktif (unit organisasi + periode/jabatan) di sesi login.
@@ -70,6 +74,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/dashboard/mode', [DashboardModeController::class, 'update'])->name('dashboard.mode');
+    Route::get('/dashboard/cari', [SearchController::class, 'index'])->name('dashboard.cari');
     // Pertahankan URL lama, termasuk tautan kembali dari kedua editor.
     Route::middleware('can:letters.view')->group(function () {
         Route::get('/dashboard/persuratan', [LetterArchiveController::class, 'index'])->name('persuratan');
@@ -122,8 +127,18 @@ Route::middleware('auth')->group(function () {
         Route::get('/profil', [PribadiController::class, 'profil'])->name('profil');
         Route::get('/pendidikan', [PribadiController::class, 'pendidikan'])->name('pendidikan');
         Route::get('/pengkaderan', [PribadiController::class, 'pengkaderan'])->name('pengkaderan');
+        Route::post('/pengkaderan/{event}/daftar', [PribadiController::class, 'daftarKegiatan'])->name('pengkaderan.daftar');
         Route::get('/keanggotaan', [PribadiController::class, 'keanggotaan'])->name('keanggotaan');
         Route::get('/kta', [PribadiController::class, 'kta'])->name('kta');
+        Route::post('/kta/pengajuan', [KtaController::class, 'storeRequest'])->name('kta.pengajuan.store');
+
+        Route::patch('/profil', [MemberProfileController::class, 'updateOwnBiodata'])->name('profil.update');
+        Route::patch('/kontak', [MemberProfileController::class, 'updateOwnContacts'])->name('kontak.update');
+        Route::post('/pendidikan', [MemberProfileController::class, 'storeOwnEducation'])->name('pendidikan.store');
+        Route::patch('/pendidikan/{education}', [MemberProfileController::class, 'updateOwnEducation'])->name('pendidikan.update');
+        Route::delete('/pendidikan/{education}', [MemberProfileController::class, 'destroyOwnEducation'])->name('pendidikan.destroy');
+        Route::post('/keanggotaan', [MemberProfileController::class, 'storeOwnMembershipRequest'])->name('keanggotaan.store');
+        Route::post('/foto', [MemberProfileController::class, 'updateOwnPhoto'])->name('foto.update');
     });
     Route::get('/dashboard/profil', function (Request $request) {
         $training = $request->query('t');
@@ -181,7 +196,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/kaderisasi/{event}/predikat', [TrainingEventController::class, 'storeBand'])->middleware('can:events.manage')->name('kaderisasi.predikat.store');
     Route::patch('/dashboard/kaderisasi/{event}/predikat/{band}', [TrainingEventController::class, 'updateBand'])->middleware('can:events.manage')->name('kaderisasi.predikat.band.update');
     Route::delete('/dashboard/kaderisasi/{event}/predikat/{band}', [TrainingEventController::class, 'destroyBand'])->middleware('can:events.manage')->name('kaderisasi.predikat.band.destroy');
-    Route::get('/dashboard/impersonate', [ImpersonateController::class, 'index'])->name('impersonate');
     Route::get('/dashboard/sinkronisasi', [SyncController::class, 'index'])->name('sinkronisasi');
     Route::get('/dashboard/kta', [KtaController::class, 'index'])->name('kta');
     Route::post('/dashboard/kta/{member}/kartu', [KtaController::class, 'storeCard'])->name('kta.kartu.store');

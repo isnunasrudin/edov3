@@ -2,19 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Address;
+use App\Models\LeadershipTerm;
 use App\Models\Member;
 use App\Models\MemberContact;
 use App\Models\MemberEducationRecord;
 use App\Models\Membership;
+use App\Models\PositionType;
+use App\Models\StoredFile;
 use App\Support\Access;
 use App\Support\Contact;
 use App\Support\MemberProfile;
+use App\Support\NationalId;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MemberProfileController extends Controller
 {
@@ -34,6 +41,169 @@ class MemberProfileController extends Controller
     }
 
     /**
+     * Perbarui biodata milik akun yang sedang login.
+     */
+    public function updateOwnBiodata(Request $request): RedirectResponse
+    {
+        return $this->updateBiodata($request, $this->ownMember($request));
+    }
+
+    /**
+     * Simpan kontak milik akun yang sedang login.
+     */
+    public function updateOwnContacts(Request $request): RedirectResponse
+    {
+        return $this->updateContacts($request, $this->ownMember($request));
+    }
+
+    /**
+     * Tambah pendidikan milik akun yang sedang login.
+     */
+    public function storeOwnEducation(Request $request): RedirectResponse
+    {
+        return $this->storeEducation($request, $this->ownMember($request));
+    }
+
+    /**
+     * Ubah pendidikan milik akun yang sedang login.
+     */
+    public function updateOwnEducation(Request $request, MemberEducationRecord $education): RedirectResponse
+    {
+        return $this->updateEducation($request, $this->ownMember($request), $education);
+    }
+
+    /**
+     * Hapus pendidikan milik akun yang sedang login.
+     */
+    public function destroyOwnEducation(Request $request, MemberEducationRecord $education): RedirectResponse
+    {
+        return $this->destroyEducation($request, $this->ownMember($request), $education);
+    }
+
+    /**
+     * Ajukan keanggotaan baru untuk akun yang sedang login.
+     */
+    public function storeOwnMembershipRequest(Request $request): RedirectResponse
+    {
+        $member = $this->ownMember($request);
+
+        $data = $request->validate([
+            'leadership_term_id' => ['required', 'string', 'max:26', 'exists:leadership_terms,id'],
+            'position_type_id' => ['required', 'string', 'max:26', 'exists:position_types,id'],
+        ]);
+
+        $term = LeadershipTerm::query()
+            ->with('organizationalUnit:id,organization_code')
+            ->find($data['leadership_term_id']);
+
+        $position = PositionType::query()
+            ->where('is_active', true)
+            ->find($data['position_type_id']);
+
+        if ($term === null || ! $term->is_active || $position === null) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => 'Periode atau jabatan yang dipilih tidak tersedia.',
+            ]);
+        }
+
+        if ($position->organization_code !== $term->organizationalUnit?->organization_code) {
+            throw ValidationException::withMessages([
+                'position_type_id' => 'Jabatan tidak sesuai dengan organisasi pimpinan yang dipilih.',
+            ]);
+        }
+
+        $exists = Membership::query()
+            ->where('leadership_term_id', $term->getKey())
+            ->where('member_id', $member->getKey())
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => 'Anda sudah memiliki rekam keanggotaan pada periode ini.',
+            ]);
+        }
+
+        Membership::query()->create([
+            'leadership_term_id' => $term->getKey(),
+            'member_id' => $member->getKey(),
+            'position_type_id' => $position->getKey(),
+            'status' => 'SUBMITTED',
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Profil anggota milik akun yang sedang login.
+     */
+    private function ownMember(Request $request): Member
+    {
+        $member = $request->user()->member;
+
+        abort_if($member === null, 404, 'This account has no member profile.');
+
+        return $member;
+    }
+
+    /**
+     * Unggah atau ganti foto profil milik akun yang login.
+     */
+    public function updateOwnPhoto(Request $request): RedirectResponse
+    {
+        $member = $this->ownMember($request);
+
+        $request->validate([
+            'photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $upload = $request->file('photo');
+        $disk = (string) config('filesystems.attachments_disk', 'local');
+        $path = Storage::disk($disk)->putFile('members/'.$member->getKey(), $upload);
+
+        $stored = StoredFile::query()->create([
+            'uploader_user_id' => $request->user()->getKey(),
+            'disk' => $disk,
+            'storage_key' => $path,
+            'original_name' => $upload->getClientOriginalName(),
+            'mime' => $upload->getClientMimeType() ?? 'image/webp',
+            'size_bytes' => $upload->getSize() ?? 0,
+            'checksum' => hash_file('sha256', $upload->getRealPath()),
+            'visibility' => 'private',
+        ]);
+
+        $old = $member->photo;
+        $member->update(['photo_file_id' => $stored->getKey()]);
+
+        if ($old !== null && ! Member::query()->where('photo_file_id', $old->getKey())->exists()) {
+            Storage::disk($old->disk)->delete($old->storage_key);
+            $old->delete();
+        }
+
+        return back();
+    }
+
+    /**
+     * Tampilkan foto anggota kepada pemilik akun atau pengelola.
+     */
+    public function photo(Request $request, Member $member): StreamedResponse
+    {
+        $user = $request->user();
+        $isSelf = $member->user_id !== null && $member->user_id === $user->getKey();
+
+        abort_unless($isSelf || app(Access::class)->canManageMember($user, $member), 403);
+
+        $file = $member->photo;
+
+        abort_if($file === null, 404);
+        abort_unless(Storage::disk($file->disk)->exists($file->storage_key), 404);
+
+        return Storage::disk($file->disk)->response($file->storage_key, $file->original_name, [
+            'Content-Type' => $file->mime,
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
+    }
+
+    /**
      * Perbarui biodata anggota.
      */
     public function updateBiodata(Request $request, Member $member): RedirectResponse
@@ -43,14 +213,53 @@ class MemberProfileController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'gender' => ['required', Rule::in(array_keys(Member::GENDERS))],
+            'national_id' => ['nullable', 'string', 'regex:/^\d{16}$/'],
             'birth_place' => ['nullable', 'string', 'max:100'],
             'birth_date' => ['nullable', 'date_format:Y-m-d'],
             'joined_year' => ['nullable', 'integer', 'min:1954', 'max:'.now()->year],
             'address_id' => ['nullable', 'string', 'max:26', 'exists:addresses,id'],
+            'neighborhood_unit_code' => ['nullable', 'string', 'max:10'],
+            'community_unit_code' => ['nullable', 'string', 'max:10'],
+            'hamlet' => ['nullable', 'string', 'max:100'],
             'occupation' => ['nullable', 'string', 'max:100'],
             'hobbies' => ['nullable', 'string', 'max:150'],
             'marital_status' => ['nullable', 'string', 'max:30'],
         ]);
+
+        $addressId = $data['address_id'] ?? null;
+
+        if ($addressId !== null && $addressId !== $member->address_id) {
+            $isVillage = Address::query()
+                ->whereKey($addressId)
+                ->where('level', 'desa')
+                ->exists();
+
+            if (! $isVillage) {
+                throw ValidationException::withMessages([
+                    'address_id' => 'Domisili harus berupa desa/kelurahan.',
+                ]);
+            }
+        }
+
+        $nationalId = NationalId::normalize($data['national_id'] ?? null);
+        unset($data['national_id']);
+
+        if ($nationalId !== null) {
+            $hash = NationalId::hash($nationalId);
+            $conflict = Member::query()
+                ->where('national_id_lookup_hash', $hash)
+                ->whereKeyNot($member->getKey())
+                ->exists();
+
+            if ($conflict) {
+                throw ValidationException::withMessages([
+                    'national_id' => 'NIK sudah dipakai anggota lain.',
+                ]);
+            }
+
+            $data['national_id_ciphertext'] = NationalId::encrypt($nationalId);
+            $data['national_id_lookup_hash'] = $hash;
+        }
 
         $hasIdentity = $member->memberships()->exists() || $member->numbers()->exists();
 

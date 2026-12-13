@@ -109,6 +109,7 @@ class KtaController extends Controller
                         'status' => $card->status,
                         'verification_code' => $card->verification_code,
                         'issued_at' => $card->issued_at?->toDateString(),
+                        'snapshot' => $card->display_snapshot,
                     ],
                     'pending_request' => $pending->has($member->getKey()),
                     'is_self' => $myMember !== null && $myMember->getKey() === $member->getKey(),

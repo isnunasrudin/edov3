@@ -59,7 +59,7 @@ function exportOverview() {
         </template>
     </PageHeader>
 
-    <div class="mt-4 max-w-md">
+    <div class="mt-4">
         <KonteksPimpinan />
     </div>
 

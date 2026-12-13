@@ -1,17 +1,27 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import OrgBadge from './OrgBadge.vue';
 import StatusBadge from './StatusBadge.vue';
 import KtaPreview from './KtaPreview.vue';
 import BaseModal from './BaseModal.vue';
+import PendidikanFormFields from './PendidikanFormFields.vue';
+import ProfilFormFields from './ProfilFormFields.vue';
+import ProfilEditorTabs from './ProfilEditorTabs.vue';
+import PhotoPickerModal from './PhotoPickerModal.vue';
+import KeanggotaanRequestFormFields from './KeanggotaanRequestFormFields.vue';
+import KeanggotaanAdminFormFields from './KeanggotaanAdminFormFields.vue';
 import { showToast } from '@/composables/useToast';
 import { formatDate, initials } from '@/utils/format';
 import { labelStatusPeserta } from '@/utils/kaderisasi';
 
-const props = defineProps({ profile: { type: Object, required: true } });
+const props = defineProps({
+    profile: { type: Object, required: true },
+    section: { type: String, default: null },
+});
 
-const tab = ref('biodata');
+const SECTION_TABS = { profil: 'biodata', pendidikan: 'pendidikan', keanggotaan: 'keanggotaan' };
+const tab = ref(SECTION_TABS[props.section] ?? props.section ?? 'biodata');
 const tabs = [
     { key: 'biodata', label: 'Biodata' },
     { key: 'pendidikan', label: 'Pendidikan' },
@@ -21,7 +31,28 @@ const tabs = [
 ];
 
 const canEdit = computed(() => props.profile.can_manage || props.profile.is_self);
-const member = computed(() => ({ nama: props.profile.name, nia: props.profile.nia, banom: props.profile.banom, kecamatan: null }));
+const personal = computed(() => Boolean(props.section) && props.profile.is_self);
+const photoOpen = ref(false);
+
+function uploadPhoto(file) {
+    router.post('/dashboard/pribadi/foto', { photo: file }, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            photoOpen.value = false;
+            showToast('Foto profil diperbarui.');
+        },
+        onError: (errors) => showToast(errors.photo ?? 'Foto gagal diunggah.', 'error'),
+    });
+}
+const basePath = computed(() => personal.value ? '/dashboard/pribadi' : `/dashboard/anggota/${props.profile.id}`);
+const member = computed(() => ({
+    nama: props.profile.name,
+    nia: props.profile.nia,
+    banom: props.profile.banom,
+    domisili: props.profile.address_path ?? props.profile.address,
+    kecamatan: null,
+}));
 
 const biodata = computed(() => [
     ['Nama lengkap', props.profile.name],
@@ -29,10 +60,13 @@ const biodata = computed(() => [
     ['Tempat lahir', props.profile.birth_place ?? '—'],
     ['Tanggal lahir', props.profile.birth_date ? formatDate(props.profile.birth_date) : '—'],
     ['Tahun masuk', props.profile.joined_year ?? '—'],
-    ['Domisili', props.profile.address ?? '—'],
+    ['Domisili', props.profile.address_path ?? props.profile.address ?? '—'],
+    ['RT / RW', [props.profile.neighborhood_unit_code, props.profile.community_unit_code].filter(Boolean).join(' / ') || '—'],
+    ['Dusun', props.profile.hamlet ?? '—'],
     ['Pekerjaan', props.profile.occupation ?? '—'],
     ['Hobi', props.profile.hobbies ?? '—'],
     ['Status pernikahan', props.profile.marital_status ?? '—'],
+    ['NIK', props.profile.has_national_id ? `••••••••••••${props.profile.national_id_last4 ?? ''}` : '—'],
     ['NIA', props.profile.nia ?? 'Belum ada'],
 ]);
 
@@ -40,26 +74,14 @@ const profileOpen = ref(false);
 const contactOpen = ref(false);
 const profileError = ref('');
 const contactError = ref('');
-const profileForm = reactive({});
-const contactForm = reactive({ email: '', telepon: '', whatsapp: '' });
 
 function openProfile() {
-    Object.assign(profileForm, {
-        name: props.profile.name,
-        gender: props.profile.gender,
-        birth_place: props.profile.birth_place ?? '',
-        birth_date: props.profile.birth_date ?? '',
-        joined_year: props.profile.joined_year ?? '',
-        occupation: props.profile.occupation ?? '',
-        hobbies: props.profile.hobbies ?? '',
-        marital_status: props.profile.marital_status ?? '',
-    });
     profileError.value = '';
     profileOpen.value = true;
 }
 
-function saveProfile() {
-    router.patch(`/dashboard/anggota/${props.profile.id}/biodata`, profileForm, {
+function saveProfile(payload) {
+    router.patch(personal.value ? '/dashboard/pribadi/profil' : `/dashboard/anggota/${props.profile.id}/biodata`, payload, {
         preserveScroll: true,
         onSuccess: () => { profileOpen.value = false; showToast('Biodata disimpan.'); },
         onError: (errors) => { profileError.value = errors.name ?? errors.gender ?? 'Biodata gagal disimpan.'; },
@@ -67,13 +89,12 @@ function saveProfile() {
 }
 
 function openContact() {
-    Object.assign(contactForm, props.profile.contacts ?? { email: '', telepon: '', whatsapp: '' });
     contactError.value = '';
     contactOpen.value = true;
 }
 
-function saveContact() {
-    router.patch(`/dashboard/anggota/${props.profile.id}/kontak`, contactForm, {
+function saveContact(payload) {
+    router.patch(personal.value ? '/dashboard/pribadi/kontak' : `/dashboard/anggota/${props.profile.id}/kontak`, payload, {
         preserveScroll: true,
         onSuccess: () => { contactOpen.value = false; showToast('Kontak disimpan.'); },
         onError: (errors) => { contactError.value = errors.email ?? errors.telepon ?? errors.whatsapp ?? 'Kontak gagal disimpan.'; },
@@ -83,61 +104,63 @@ function saveContact() {
 const educationOpen = ref(false);
 const educationEditing = ref(null);
 const educationError = ref('');
-const educationForm = reactive({ level: 'S1', institution_name: '', field_of_study: '', start_year: '', end_year: '', status: 'Lulus' });
-const LEVELS = ['SD', 'SLTP', 'SLTA', 'D1', 'D2', 'D3', 'D4', 'S1', 'S2', 'S3', 'Pesantren'];
 
 function openEducation(row = null) {
     educationEditing.value = row;
-    Object.assign(educationForm, {
-        level: row?.level ?? 'S1',
-        institution_name: row?.institution_name ?? '',
-        field_of_study: row?.field_of_study ?? '',
-        start_year: row?.start_year ?? '',
-        end_year: row?.end_year ?? '',
-        status: row?.status ?? 'Lulus',
-    });
     educationError.value = '';
     educationOpen.value = true;
 }
 
-function saveEducation() {
+function saveEducation(payload) {
     const url = educationEditing.value
-        ? `/dashboard/anggota/${props.profile.id}/pendidikan/${educationEditing.value.id}`
-        : `/dashboard/anggota/${props.profile.id}/pendidikan`;
+        ? `${basePath.value}/pendidikan/${educationEditing.value.id}`
+        : `${basePath.value}/pendidikan`;
     const options = {
         preserveScroll: true,
         onSuccess: () => { educationOpen.value = false; showToast('Riwayat pendidikan disimpan.'); },
         onError: (errors) => { educationError.value = errors.level ?? errors.institution_name ?? 'Pendidikan gagal disimpan.'; },
     };
 
-    educationEditing.value ? router.patch(url, educationForm, options) : router.post(url, educationForm, options);
+    educationEditing.value ? router.patch(url, payload, options) : router.post(url, payload, options);
 }
 
 function deleteEducation(row) {
-    router.delete(`/dashboard/anggota/${props.profile.id}/pendidikan/${row.id}`, {
+    router.delete(`${basePath.value}/pendidikan/${row.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Riwayat pendidikan dihapus.'),
         onError: () => showToast('Pendidikan gagal dihapus.', 'error'),
     });
 }
 
+const hasActiveTerms = computed(() => (props.profile.options.terms ?? []).some((term) => term.is_active));
+
 const membershipOpen = ref(false);
 const membershipEditing = ref(null);
 const membershipError = ref('');
-const membershipForm = reactive({ leadership_term_id: '', position_type_id: '', status: 'OK' });
+
+const requestOpen = ref(false);
+const requestError = ref('');
+
+function openRequest() {
+    requestError.value = '';
+    requestOpen.value = true;
+}
+
+function saveRequest(payload) {
+    router.post('/dashboard/pribadi/keanggotaan', payload, {
+        preserveScroll: true,
+        onSuccess: () => { requestOpen.value = false; showToast('Pengajuan keanggotaan dikirim.'); },
+        onError: (errors) => { requestError.value = errors.leadership_term_id ?? errors.position_type_id ?? 'Pengajuan gagal dikirim.'; },
+    });
+}
 
 function openMembership(row = null) {
     membershipEditing.value = row;
-    Object.assign(membershipForm, {
-        leadership_term_id: row?.leadership_term_id ?? (props.profile.options.terms[0]?.id ?? ''),
-        position_type_id: row?.position_type_id ?? (props.profile.options.positions[0]?.id ?? ''),
-        status: row?.status ?? 'OK',
-    });
     membershipError.value = '';
     membershipOpen.value = true;
 }
 
-function saveMembership() {
+function saveMembership(payload) {
     const url = membershipEditing.value
         ? `/dashboard/anggota/${props.profile.id}/keanggotaan/${membershipEditing.value.id}`
         : `/dashboard/anggota/${props.profile.id}/keanggotaan`;
@@ -147,7 +170,7 @@ function saveMembership() {
         onError: (errors) => { membershipError.value = errors.leadership_term_id ?? errors.position_type_id ?? 'Keanggotaan gagal disimpan.'; },
     };
 
-    membershipEditing.value ? router.patch(url, membershipForm, options) : router.post(url, membershipForm, options);
+    membershipEditing.value ? router.patch(url, payload, options) : router.post(url, payload, options);
 }
 
 function deleteMembership(row) {
@@ -185,14 +208,17 @@ function issueCard() {
 
 <template>
     <div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="!section" class="flex flex-wrap items-center gap-2">
             <Link href="/dashboard/anggota" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
             <span class="text-xs text-muted">Detail anggota</span>
         </div>
 
         <section class="card cover-gradient mt-4 overflow-hidden p-6 text-white sm:p-8">
             <div class="flex flex-wrap items-center gap-4">
-                <span class="grid size-16 shrink-0 place-items-center rounded-2xl bg-white/10 text-xl font-bold ring-1 ring-white/15" aria-hidden="true">{{ initials(profile.name) }}</span>
+                <span class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/10 text-xl font-bold ring-1 ring-white/15" aria-hidden="true">
+                    <img v-if="profile.photo_url" :src="profile.photo_url" alt="" class="h-full w-full object-cover" />
+                    <template v-else>{{ initials(profile.name) }}</template>
+                </span>
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         <OrgBadge :org="profile.banom" />
@@ -200,8 +226,11 @@ function issueCard() {
                         <span v-else class="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold">Belum ada NIA</span>
                     </div>
                     <h1 class="mt-2 break-words text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">{{ profile.name }}</h1>
-                    <p class="mt-1 text-xs text-white/75">{{ profile.address ?? 'Domisili belum diisi' }}{{ profile.joined_year ? ` · Bergabung ${profile.joined_year}` : '' }}</p>
+                    <p class="mt-1 text-xs text-white/75">{{ profile.address_path ?? profile.address ?? 'Domisili belum diisi' }}{{ profile.joined_year ? ` · Bergabung ${profile.joined_year}` : '' }}</p>
                 </div>
+                <button v-if="section === 'profil'" type="button" class="btn-secondary btn-sm min-h-10" @click="photoOpen = true">
+                    <i class="ph-light ph-camera" aria-hidden="true"></i> Ganti Foto
+                </button>
             </div>
         </section>
 
@@ -211,11 +240,13 @@ function issueCard() {
                 <button v-else type="button" class="btn-secondary min-h-11" @click="revokeNia"><i class="ph-light ph-x-circle" aria-hidden="true"></i> Cabut NIA</button>
                 <button v-if="profile.nia" type="button" class="btn-secondary min-h-11" @click="issueCard"><i class="ph-light ph-identification-card" aria-hidden="true"></i> Terbitkan Kartu</button>
             </template>
-            <Link :href="`/dashboard/kta?anggota=${profile.id}`" class="btn-secondary min-h-11"><i class="ph-light ph-identification-badge" aria-hidden="true"></i> Layanan KTA</Link>
+            <Link v-if="!section" :href="`/dashboard/kta?anggota=${profile.id}`" class="btn-secondary min-h-11"><i class="ph-light ph-identification-badge" aria-hidden="true"></i> Layanan KTA</Link>
         </div>
 
-        <div class="card mt-4 overflow-hidden">
-            <div class="flex flex-wrap gap-1 border-b border-line px-3 py-2">
+        <ProfilEditorTabs v-if="section === 'profil'" :profile="profile" class="mt-4" />
+
+        <div v-else class="card mt-4 overflow-hidden">
+            <div v-if="!section" class="flex flex-wrap gap-1 border-b border-line px-3 py-2">
                 <button v-for="item in tabs" :key="item.key" :class="['rounded-lg px-3 py-2 text-xs font-semibold transition', tab === item.key ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-elevated']" :aria-pressed="tab === item.key" @click="tab = item.key">{{ item.label }}</button>
             </div>
             <div class="p-4 sm:p-6">
@@ -263,6 +294,7 @@ function issueCard() {
 
                 <div v-else-if="tab === 'keanggotaan'">
                     <div v-if="profile.can_manage" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" @click="openMembership()">Tambah Keanggotaan</button></div>
+                    <div v-else-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" :disabled="!hasActiveTerms" @click="openRequest">Ajukan Keanggotaan</button></div>
                     <div v-if="profile.memberships.length" class="overflow-x-auto">
                         <table class="tbl min-w-[620px]">
                             <thead class="bg-elevated/70"><tr><th class="th">Pimpinan</th><th class="th">Jabatan</th><th class="th">Periode</th><th class="th">Status</th><th v-if="profile.can_manage" class="th text-right">Aksi</th></tr></thead>
@@ -304,7 +336,7 @@ function issueCard() {
 
                 <div v-else-if="tab === 'kta'">
                     <template v-if="profile.nia">
-                        <KtaPreview class="max-w-lg" :member="member" />
+                        <KtaPreview class="max-w-lg" :member="member" :card="profile.card" />
                         <p v-if="profile.card" class="mt-2 text-xs text-muted">Kartu versi {{ profile.card.version }} terbit {{ profile.card.issued_at }} · {{ profile.card.verification_code }}</p>
                     </template>
                     <p v-else class="text-xs text-muted">KTA tersedia setelah NIA diterbitkan.</p>
@@ -313,55 +345,25 @@ function issueCard() {
         </div>
 
         <BaseModal :open="profileOpen" title="Edit Biodata" subtitle="Perubahan disimpan ke profil anggota." size="lg" @close="profileOpen = false">
-            <form class="space-y-4 p-5" @submit.prevent="saveProfile">
-                <p v-if="profileError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ profileError }}</p>
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="profileForm.name" class="input min-h-11" maxlength="100" required /></div>
-                    <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="profileForm.gender" class="select min-h-11"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
-                    <div><label for="biodata-lahir" class="label">Tempat lahir</label><input id="biodata-lahir" v-model="profileForm.birth_place" class="input min-h-11" /></div>
-                    <div><label for="biodata-tanggal" class="label">Tanggal lahir</label><input id="biodata-tanggal" v-model="profileForm.birth_date" type="date" class="input min-h-11" /></div>
-                    <div><label for="biodata-tahun" class="label">Tahun masuk</label><input id="biodata-tahun" v-model="profileForm.joined_year" type="number" min="1954" class="input min-h-11" /></div>
-                    <div><label for="biodata-pekerjaan" class="label">Pekerjaan</label><input id="biodata-pekerjaan" v-model="profileForm.occupation" class="input min-h-11" /></div>
-                    <div><label for="biodata-hobi" class="label">Hobi</label><input id="biodata-hobi" v-model="profileForm.hobbies" class="input min-h-11" /></div>
-                    <div><label for="biodata-nikah" class="label">Status pernikahan</label><select id="biodata-nikah" v-model="profileForm.marital_status" class="select min-h-11"><option value="">—</option><option value="belum_menikah">Belum menikah</option><option value="menikah">Menikah</option></select></div>
-                </div>
-                <div class="flex justify-end gap-2 border-t border-line pt-4"><button type="button" class="btn-secondary min-h-11" @click="profileOpen = false">Batal</button><button type="submit" class="btn-primary min-h-11">Simpan Biodata</button></div>
-            </form>
+            <ProfilFormFields v-if="profileOpen" type="biodata" :profile="profile" :error="profileError" @submit="saveProfile" @cancel="profileOpen = false" />
         </BaseModal>
 
         <BaseModal :open="contactOpen" title="Edit Kontak" @close="contactOpen = false">
-            <form class="space-y-4 p-5" @submit.prevent="saveContact">
-                <p v-if="contactError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ contactError }}</p>
-                <div><label for="kontak-email" class="label">Email</label><input id="kontak-email" v-model="contactForm.email" type="email" class="input min-h-11" /></div>
-                <div><label for="kontak-telepon" class="label">Telepon</label><input id="kontak-telepon" v-model="contactForm.telepon" class="input min-h-11" /></div>
-                <div><label for="kontak-wa" class="label">WhatsApp</label><input id="kontak-wa" v-model="contactForm.whatsapp" class="input min-h-11" /></div>
-                <div class="flex justify-end gap-2 border-t border-line pt-4"><button type="button" class="btn-secondary min-h-11" @click="contactOpen = false">Batal</button><button type="submit" class="btn-primary min-h-11">Simpan Kontak</button></div>
-            </form>
+            <ProfilFormFields v-if="contactOpen" type="kontak" :profile="profile" :error="contactError" @submit="saveContact" @cancel="contactOpen = false" />
         </BaseModal>
 
         <BaseModal :open="educationOpen" :title="educationEditing ? 'Ubah Pendidikan' : 'Tambah Pendidikan'" @close="educationOpen = false">
-            <form class="space-y-4 p-5" @submit.prevent="saveEducation">
-                <p v-if="educationError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ educationError }}</p>
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <div><label for="edu-level" class="label">Jenjang</label><select id="edu-level" v-model="educationForm.level" class="select min-h-11"><option v-for="level in LEVELS" :key="level" :value="level">{{ level }}</option></select></div>
-                    <div><label for="edu-nama" class="label">Institusi <span class="text-danger">*</span></label><input id="edu-nama" v-model="educationForm.institution_name" class="input min-h-11" maxlength="150" required /></div>
-                    <div><label for="edu-jurusan" class="label">Jurusan</label><input id="edu-jurusan" v-model="educationForm.field_of_study" class="input min-h-11" /></div>
-                    <div><label for="edu-status" class="label">Status</label><input id="edu-status" v-model="educationForm.status" class="input min-h-11" /></div>
-                    <div><label for="edu-mulai" class="label">Tahun mulai</label><input id="edu-mulai" v-model="educationForm.start_year" type="number" class="input min-h-11" /></div>
-                    <div><label for="edu-selesai" class="label">Tahun selesai</label><input id="edu-selesai" v-model="educationForm.end_year" type="number" class="input min-h-11" /></div>
-                </div>
-                <div class="flex justify-end gap-2 border-t border-line pt-4"><button type="button" class="btn-secondary min-h-11" @click="educationOpen = false">Batal</button><button type="submit" class="btn-primary min-h-11">Simpan</button></div>
-            </form>
+            <PendidikanFormFields v-if="educationOpen" :row="educationEditing" :error="educationError" @submit="saveEducation" @cancel="educationOpen = false" />
+        </BaseModal>
+
+        <BaseModal :open="requestOpen" title="Ajukan Keanggotaan" subtitle="Pengajuan akan diperiksa pengelola keanggotaan." @close="requestOpen = false">
+            <KeanggotaanRequestFormFields v-if="requestOpen" :terms="profile.options.terms" :positions="profile.options.positions" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
         </BaseModal>
 
         <BaseModal :open="membershipOpen" :title="membershipEditing ? 'Ubah Keanggotaan' : 'Tambah Keanggotaan'" @close="membershipOpen = false">
-            <form class="space-y-4 p-5" @submit.prevent="saveMembership">
-                <p v-if="membershipError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ membershipError }}</p>
-                <div><label for="anggota-periode" class="label">Periode</label><select id="anggota-periode" v-model="membershipForm.leadership_term_id" class="select min-h-11"><option v-for="row in profile.options.terms" :key="row.id" :value="row.id">{{ row.label }}</option></select></div>
-                <div><label for="anggota-jabatan" class="label">Jabatan</label><select id="anggota-jabatan" v-model="membershipForm.position_type_id" class="select min-h-11"><option v-for="row in profile.options.positions" :key="row.id" :value="row.id">{{ row.name }} · {{ row.organization_code }}</option></select></div>
-                <div><label for="anggota-status" class="label">Status</label><select id="anggota-status" v-model="membershipForm.status" class="select min-h-11"><option value="OK">Aktif</option><option value="SUBMITTED">Menunggu</option><option value="ALUMNI">Alumni</option></select></div>
-                <div class="flex justify-end gap-2 border-t border-line pt-4"><button type="button" class="btn-secondary min-h-11" @click="membershipOpen = false">Batal</button><button type="submit" class="btn-primary min-h-11">Simpan</button></div>
-            </form>
+            <KeanggotaanAdminFormFields v-if="membershipOpen" :row="membershipEditing" :terms="profile.options.terms" :positions="profile.options.positions" :error="membershipError" @submit="saveMembership" @cancel="membershipOpen = false" />
         </BaseModal>
+
+        <PhotoPickerModal v-if="section === 'profil'" v-model:open="photoOpen" :current="profile.photo_url" :aspect-ratio="1" @selected="uploadPhoto" />
     </div>
 </template>

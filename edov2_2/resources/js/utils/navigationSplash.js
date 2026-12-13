@@ -6,6 +6,14 @@ const FADE_MS = 260;
 const WATCHDOG_MS = 30000;
 
 const profilEditor = (title) => ({ jenis: 'editor', title, label: 'Persuratan EDO', hint: 'Membuka editor…', minimumMs: 3000 });
+const profilRuang = (mode) => ({
+    jenis: 'ruang',
+    mode,
+    label: mode === 'PERSONAL' ? 'EDO v2 · Ruang Pribadi' : 'EDO v2 · Ruang Pimpinan',
+    title: mode === 'PERSONAL' ? 'Membuka Ruang Pribadi' : 'Membuka Ruang Pimpinan',
+    hint: mode === 'PERSONAL' ? 'Menyiapkan data pribadi…' : 'Menyiapkan konteks pimpinan…',
+    minimumMs: 900,
+});
 const EDITOR = new Map([
     [EDITOR_SURAT_PATH, profilEditor('Editor Surat')],
     [EDITOR_SURAT_BARU_PATH, profilEditor('Editor Surat Baru')],
@@ -23,12 +31,14 @@ function jalurLokal(href) {
 
 function profilKunjungan(asal, tujuan) {
     if (!tujuan || asal === tujuan) return null;
-    // Splash ruang dihapus: perpindahan organisasi ↔ pribadi memakai mode sesi
-    // dan tombol khusus, bukan transisi halaman.
+    // Perpindahan ruang memakai mode sesi, jadi splash-nya dimulai eksplisit
+    // dari tombol/pilihan peran, bukan dari URL tujuan.
     return EDITOR.get(tujuan) ?? null;
 }
 
 function cocokTujuan(ticket, path) {
+    if (ticket.profil.jenis === 'ruang') return ticket.path === path;
+
     return ticket.profil.jenis === 'editor' && EDITOR.get(path) === ticket.profil;
 }
 
@@ -66,6 +76,18 @@ function batalkanSplash(ticket) {
     ticket.element.hidden = true;
     ticket.element.dataset.state = 'idle';
     aktif.value = null;
+}
+
+export function mulaiSplashRuang(mode) {
+    const ticket = mulaiSplash(profilRuang(mode), '/dashboard');
+
+    if (ticket) ticket.berangkat = true;
+
+    return ticket;
+}
+
+export function batalkanSplashAktif() {
+    batalkanSplash(aktif.value);
 }
 
 export function splashSiap(ticket) {
@@ -129,6 +151,12 @@ export function pasangSplashNavigasi() {
 
     router.on('start', ({ detail: { visit } }) => {
         if (visit.prefetch || visit.async || visit.preserveUrl) return;
+        const berjalan = aktif.value;
+        if (berjalan?.profil.jenis === 'ruang' && berjalan.berangkat) {
+            berjalan.visitId ??= visit.id;
+
+            return;
+        }
         const asal = jalurLokal(window.location.href);
         const path = jalurLokal(visit.url);
         if (path === asal) return; // ganti tab/filter/hash tidak membuka splash.

@@ -1,0 +1,84 @@
+<script setup>
+import { computed, reactive } from 'vue';
+import AlamatPicker from './AlamatPicker.vue';
+
+const props = defineProps({
+    type: { type: String, required: true },
+    profile: { type: Object, required: true },
+    error: { type: String, default: '' },
+});
+
+const emit = defineEmits(['submit', 'cancel']);
+
+const biodata = reactive({
+    name: props.profile.name,
+    gender: props.profile.gender,
+    national_id: '',
+    birth_place: props.profile.birth_place ?? '',
+    birth_date: props.profile.birth_date ?? '',
+    joined_year: props.profile.joined_year ?? '',
+    address_id: props.profile.address_id ?? '',
+    neighborhood_unit_code: props.profile.neighborhood_unit_code ?? '',
+    community_unit_code: props.profile.community_unit_code ?? '',
+    hamlet: props.profile.hamlet ?? '',
+    occupation: props.profile.occupation ?? '',
+    hobbies: props.profile.hobbies ?? '',
+    marital_status: props.profile.marital_status ?? '',
+});
+
+const addresses = computed(() => props.profile.options?.addresses ?? []);
+const selectedAddress = computed(() => addresses.value.find((address) => address.id === biodata.address_id) ?? null);
+const addressNotVillage = computed(() => Boolean(biodata.address_id) && selectedAddress.value?.level !== 'desa');
+const genderLocked = computed(() => Boolean(props.profile.nia || (props.profile.memberships?.length ?? 0) > 0));
+const currentYear = new Date().getFullYear();
+const nationalIdPlaceholder = computed(() => (
+    props.profile.has_national_id
+        ? `Tersimpan ••••••••••••${props.profile.national_id_last4 ?? ''} — isi 16 digit untuk mengubah`
+        : '16 digit NIK'
+));
+
+const contact = reactive({
+    email: props.profile.contacts?.email ?? '',
+    telepon: props.profile.contacts?.telepon ?? '',
+    whatsapp: props.profile.contacts?.whatsapp ?? '',
+});
+
+function kirim() {
+    emit('submit', props.type === 'biodata' ? { ...biodata } : { ...contact });
+}
+</script>
+
+<template>
+    <form class="space-y-4 p-5" @submit.prevent="kirim">
+        <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
+
+        <template v-if="type === 'biodata'">
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="biodata.name" class="input min-h-11" maxlength="100" required /></div>
+                <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select><p v-if="genderLocked" class="mt-1 text-[10px] text-muted">Tidak dapat diubah setelah memiliki NIA/keanggotaan.</p></div>
+                <div class="sm:col-span-2"><label for="biodata-nik" class="label">NIK</label><input id="biodata-nik" v-model="biodata.national_id" inputmode="numeric" maxlength="16" autocomplete="off" class="input min-h-11 font-mono" :placeholder="nationalIdPlaceholder" /><p class="mt-1 text-[10px] text-muted">Kosongkan jika tidak ingin mengubah NIK. NIK disimpan terenkripsi.</p></div>
+                <div><label for="biodata-lahir" class="label">Tempat lahir</label><input id="biodata-lahir" v-model="biodata.birth_place" class="input min-h-11" maxlength="100" /></div>
+                <div><label for="biodata-tanggal" class="label">Tanggal lahir</label><input id="biodata-tanggal" v-model="biodata.birth_date" type="date" class="input min-h-11" /></div>
+                <div class="sm:col-span-2"><label class="label">Domisili</label><AlamatPicker v-model="biodata.address_id" :addresses="addresses" /><p v-if="addressNotVillage" class="mt-1 text-[10px] text-accent">Domisili saat ini belum berupa desa/kelurahan. Pilih desa untuk memperbarui.</p></div>
+                <div><label for="biodata-rt" class="label">RT</label><input id="biodata-rt" v-model="biodata.neighborhood_unit_code" class="input min-h-11" maxlength="10" /></div>
+                <div><label for="biodata-rw" class="label">RW</label><input id="biodata-rw" v-model="biodata.community_unit_code" class="input min-h-11" maxlength="10" /></div>
+                <div class="sm:col-span-2"><label for="biodata-dusun" class="label">Dusun</label><input id="biodata-dusun" v-model="biodata.hamlet" class="input min-h-11" maxlength="100" /></div>
+                <div><label for="biodata-tahun" class="label">Tahun masuk</label><input id="biodata-tahun" v-model="biodata.joined_year" type="number" min="1954" :max="currentYear" class="input min-h-11" /></div>
+                <div><label for="biodata-pekerjaan" class="label">Pekerjaan</label><input id="biodata-pekerjaan" v-model="biodata.occupation" class="input min-h-11" maxlength="100" /></div>
+                <div><label for="biodata-hobi" class="label">Hobi</label><input id="biodata-hobi" v-model="biodata.hobbies" class="input min-h-11" maxlength="150" /></div>
+                <div><label for="biodata-nikah" class="label">Status pernikahan</label><select id="biodata-nikah" v-model="biodata.marital_status" class="select min-h-11"><option value="">—</option><option value="belum_menikah">Belum menikah</option><option value="menikah">Menikah</option></select></div>
+            </div>
+        </template>
+
+        <template v-else>
+            <div><label for="kontak-email" class="label">Email</label><input id="kontak-email" v-model="contact.email" type="email" class="input min-h-11" /></div>
+            <div><label for="kontak-telepon" class="label">Telepon</label><input id="kontak-telepon" v-model="contact.telepon" class="input min-h-11" /></div>
+            <div><label for="kontak-wa" class="label">WhatsApp</label><input id="kontak-wa" v-model="contact.whatsapp" class="input min-h-11" /></div>
+        </template>
+
+        <div class="flex justify-end gap-2 border-t border-line pt-4">
+            <button type="button" class="btn-secondary min-h-11" @click="$emit('cancel')">Batal</button>
+            <button type="submit" class="btn-primary min-h-11">{{ type === 'biodata' ? 'Simpan Biodata' : 'Simpan Kontak' }}</button>
+        </div>
+    </form>
+</template>

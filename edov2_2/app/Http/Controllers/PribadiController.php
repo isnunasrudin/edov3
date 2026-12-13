@@ -2,26 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CertificateNumber;
 use App\Models\Member;
-use App\Models\MemberNumber;
-use App\Models\MembershipCard;
 use App\Models\TrainingEnrollment;
+use App\Models\TrainingEvent;
 use App\Support\MemberProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PribadiController extends Controller
 {
-    /**
-     * Halaman pribadi yang membaca data server: pengkaderan dan KTA.
-     */
-    public function kta(Request $request): Response
-    {
-        return $this->render($request, 'kta');
-    }
-
     /**
      * Beranda pribadi dari data server.
      */
@@ -41,9 +33,9 @@ class PribadiController extends Controller
     /**
      * Riwayat pendidikan pribadi.
      */
-    public function pendidikan(Request $request): Response
+    public function pendidikan(Request $request): RedirectResponse
     {
-        return $this->renderProfile($request, 'pendidikan');
+        return redirect()->route('pribadi.profil', ['tab' => 'pendidikan']);
     }
 
     /**
@@ -55,102 +47,127 @@ class PribadiController extends Controller
     }
 
     /**
-     * Kirim profil lengkap + data ringkas untuk halaman pribadi.
-     */
-    private function renderProfile(Request $request, string $bagian): Response
-    {
-        $member = $request->user()->member;
-
-        return Inertia::render('Dashboard/PribadiData', [
-            'bagian' => $bagian,
-            'profile' => $member === null ? null : MemberProfile::payload($request, $member),
-            'member' => null,
-            'nia' => null,
-            'card' => null,
-            'trainings' => [],
-        ]);
-    }
-
-    /**
      * Riwayat pengkaderan akun.
      */
     public function pengkaderan(Request $request): Response
     {
-        return $this->render($request, 'pengkaderan');
+        return $this->renderProfile($request, 'pengkaderan');
     }
 
     /**
-     * Ringkasan anggota + NIA + kartu + riwayat pengkaderan terbaru.
+     * Kartu tanda anggota milik akun.
      */
-    private function render(Request $request, string $bagian): Response
+    public function kta(Request $request): Response
+    {
+        return $this->renderProfile($request, 'kta');
+    }
+
+    /**
+     * Daftar ke event pengkaderan yang sedang membuka pendaftaran.
+     */
+    public function daftarKegiatan(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $member = $this->ownMember($request);
+
+        if (! $event->isRegistrationOpen() || $event->start_date === null || $event->start_date->lt(now()->startOfDay())) {
+            throw ValidationException::withMessages([
+                'event' => 'Pendaftaran kegiatan ini sudah ditutup.',
+            ]);
+        }
+
+        if ($event->enrollments()->where('member_id', $member->getKey())->exists()) {
+            throw ValidationException::withMessages([
+                'event' => 'Anda sudah terdaftar pada kegiatan ini.',
+            ]);
+        }
+
+        $accepted = $event->enrollments()
+            ->where('status', TrainingEnrollment::STATUS_OK)
+            ->where('is_external', false)
+            ->count();
+
+        if ($event->internal_capacity !== null && $accepted >= $event->internal_capacity) {
+            throw ValidationException::withMessages([
+                'event' => 'Kuota peserta internal sudah penuh.',
+            ]);
+        }
+
+        $event->enrollments()->create([
+            'member_id' => $member->getKey(),
+            'status' => TrainingEnrollment::STATUS_SUBMITTED,
+            'is_external' => null,
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Kirim profil lengkap untuk seluruh halaman ruang pribadi.
+     */
+    private function renderProfile(Request $request, string $bagian): Response
     {
         $member = $request->user()->member;
         $payload = [
             'bagian' => $bagian,
-            'member' => null,
-            'nia' => null,
-            'card' => null,
-            'trainings' => [],
+            'profile' => $member === null ? null : MemberProfile::payload($request, $member),
         ];
 
-        if ($member instanceof Member) {
-            $number = MemberNumber::query()
-                ->active()
-                ->where('member_id', $member->getKey())
-                ->first();
-
-            $card = $number === null ? null : MembershipCard::query()
-                ->issued()
-                ->where('member_number_id', $number->getKey())
-                ->orderByDesc('version')
-                ->first();
-
-            $trainings = TrainingEnrollment::query()
-                ->with(['trainingEvent.trainingType:id,code,name', 'certificate.file'])
-                ->where('member_id', $member->getKey())
-                ->whereIn('status', [TrainingEnrollment::STATUS_OK, TrainingEnrollment::STATUS_SUBMITTED])
-                ->orderByDesc('created_at')
-                ->get();
-
-            $certificates = CertificateNumber::query()
-                ->active()
-                ->whereIn('enrollment_id', $trainings->pluck('id'))
-                ->get()
-                ->keyBy('enrollment_id');
-
-            $payload = [
-                'bagian' => $bagian,
-                'member' => [
-                    'id' => $member->getKey(),
-                    'name' => $member->name,
-                    'gender' => $member->gender,
-                    'banom' => $member->gender === 'P' ? 'IPPNU' : 'IPNU',
-                ],
-                'nia' => $number?->number,
-                'card' => $card === null ? null : [
-                    'version' => $card->version,
-                    'verification_code' => $card->verification_code,
-                    'issued_at' => $card->issued_at?->toDateString(),
-                ],
-                'trainings' => $trainings->map(fn (TrainingEnrollment $enrollment): array => [
-                    'id' => $enrollment->getKey(),
-                    'event' => $enrollment->trainingEvent?->trainingType?->code,
-                    'event_name' => $enrollment->trainingEvent?->trainingType?->name,
-                    'start_date' => $enrollment->trainingEvent?->start_date?->toDateString(),
-                    'location' => $enrollment->trainingEvent?->location,
-                    'status' => $enrollment->status,
-                    'certificate_number' => $certificates->get($enrollment->getKey())?->number,
-                    'certificate_file' => $enrollment->certificate === null ? null : [
-                        'name' => $enrollment->certificate->original_name,
-                        'url' => route('kaderisasi.sertifikat.berkas.download', [
-                            $enrollment->training_event_id,
-                            $enrollment->getKey(),
-                        ]),
-                    ],
-                ])->all(),
-            ];
+        if ($bagian === 'pengkaderan' && $member instanceof Member) {
+            $payload['openEvents'] = $this->openEvents($member);
         }
 
         return Inertia::render('Dashboard/PribadiData', $payload);
+    }
+
+    /**
+     * Event yang masih membuka pendaftaran dan belum diikuti akun.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function openEvents(Member $member): array
+    {
+        $enrolled = TrainingEnrollment::query()
+            ->where('member_id', $member->getKey())
+            ->pluck('training_event_id')
+            ->all();
+
+        return TrainingEvent::query()
+            ->with('trainingType:id,code,name')
+            ->ongoingOrUpcoming()
+            ->orderBy('start_date')
+            ->get()
+            ->filter(fn (TrainingEvent $event): bool => $event->isRegistrationOpen()
+                && ! in_array($event->getKey(), $enrolled, true))
+            ->take(6)
+            ->map(function (TrainingEvent $event): array {
+                $accepted = $event->enrollments()
+                    ->where('status', TrainingEnrollment::STATUS_OK)
+                    ->where('is_external', false)
+                    ->count();
+
+                return [
+                    'id' => $event->getKey(),
+                    'code' => $event->trainingType?->code,
+                    'name' => $event->trainingType?->name,
+                    'start_date' => $event->start_date?->toDateString(),
+                    'location' => $event->location,
+                    'registration_end_date' => $event->registration_end_date?->toDateString(),
+                    'remaining' => $event->internal_capacity === null ? null : max(0, $event->internal_capacity - $accepted),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Profil anggota milik akun yang sedang login.
+     */
+    private function ownMember(Request $request): Member
+    {
+        $member = $request->user()->member;
+
+        abort_if($member === null, 404, 'This account has no member profile.');
+
+        return $member;
     }
 }

@@ -5,16 +5,6 @@ import { formatNumber } from '@/utils/format';
 
 export const publicFeatures = [
     {
-        id: 'impersonate',
-        title: 'Impersonate',
-        description: 'Gunakan akun Anda untuk mewakili pimpinan Anda.',
-        icon: 'ph-user-switch',
-        tone: 'accent',
-        action: 'login',
-        cta: 'Masuk untuk menggunakan',
-        span: 'md:col-span-1 lg:col-span-4',
-    },
-    {
         id: 'kelola-pimpinan',
         title: 'Kelola Pimpinan',
         description: 'Atur administrasi dan masa khidmat/bakti pimpinan.',

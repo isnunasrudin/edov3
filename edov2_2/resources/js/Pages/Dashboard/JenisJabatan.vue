@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
@@ -8,6 +8,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import BaseModal from '@/Components/BaseModal.vue';
+import JenisJabatanFormFields from '@/Components/JenisJabatanFormFields.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import { showToast } from '@/composables/useToast';
 import { formatNumber } from '@/utils/format';
@@ -55,31 +56,13 @@ const formOpen = ref(false);
 const editing = ref(null);
 const deleting = ref(null);
 const error = ref('');
-const form = reactive({
-    organization_code: 'IPNU', code: '', name: '', category: 'Pengurus Harian', type: 'Pengurus',
-    allows_multiple_holders: false, restricted_to_village_or_institution_units: false,
-    is_active: true, sort_order: 10, is_default: false,
-});
-
 function openForm(row = null) {
     editing.value = row;
-    Object.assign(form, {
-        organization_code: row?.org ?? 'IPNU',
-        code: row?.code ?? '',
-        name: row?.name ?? '',
-        category: row?.category ?? 'Pengurus Harian',
-        type: row?.type ?? 'Pengurus',
-        allows_multiple_holders: row?.multiple ?? false,
-        restricted_to_village_or_institution_units: row?.restricted ?? false,
-        is_active: row?.active ?? true,
-        sort_order: row?.order ?? 10,
-        is_default: row?.default ?? false,
-    });
     error.value = '';
     formOpen.value = true;
 }
 
-function submit() {
+function submit(payload) {
     error.value = '';
     const options = {
         preserveScroll: true,
@@ -88,8 +71,8 @@ function submit() {
     };
 
     editing.value
-        ? router.patch(`/dashboard/jenis-jabatan/${editing.value.id}`, form, options)
-        : router.post('/dashboard/jenis-jabatan', form, options);
+        ? router.patch(`/dashboard/jenis-jabatan/${editing.value.id}`, payload, options)
+        : router.post('/dashboard/jenis-jabatan', payload, options);
 }
 
 function confirmDelete() {
@@ -164,24 +147,7 @@ function confirmDelete() {
     </div>
 
     <BaseModal :open="formOpen" :title="editing ? 'Ubah Jenis Jabatan' : 'Tambah Jenis Jabatan'" size="lg" @close="formOpen = false">
-        <form class="space-y-4 p-5" @submit.prevent="submit">
-            <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div><label for="jabatan-org" class="label">Banom</label><select id="jabatan-org" v-model="form.organization_code" class="select min-h-11"><option value="IPNU">IPNU</option><option value="IPPNU">IPPNU</option></select></div>
-                <div><label for="jabatan-code" class="label">Kode <span class="text-danger">*</span></label><input id="jabatan-code" v-model="form.code" class="input min-h-11 font-mono" maxlength="100" required /></div>
-                <div><label for="jabatan-name" class="label">Nama <span class="text-danger">*</span></label><input id="jabatan-name" v-model="form.name" class="input min-h-11" maxlength="100" required /></div>
-                <div><label for="jabatan-category" class="label">Kategori</label><select id="jabatan-category" v-model="form.category" class="select min-h-11"><option v-for="item in CATEGORIES" :key="item" :value="item">{{ item }}</option></select></div>
-                <div><label for="jabatan-type" class="label">Tipe</label><select id="jabatan-type" v-model="form.type" class="select min-h-11"><option v-for="item in TYPES" :key="item" :value="item">{{ item }}</option></select></div>
-                <div><label for="jabatan-order" class="label">Urutan</label><input id="jabatan-order" v-model="form.sort_order" type="number" min="1" max="999" class="input min-h-11 font-mono" /></div>
-            </div>
-            <div class="grid gap-2 sm:grid-cols-2">
-                <label class="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-xs"><input v-model="form.allows_multiple_holders" type="checkbox" class="h-4 w-4 rounded border-line text-brand" /> Boleh beberapa pemegang</label>
-                <label class="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-xs"><input v-model="form.restricted_to_village_or_institution_units" type="checkbox" class="h-4 w-4 rounded border-line text-brand" /> Hanya PR/PK</label>
-                <label class="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-xs"><input v-model="form.is_active" type="checkbox" class="h-4 w-4 rounded border-line text-brand" /> Aktif</label>
-                <label class="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-xs"><input v-model="form.is_default" type="checkbox" class="h-4 w-4 rounded border-line text-brand" :disabled="form.type !== 'Anggota'" /> Jabatan bawaan</label>
-            </div>
-            <div class="flex justify-end gap-2 border-t border-line pt-4"><button type="button" class="btn-secondary min-h-11" @click="formOpen = false">Batal</button><button type="submit" class="btn-primary min-h-11">Simpan</button></div>
-        </form>
+        <JenisJabatanFormFields v-if="formOpen" :row="editing" :error="error" :categories="CATEGORIES" :types="TYPES" @submit="submit" @cancel="formOpen = false" />
     </BaseModal>
 
     <ConfirmModal :open="!!deleting" title="Hapus jenis jabatan?" :message="`Jabatan “${deleting?.name ?? ''}” akan dihapus. Jabatan yang sudah dipakai tidak dapat dihapus.`" confirm-label="Hapus" @close="deleting = null" @confirm="confirmDelete" />

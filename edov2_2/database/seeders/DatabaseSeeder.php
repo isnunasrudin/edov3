@@ -41,6 +41,9 @@ class DatabaseSeeder extends Seeder
             LeadershipTermSeeder::class,
             MembershipSeeder::class,
             OrganizationalUnitUserSeeder::class,
+            LetterIndexCodeSeeder::class,
+            LetterNumberingRuleSeeder::class,
+            LetterTemplateSeeder::class,
         ]);
     }
 }

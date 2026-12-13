@@ -122,14 +122,14 @@ Prasyarat dan temuan khusus Tahap 2 dicatat di bagian [Tahap 2](#tahap-2--persur
 
 - [x] Fondasi FK siap: `users`, `organizational_units`, `files`, `leadership_terms`, `members`. **Tidak ada item Status Tahap 1 yang menjadi prasyarat Tahap 2.**
 - [x] Data katalog kode indeks siap di `resources/js/data/kodeSurat.js`: IPNU/IPPNU (umum + khusus) dan `BERSAMA` (`SB`, `SKB`), cocok dengan CHECK `scope IN ('IPNU','IPPNU','JOINT')` dan `category`.
-- [ ] **Celah PDF:** `letters` dan `letter_archive_entries` belum punya kolom berkas, padahal `DATABASE-DESIGN.md` baris 605 & 609 menyebut "mengaitkan PDF final" dan arsip surat masuk dari PDF. Usul: `letters.pdf_file_id` (PDF keluar hasil generate) dan `letter_archive_entries.file_id` (pindaian surat masuk), nullable FK `files` RESTRICT; selaraskan SQL, dua DBML, ERD, dan desain.
-- [ ] **Test vector penomoran:** turunkan perilaku `resources/js/utils/penomoranSurat.js` (seri bersama IPNU–IPPNU, reset tahun/periode, angka Romawi periode, manual vs otomatis) menjadi golden case sebelum service backend menomori.
+- [x] **Berkas PDF tidak butuh kolom baru.** Koreksi temuan 13 Des: desain sudah punya `letter_attachments (letter_id, file_id, role)` sebagai penghubung ke `files`. PDF final, pindaian surat masuk, dan lampiran dibedakan lewat `role` (`FINAL_PDF`, `SCAN`, `ATTACHMENT`) yang didefinisikan sebagai konstanta model pada 4c. Tidak ada perubahan SQL/DBML/ERD.
+- [x] **Test vector penomoran** sudah diturunkan dari `penomoranSurat.js` ke `App\Support\LetterNumbering` dan diverifikasi: `001/PC/A/I/7354/XII/26` (IPNU), `001/PC/A/7455/I/XII/2026` (IPPNU), `001/PC/SB/I-I/XII/2026` (Bersama), plus cakupan COMBINED/CATEGORY/INDEX_CODE dan reset YEAR/TERM.
 - [ ] **Policy surat + pembatasan `can:`** wajib di sprint yang sama, bukan sesudahnya. Tanpa itu setiap akun login bisa melihat/mengubah semua surat (`letter_templates.scope` ADMIN/PRIVATE + `owner_user_id`, surat terikat pimpinan).
 
 **Rencana sprint**
 
-- [ ] 4a. Migrasi `letter_index_codes` (+ seed dari fixture) dan `letter_templates` (scope ADMIN/PRIVATE, `normalized_name` unik parsial); tambahkan kolom PDF.
-- [ ] 4b. `letter_numbering_rules` + `letter_number_sequences` + service penomoran + golden case.
+- [x] 4a. Migrasi `letter_index_codes` (unik `scope`+`code`, check scope/kategori dan pasangan `JOINT`) dan `letter_templates` (FK pemilik + kode indeks, check ADMIN/PRIVATE, unik parsial nama admin & nama privat per pemilik). Seed: 44 kode indeks (IPNU 18, IPPNU 24, JOINT 2) dan 1 template admin contoh terikat `IPNU:A`. Delapan skenario constraint diuji menolak.
+- [x] 4b. Migrasi `letter_numbering_rules` (uniq `scope`+kode indeks+versi, check scope/cakupan/reset/digit/versi) dan `letter_number_sequences` (uniq unit+arah+reset+seri, check arah dan 0–999999). Seed: aturan IPNU, IPPNU, dan satu aturan Bersama per kode bersama. Service `LetterNumbering` (`preview`/`allocate`, angka Romawi, token format, kunci seri, reset) — `allocate` memakai transaksi + `lockForUpdate`; Surat Bersama menaikkan dua penghitung dan mengembalikan dua alokasi bernomor sama. Diuji: golden case, tiga cakupan seri, reset tahun vs periode, dan enam penolakan (tanggal di luar periode, Bersama tanpa pasangan, kode salah banom, format tanggal salah, urutan > 999999, tingkat Bersama berbeda).
 - [ ] 4c. `letters` (draf JSON, `issuance_idempotency_key`, status DRAFT/ISSUED), `letter_parties`, `letter_archive_entries`; policy surat + `can:`.
 - [ ] 4d. Sambung UI: katalog kode indeks, template, arsip, editor.
 

@@ -6,7 +6,7 @@ import PageHeader from '@/Components/PageHeader.vue';
 import DetailTabBar from '@/Components/DetailTabBar.vue';
 import KaderisasiKatalog from '@/Components/KaderisasiKatalog.vue';
 import KaderisasiSkema from '@/Components/KaderisasiSkema.vue';
-import KaderisasiTemplateAdministrasi from '@/Components/KaderisasiTemplateAdministrasi.vue';
+import KaderisasiAdministrasiTemplate from '@/Components/KaderisasiAdministrasiTemplate.vue';
 import { useQueryTab } from '@/composables/usePageQuery';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
@@ -44,8 +44,7 @@ const { tab, setTab } = useQueryTab(tabs);
                 <KaderisasiSkema :training-types="formalTypes" :can-manage="canManage" />
             </div>
             <div v-show="tab === 'administrasi'" id="panel-administrasi" role="tabpanel" aria-labelledby="tab-administrasi" tabindex="0">
-                <p class="mb-3 rounded-xl bg-info-soft p-3 text-xs text-info">Template administrasi global belum dipindahkan ke server; checklist per event sudah berjalan.</p>
-                <KaderisasiTemplateAdministrasi />
+                <KaderisasiAdministrasiTemplate :training-types="trainingTypes" :can-manage="canManage" />
             </div>
         </div>
     </div>

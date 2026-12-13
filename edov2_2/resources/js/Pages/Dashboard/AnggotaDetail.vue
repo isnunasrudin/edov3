@@ -13,6 +13,7 @@ import AnggotaPengkaderan from '@/Components/AnggotaPengkaderan.vue';
 import KtaPreview from '@/Components/KtaPreview.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import KeanggotaanFormModal from '@/Components/KeanggotaanFormModal.vue';
+import AnggotaProfilServer from '@/Components/AnggotaProfilServer.vue';
 import { anggotaById, dashboard, detachJabatan, jenisJabatanById, pendidikanAnggota, periodeById, pimpinanById, ringkasanAnggota } from '@/stores/dashboard';
 import { useQueryTab } from '@/composables/usePageQuery';
 import { initials } from '@/utils/format';
@@ -23,6 +24,8 @@ defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const props = defineProps({
     id: { type: String, default: null },
+    // Profil server; null berarti halaman memakai store prototipe.
+    profile: { type: Object, default: null },
 });
 const item = computed(() => anggotaById(props.id));
 const id = computed(() => item.value?.id ?? null);
@@ -105,6 +108,8 @@ const pimpinanCount = computed(() => new Set(positions.value.filter((row) => row
 
 <template>
     <Head :title="`${item?.nama ?? pageTitle} · EDO v2`" />
+    <AnggotaProfilServer v-if="profile" :profile="profile" />
+    <template v-else>
 
     <div v-if="item" :key="item.id">
         <div class="flex flex-wrap items-center gap-2">
@@ -255,4 +260,5 @@ const pimpinanCount = computed(() => new Set(positions.value.filter((row) => row
         <p class="mt-1 text-sm text-muted">Data anggota mungkin sudah dihapus.</p>
         <Link href="/dashboard/anggota" class="btn-primary mt-5">Kembali ke daftar anggota</Link>
     </div>
+</template>
 </template>

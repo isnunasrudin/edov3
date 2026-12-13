@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Member;
+use App\Models\Membership;
 use App\Models\OrganizationalUnit;
 use App\Models\OrganizationalUnitUser;
 use App\Models\TrainingEvent;
@@ -91,6 +93,35 @@ final class Access
         return $this->units($user)->contains(
             fn (array $row): bool => in_array($capability, $row['capabilities'], true),
         );
+    }
+
+    /**
+     * Apakah akun boleh mengelola data anggota: Admin Aplikasi atau
+     * `member.manage` pada unit keanggotaan aktif anggota.
+     */
+    public function canManageMember(User $user, Member $member): bool
+    {
+        if ($this->isAdmin($user)) {
+            return true;
+        }
+
+        $units = Membership::query()
+            ->where('member_id', $member->getKey())
+            ->whereHas('leadershipTerm', fn ($query) => $query->where('is_active', true))
+            ->with('leadershipTerm:id,organizational_unit_id')
+            ->get()
+            ->pluck('leadershipTerm.organizational_unit_id')
+            ->filter()
+            ->unique();
+
+        if ($units->isEmpty()) {
+            return false;
+        }
+
+        return OrganizationalUnit::query()
+            ->whereIn('id', $units)
+            ->get()
+            ->contains(fn (OrganizationalUnit $unit): bool => $this->can($user, $unit, 'member.manage'));
     }
 
     /**

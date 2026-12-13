@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AssessmentSchema;
 use App\Models\GradeBand;
+use App\Models\TrainingChecklistItem;
 use App\Models\TrainingMaterial;
 use App\Models\TrainingMaterialAssignment;
 use App\Models\TrainingType;
@@ -39,6 +40,7 @@ class KaderisasiSettingsController extends Controller
             ->keyBy('training_type_id');
 
         $bands = GradeBand::query()->orderBy('minimum_score')->get()->groupBy('training_type_id');
+        $checklists = TrainingChecklistItem::query()->orderBy('sort_order')->get()->groupBy('training_type_id');
 
         return Inertia::render('Dashboard/KaderisasiPengaturan', [
             'materials' => $materials->map(fn (TrainingMaterial $material): array => [
@@ -56,6 +58,12 @@ class KaderisasiSettingsController extends Controller
                 'name' => $type->name,
                 'type' => $type->type,
                 'components' => $schemas->get($type->getKey())?->components ?? [],
+                'checklist' => ($checklists->get($type->getKey()) ?? collect())->map(fn (TrainingChecklistItem $item): array => [
+                    'id' => $item->getKey(),
+                    'attachment_type' => $item->attachment_type,
+                    'item_name' => $item->item_name,
+                    'is_required' => (bool) $item->is_required,
+                ])->values()->all(),
                 'bands' => ($bands->get($type->getKey()) ?? collect())->map(fn (GradeBand $band): array => [
                     'minimum_score' => (float) $band->minimum_score,
                     'maximum_score' => (float) $band->maximum_score,
@@ -129,6 +137,50 @@ class KaderisasiSettingsController extends Controller
     }
 
     /**
+     * Ganti template checklist administrasi satu jenis pengkaderan.
+     */
+    public function updateChecklist(Request $request, string $trainingType): RedirectResponse
+    {
+        $type = $this->typeOrFail($trainingType);
+        $data = $request->validate([
+            'items' => ['array'],
+            'items.*.attachment_type' => ['required', Rule::in(TrainingChecklistItem::TYPES)],
+            'items.*.item_name' => ['required', 'string', 'max:150'],
+            'items.*.is_required' => ['boolean'],
+        ]);
+
+        $names = [];
+        $rows = [];
+
+        foreach ((array) ($data['items'] ?? []) as $index => $item) {
+            $name = trim((string) $item['item_name']);
+
+            if (isset($names[$name])) {
+                throw ValidationException::withMessages(['items' => 'Nama item checklist tidak boleh duplikat untuk jenis yang sama.']);
+            }
+
+            $names[$name] = true;
+            $rows[] = [
+                'attachment_type' => $item['attachment_type'],
+                'item_name' => $name,
+                'is_required' => (bool) ($item['is_required'] ?? true),
+                'sort_order' => $index + 1,
+            ];
+        }
+
+        DB::transaction(function () use ($type, $rows): void {
+            TrainingChecklistItem::query()->where('training_type_id', $type->getKey())->delete();
+
+            foreach ($rows as $row) {
+                TrainingChecklistItem::query()->create(['training_type_id' => $type->getKey(), ...$row]);
+            }
+        });
+
+        return back();
+    }
+
+    /**
+     * Simpan skema penilaian bawaan satu jenis pengkaderan.    /**
      * Simpan skema penilaian bawaan satu jenis pengkaderan.
      */
     public function updateSchema(Request $request, string $trainingType): RedirectResponse

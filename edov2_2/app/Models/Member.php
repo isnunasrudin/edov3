@@ -99,6 +99,36 @@ class Member extends Model
     }
 
     /**
+     * Riwayat nomor anggota.
+     *
+     * @return HasMany<MemberNumber, $this>
+     */
+    public function numbers(): HasMany
+    {
+        return $this->hasMany(MemberNumber::class);
+    }
+
+    /**
+     * Riwayat pendidikan anggota.
+     *
+     * @return HasMany<MemberEducationRecord, $this>
+     */
+    public function educationRecords(): HasMany
+    {
+        return $this->hasMany(MemberEducationRecord::class);
+    }
+
+    /**
+     * Rekam keanggotaan anggota.
+     *
+     * @return HasMany<Membership, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(Membership::class);
+    }
+
+    /**
      * Batasi query ke anggota yang tidak diarsipkan.
      */
     public function scopeActive(Builder $query): Builder

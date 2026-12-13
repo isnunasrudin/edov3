@@ -19,6 +19,10 @@ const withNumbers = computed(() => accepted.value.filter((row) => row.certificat
 
 const editing = ref(null);
 const deleting = ref(null);
+const fileEditing = ref(null);
+const fileDeleting = ref(null);
+const fileInput = ref(null);
+const fileError = ref('');
 const error = ref('');
 const form = reactive({ banom: '', issue_date: new Date().toISOString().slice(0, 10) });
 
@@ -47,6 +51,53 @@ function submit() {
         },
         onError: (errors) => {
             error.value = errors.certificate ?? errors.banom ?? errors.issue_date ?? 'Nomor gagal diterbitkan.';
+        },
+    });
+}
+
+function openFile(row) {
+    fileEditing.value = row;
+    fileError.value = '';
+    if (fileInput.value) fileInput.value.value = '';
+}
+
+function submitFile() {
+    if (!fileEditing.value) return;
+
+    const file = fileInput.value?.files?.[0];
+
+    if (!file) {
+        fileError.value = 'Pilih berkas terlebih dahulu.';
+        return;
+    }
+
+    fileError.value = '';
+
+    router.post(`/dashboard/kaderisasi/${props.eventId}/sertifikat/${fileEditing.value.id}/berkas`, { file }, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            fileEditing.value = null;
+            showToast('Berkas sertifikat disimpan.');
+        },
+        onError: (errors) => {
+            fileError.value = errors.file ?? 'Berkas gagal disimpan.';
+        },
+    });
+}
+
+function removeFile() {
+    if (!fileDeleting.value) return;
+
+    router.delete(`/dashboard/kaderisasi/${props.eventId}/sertifikat/${fileDeleting.value.id}/berkas`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            fileDeleting.value = null;
+            showToast('Berkas sertifikat dihapus.');
+        },
+        onError: () => {
+            fileDeleting.value = null;
+            showToast('Berkas gagal dihapus.', 'error');
         },
     });
 }
@@ -87,6 +138,7 @@ function confirmVoid() {
                         <th scope="col" class="th">Banom</th>
                         <th scope="col" class="th">Nomor</th>
                         <th scope="col" class="th">Terbit</th>
+                        <th scope="col" class="th">Berkas</th>
                         <th scope="col" class="th text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -99,6 +151,18 @@ function confirmVoid() {
                             <span v-else class="text-xs text-muted">—</span>
                         </td>
                         <td class="td text-xs">{{ row.certificate ? formatDate(row.certificate.issue_date) : '—' }}</td>
+                        <td class="td">
+                            <div class="flex flex-wrap items-center gap-1">
+                                <a v-if="row.certificate_file" :href="row.certificate_file.download_url" class="max-w-40 truncate text-xs font-semibold text-brand hover:underline">{{ row.certificate_file.name }}</a>
+                                <span v-else class="text-xs text-muted">—</span>
+                                <button v-if="canManage" type="button" class="btn-ghost btn-sm min-h-10" @click="openFile(row)">
+                                    {{ row.certificate_file ? 'Ganti' : 'Unggah' }}
+                                </button>
+                                <button v-if="canManage && row.certificate_file" type="button" class="icon-btn-sm h-10 w-10 hover:text-danger" :aria-label="`Hapus berkas ${row.member_name ?? 'peserta'}`" title="Hapus berkas" @click="fileDeleting = row">
+                                    <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </td>
                         <td class="td">
                             <div class="flex justify-end gap-1">
                                 <button v-if="canManage && !row.certificate" type="button" class="btn-ghost btn-sm min-h-11" @click="openForm(row)">
@@ -143,6 +207,29 @@ function confirmVoid() {
                 </div>
             </form>
         </BaseModal>
+
+        <BaseModal :open="!!fileEditing" :title="`Berkas Sertifikat ${fileEditing?.member_name ?? 'Peserta'}`" subtitle="PDF, JPG, PNG, atau WebP · maks. 10 MB." @close="fileEditing = null">
+            <form class="space-y-4 p-5" @submit.prevent="submitFile">
+                <p v-if="fileError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ fileError }}</p>
+                <div>
+                    <label for="sertifikat-berkas" class="label">Berkas</label>
+                    <input id="sertifikat-berkas" ref="fileInput" type="file" class="input min-h-11 py-2 text-xs" accept="application/pdf,image/jpeg,image/png,image/webp" />
+                </div>
+                <div class="flex justify-end gap-2 border-t border-line pt-4">
+                    <button type="button" class="btn-secondary min-h-11" @click="fileEditing = null">Batal</button>
+                    <button type="submit" class="btn-primary min-h-11">Simpan Berkas</button>
+                </div>
+            </form>
+        </BaseModal>
+
+        <ConfirmModal
+            :open="!!fileDeleting"
+            title="Hapus berkas sertifikat?"
+            :message="`Berkas “${fileDeleting?.certificate_file?.name ?? ''}” akan dihapus dari event ini.`"
+            confirm-label="Hapus berkas"
+            @close="fileDeleting = null"
+            @confirm="removeFile"
+        />
 
         <ConfirmModal
             :open="!!deleting"

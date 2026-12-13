@@ -106,7 +106,7 @@ class TrainingEventController extends Controller
         abort_unless($access->canViewEvent($request->user(), $event), 403);
 
         $enrollments = $event->enrollments()
-            ->with('member:id,name,gender')
+            ->with(['member:id,name,gender', 'certificate:id,original_name,mime,size_bytes,disk,storage_key'])
             ->orderBy('created_at')
             ->get();
 
@@ -180,6 +180,15 @@ class TrainingEventController extends Controller
                 'member_gender' => $enrollment->member?->gender,
                 'status' => $enrollment->status,
                 'is_external' => $enrollment->is_external,
+                'certificate_file' => $enrollment->certificate === null ? null : [
+                    'name' => $enrollment->certificate->original_name,
+                    'mime' => $enrollment->certificate->mime,
+                    'size' => $enrollment->certificate->size_bytes,
+                    'download_url' => route('kaderisasi.sertifikat.berkas.download', [
+                        $event->getKey(),
+                        $enrollment->getKey(),
+                    ]),
+                ],
                 'certificate' => ($number = $certificates->get($enrollment->getKey())) === null ? null : [
                     'id' => $number->getKey(),
                     'number' => $number->number,
@@ -816,6 +825,82 @@ class TrainingEventController extends Controller
     }
 
     /**
+     * Unggah atau ganti berkas sertifikat peserta.
+     */
+    public function storeCertificateFile(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        abort_unless($enrollment->training_event_id === $event->getKey(), 404);
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+
+        $upload = $request->file('file');
+        $disk = (string) config('filesystems.attachments_disk', 'local');
+        $path = Storage::disk($disk)->putFile('certificates/'.$event->getKey(), $upload);
+
+        $stored = StoredFile::query()->create([
+            'uploader_user_id' => $request->user()->getKey(),
+            'disk' => $disk,
+            'storage_key' => $path,
+            'original_name' => $upload->getClientOriginalName(),
+            'mime' => $upload->getClientMimeType() ?? 'application/octet-stream',
+            'size_bytes' => $upload->getSize() ?? 0,
+            'checksum' => hash_file('sha256', $upload->getRealPath()),
+            'visibility' => 'private',
+        ]);
+
+        $oldFile = $enrollment->certificate;
+        $enrollment->update(['certificate_file_id' => $stored->getKey()]);
+
+        if ($oldFile !== null && ! $this->storedFileInUse($oldFile)) {
+            Storage::disk($oldFile->disk)->delete($oldFile->storage_key);
+            $oldFile->delete();
+        }
+
+        return back();
+    }
+
+    /**
+     * Lepas berkas sertifikat peserta.
+     */
+    public function destroyCertificateFile(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        abort_unless($enrollment->training_event_id === $event->getKey(), 404);
+
+        $file = $enrollment->certificate;
+        $enrollment->update(['certificate_file_id' => null]);
+
+        if ($file !== null && ! $this->storedFileInUse($file)) {
+            Storage::disk($file->disk)->delete($file->storage_key);
+            $file->delete();
+        }
+
+        return back();
+    }
+
+    /**
+     * Unduh berkas sertifikat peserta.
+     */
+    public function downloadCertificateFile(Request $request, TrainingEvent $event, TrainingEnrollment $enrollment): StreamedResponse
+    {
+        $this->authorizeEventView($request, $event);
+
+        abort_unless($enrollment->training_event_id === $event->getKey(), 404);
+
+        $file = $enrollment->certificate;
+
+        abort_if($file === null, 404);
+        abort_unless(Storage::disk($file->disk)->exists($file->storage_key), 404);
+
+        return Storage::disk($file->disk)->download($file->storage_key, $file->original_name);
+    }
+
+    /**
      * Simpan nilai satu peserta untuk seluruh materi event.
      *
      * Setiap komponen harus terisi penuh atau kosong semua. Materi yang
@@ -1121,7 +1206,8 @@ class TrainingEventController extends Controller
     private function storedFileInUse(StoredFile $file): bool
     {
         return TrainingAttachment::query()->where('file_id', $file->getKey())->exists()
-            || LetterAttachment::query()->where('file_id', $file->getKey())->exists();
+            || LetterAttachment::query()->where('file_id', $file->getKey())->exists()
+            || TrainingEnrollment::query()->where('certificate_file_id', $file->getKey())->exists();
     }
 
     /**

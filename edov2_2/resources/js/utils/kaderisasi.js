@@ -19,7 +19,7 @@ export function labelKlasifikasi(value) {
 }
 
 export function judulKegiatan(program) {
-    return formalPengkaderan(program?.nama)?.fullname ?? program?.nama ?? '';
+    return program?.fullname ?? formalPengkaderan(program?.nama)?.fullname ?? program?.nama ?? '';
 }
 
 export function kunciJenisPengkaderan(nama) {
@@ -27,6 +27,8 @@ export function kunciJenisPengkaderan(nama) {
 }
 
 export function tipeEvent(program) {
+    // Data server sudah membawa jenis eksplisit; data mock menurunkannya dari nama.
+    if (program?.type === 'formal' || program?.type === 'nonformal') return program.type;
     return formalPengkaderan(program?.nama) ? 'formal' : 'nonformal';
 }
 

@@ -41,6 +41,17 @@ class DatabaseSeeder extends Seeder
             LeadershipTermSeeder::class,
             MembershipSeeder::class,
             OrganizationalUnitUserSeeder::class,
+            // Kaderisasi butuh jenis pengkaderan, unit, dan anggota lebih dulu.
+            TrainingTypeSeeder::class,
+            TrainingEventSeeder::class,
+            TrainingOrganizerSeeder::class,
+            TrainingEnrollmentSeeder::class,
+            // Materi dan nilai butuh event serta pendaftaran di atas.
+            TrainingMaterialSeeder::class,
+            TrainingTypeMaterialSeeder::class,
+            AssessmentSchemaSeeder::class,
+            TrainingMaterialAssignmentSeeder::class,
+            MaterialScoreSeeder::class,
             LetterIndexCodeSeeder::class,
             LetterNumberingRuleSeeder::class,
             LetterTemplateSeeder::class,

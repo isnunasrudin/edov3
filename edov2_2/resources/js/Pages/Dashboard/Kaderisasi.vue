@@ -15,6 +15,15 @@ import { judulKegiatan, labelTipeEvent, registrationLabel, registrationOpen, tip
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
+const props = defineProps({
+    // Data server (null = halaman memakai store prototipe).
+    events: { type: Array, default: null },
+    stats: { type: Array, default: null },
+    canManage: { type: Boolean, default: false },
+});
+
+const serverMode = computed(() => Array.isArray(props.events));
+
 const query = ref('');
 const type = ref('semua');
 const currentPage = ref(1);
@@ -23,24 +32,63 @@ const pageSize = 8;
 const programModalOpen = ref(false);
 const deletingProgram = ref(null);
 
-const activityIcons = { MAKESTA: 'ph-seal-check', LAKMUD: 'ph-graduation-cap', Lainnya: 'ph-list-dashes' };
-const stats = computed(() => [
-    ...kaderisasi.jumlahAnggotaPerPengkaderan().map((row) => ({ ...row, icon: activityIcons[row.label], note: 'Pendaftaran disetujui' })),
-    { label: 'Jumlah Anggota', value: totalAnggota, icon: 'ph-users-three', note: 'Total contoh' },
-]);
+const activityIcons = { MAKESTA: 'ph-seal-check', LAKMUD: 'ph-graduation-cap', Lainnya: 'ph-list-dashes', 'Jumlah Anggota': 'ph-users-three' };
+const stats = computed(() => {
+    const source = props.stats ?? [
+        ...kaderisasi.jumlahAnggotaPerPengkaderan().map((row) => ({ ...row, note: 'Pendaftaran disetujui' })),
+        { label: 'Jumlah Anggota', value: totalAnggota, note: 'Total contoh' },
+    ];
+    return source.map((row) => ({ ...row, icon: activityIcons[row.label] ?? 'ph-users-three' }));
+});
+
+// Samakan bentuk baris server dengan fixture agar template tidak bercabang.
+function normalizeServerEvent(row) {
+    return {
+        id: row.id,
+        nama: row.code,
+        fullname: row.name,
+        type: row.type,
+        tanggal: row.start_date,
+        durasi: row.duration_days,
+        lokasi: row.location,
+        pelaksana: row.organizers?.length ? row.organizers.join(' & ') : (row.external_organizer_name ?? '—'),
+        externalPelaksana: row.external_organizer_name,
+        pesertaCount: row.enrollments_count,
+        registrationFrom: row.registration_start_date,
+        registrationUntil: row.registration_end_date,
+        registrationForced: row.force_registration_open,
+        logo: null,
+    };
+}
+
+const activities = computed(() =>
+    serverMode.value ? props.events.map(normalizeServerEvent) : kaderisasi.events,
+);
+
+function pelaksana(row) {
+    return row.pelaksana ?? kaderisasi.labelPelaksana(row);
+}
+
+function jumlahPeserta(row) {
+    return row.pesertaCount ?? kaderisasi.jumlahPeserta(row.id);
+}
+
+function alasanHapus(row) {
+    return serverMode.value ? 'Pengelolaan event lewat server belum tersedia.' : kaderisasi.alasanHapusEvent(row.id);
+}
 
 const filtered = computed(() => {
     const term = query.value.toLowerCase().trim();
 
-    return kaderisasi.events
+    return activities.value
         .filter((item) => type.value === 'semua' || tipeEvent(item) === type.value)
         .filter((item) => {
             if (!term) return true;
-            return `${item.nama} ${judulKegiatan(item)} ${kaderisasi.labelPelaksana(item)} ${item.lokasi}`
+            return `${item.nama} ${judulKegiatan(item)} ${pelaksana(item)} ${item.lokasi}`
                 .toLowerCase()
                 .includes(term);
         })
-        .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+        .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
 });
 
 const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
@@ -74,7 +122,7 @@ function openCreate() {
 }
 
 function confirmDelete() {
-    if (!deletingProgram.value) return;
+    if (!deletingProgram.value || serverMode.value) return;
 
     const id = deletingProgram.value.id;
     const removed = kaderisasi.hapusEvent(id);
@@ -93,8 +141,8 @@ function confirmDelete() {
         icon="ph-graduation-cap"
     >
         <template #actions>
-            <Link href="/dashboard/kaderisasi/pengaturan" class="btn-secondary min-h-11"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Pengaturan Pengkaderan</Link>
-            <button class="btn-primary min-h-11 group" @click="openCreate">
+            <Link v-if="!serverMode" href="/dashboard/kaderisasi/pengaturan" class="btn-secondary min-h-11"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Pengaturan Pengkaderan</Link>
+            <button v-if="!serverMode" class="btn-primary min-h-11 group" @click="openCreate">
                 <span>Buat Event</span>
                 <span class="btn-trail" aria-hidden="true">
                     <i class="ph-light ph-plus text-sm"></i>
@@ -171,7 +219,7 @@ function confirmDelete() {
                             </div>
                         </td>
                         <td class="td">
-                            <span class="block max-w-[18rem] text-xs">{{ kaderisasi.labelPelaksana(row) }}</span>
+                            <span class="block max-w-[18rem] text-xs">{{ pelaksana(row) }}</span>
                             <span v-if="row.externalPelaksana" class="mt-0.5 inline-block text-[10px] font-semibold text-muted">Penyelenggara eksternal</span>
                         </td>
                         <td class="td whitespace-nowrap">
@@ -179,7 +227,7 @@ function confirmDelete() {
                             <span class="block text-[10px] text-muted">{{ row.durasi }} hari</span>
                         </td>
                         <td class="td">
-                            <span class="badge bg-brand-soft text-brand">{{ kaderisasi.jumlahPeserta(row.id) }}</span>
+                            <span class="badge bg-brand-soft text-brand">{{ jumlahPeserta(row) }}</span>
                             <span class="ml-1 text-[10px] text-muted">tercatat</span>
                         </td>
                         <td class="td">
@@ -191,11 +239,11 @@ function confirmDelete() {
                                 <Link :href="`/dashboard/kaderisasi/${row.id}`" class="icon-btn-sm" :aria-label="`Lihat ${row.nama}`" title="Lihat detail">
                                     <i class="ph-light ph-eye" aria-hidden="true"></i>
                                 </Link>
-                                <Link :href="`/dashboard/kaderisasi/${row.id}`" class="icon-btn-sm" :aria-label="`Ubah ${row.nama}`" title="Ubah event">
+                                <Link v-if="!serverMode" :href="`/dashboard/kaderisasi/${row.id}`" class="icon-btn-sm" :aria-label="`Ubah ${row.nama}`" title="Ubah event">
                                     <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
                                 </Link>
-                                <button class="icon-btn-sm hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" :aria-label="kaderisasi.alasanHapusEvent(row.id) || `Hapus ${row.nama}`"
-                                    :title="kaderisasi.alasanHapusEvent(row.id) || 'Hapus event'" :disabled="!!kaderisasi.alasanHapusEvent(row.id)" @click="deletingProgram = row">
+                                <button v-if="!serverMode" class="icon-btn-sm hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" :aria-label="alasanHapus(row) || `Hapus ${row.nama}`"
+                                    :title="alasanHapus(row) || 'Hapus event'" :disabled="!!alasanHapus(row)" @click="deletingProgram = row">
                                     <i class="ph-light ph-trash" aria-hidden="true"></i>
                                 </button>
                             </div>
@@ -218,7 +266,8 @@ function confirmDelete() {
 
     <p class="mt-4 text-[11px] text-muted">
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Perubahan pendaftaran dan event hanya tersimpan di sesi prototipe ini.
+        <template v-if="serverMode">Daftar event dibaca dari database. Pembuatan dan pengubahan event menyusul.</template>
+        <template v-else>Perubahan pendaftaran dan event hanya tersimpan di sesi prototipe ini.</template>
     </p>
 
     <ProgramFormModal :open="programModalOpen" @close="programModalOpen = false" />

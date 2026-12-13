@@ -623,7 +623,7 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 ## Risiko & keputusan
 
 ### Keputusan arsitektur (13 Des 2026)
-- [x] **DB dev: PostgreSQL via Docker** (`docker-compose.yml`, host port 5433 karena 5432 dipakai PostgreSQL sistem). SQLite hanya untuk test yang tidak menyentuh constraint Postgres.
+- [x] **DB dev: PostgreSQL lokal** `next_edo` pada `127.0.0.1:5432` (user `postgres`), dipilih 13 Des 2026. `docker-compose.yml` (port 5433, database `edo`) tetap tersedia sebagai alternatif. SQLite hanya untuk test yang tidak menyentuh constraint Postgres.
 - [x] **Auth: manual** (tanpa Breeze/Fortify): login, register, reset, verifikasi kontak, middleware konteks jabatan. Tidak ada dependency baru.
 - [x] **Editor kanonik: `SuratEditorV2.vue`.** V1 dibekukan; draf `localStorage` lama butuh jalur impor sebelum dihapus.
 - [x] **Migrasi UI: Inertia props + `useForm`.** Store `reactive` dihapus per domain; tidak memakai lapisan adapter perantara.

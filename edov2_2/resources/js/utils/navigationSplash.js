@@ -37,10 +37,9 @@ function ruang(path) {
 
 function profilKunjungan(asal, tujuan) {
     if (!tujuan || asal === tujuan) return null;
-    if (EDITOR.has(tujuan)) return EDITOR.get(tujuan);
-    const dari = ruang(asal);
-    const ke = ruang(tujuan);
-    return dari && ke && dari !== ke ? RUANG[ke] : null;
+    // Splash ruang dihapus: perpindahan organisasi ↔ pribadi memakai mode sesi
+    // dan tombol khusus, bukan transisi halaman.
+    return EDITOR.get(tujuan) ?? null;
 }
 
 function cocokTujuan(ticket, path) {

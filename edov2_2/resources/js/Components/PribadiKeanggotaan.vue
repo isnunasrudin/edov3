@@ -9,7 +9,6 @@ import { dashboard, detachJabatan, jenisJabatanById, periodeById, pimpinanById }
 import { pilihanJabatanSaya } from '@/stores/sessionDemo';
 import { showToast } from '@/composables/useToast';
 import { labelStatusKeanggotaan, rentangPeriode } from '@/utils/pimpinan';
-import { PRIBADI_PATH } from '@/utils/pribadi';
 
 const props = defineProps({ anggotaId: { type: String, required: true } });
 const mengajukan = ref(false);
@@ -31,7 +30,7 @@ function tarikPengajuan() {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-xs text-muted">Pengajuan baru menunggu konfirmasi Pimpinan. Jabatan dan status yang sudah tercatat tidak diedit dari ruang pribadi.</p>
             <div class="flex flex-wrap gap-2">
-                <Link v-if="pilihanJabatanSaya.length" :href="`${PRIBADI_PATH}#konteks-pimpinan`" class="btn-secondary btn-sm min-h-10">Gunakan Jabatan Aktif</Link>
+                <Link v-if="pilihanJabatanSaya.length" :href="`/dashboard#konteks-pimpinan`" class="btn-secondary btn-sm min-h-10">Gunakan Jabatan Aktif</Link>
                 <button type="button" class="btn-primary btn-sm min-h-10" @click="mengajukan = true"><i class="ph-light ph-plus" aria-hidden="true"></i> Ajukan Keanggotaan</button>
             </div>
         </div>

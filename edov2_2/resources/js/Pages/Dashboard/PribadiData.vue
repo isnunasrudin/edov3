@@ -7,7 +7,7 @@ import EmptyState from '@/Components/EmptyState.vue';
 import KtaPreview from '@/Components/KtaPreview.vue';
 import AnggotaProfilServer from '@/Components/AnggotaProfilServer.vue';
 import PribadiBerandaServer from '@/Components/PribadiBerandaServer.vue';
-import { BAGIAN_PRIBADI, PRIBADI_PATH } from '@/utils/pribadi';
+import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 import { formatDate } from '@/utils/format';
 import { labelStatusPeserta } from '@/utils/kaderisasi';
 
@@ -38,7 +38,7 @@ const serverMember = computed(() => (props.profile === null ? null : {
     <Head :title="`${halaman.label} · EDO v2`" />
     <PageHeader eyebrow="Pribadi" :title="halaman.label" :description="halaman.description" :icon="halaman.icon">
         <template #actions>
-            <Link v-if="bagian !== 'beranda'" :href="PRIBADI_PATH" class="btn-secondary btn-sm min-h-10">
+            <Link v-if="bagian !== 'beranda'" href="/dashboard" class="btn-secondary btn-sm min-h-10">
                 <i class="ph-light ph-arrow-left" aria-hidden="true"></i> Beranda Pribadi
             </Link>
         </template>

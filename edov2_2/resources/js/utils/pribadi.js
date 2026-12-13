@@ -1,7 +1,7 @@
 export const PRIBADI_PATH = '/dashboard/pribadi';
 
 export const BAGIAN_PRIBADI = {
-    beranda: { href: PRIBADI_PATH, label: 'Beranda Pribadi', icon: 'ph-house', description: 'Lihat ringkasan data Anda dan pilih Pimpinan yang ingin diwakili.' },
+    beranda: { href: '/dashboard', label: 'Beranda Pribadi', icon: 'ph-house', description: 'Lihat ringkasan data Anda dan pilih Pimpinan yang ingin diwakili.' },
     profil: { href: `${PRIBADI_PATH}/profil`, label: 'Profil Saya', icon: 'ph-user', description: 'Kelola biodata, kontak, dan domisili akun Anda.' },
     pendidikan: { href: `${PRIBADI_PATH}/pendidikan`, label: 'Pendidikan Saya', icon: 'ph-student', description: 'Catat riwayat pendidikan Anda.' },
     pengkaderan: { href: `${PRIBADI_PATH}/pengkaderan`, label: 'Pengkaderan Saya', icon: 'ph-graduation-cap', description: 'Lihat riwayat kegiatan dan daftar kegiatan yang masih terbuka.' },

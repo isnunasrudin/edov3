@@ -5,7 +5,7 @@ import { kunjungiDenganSplash } from '@/utils/navigationSplash';
 import { showToast } from '@/composables/useToast';
 import { anggotaSaya, jabatanSaya, keluarDemo } from '@/stores/sessionDemo';
 import { initials } from '@/utils/format';
-import { BAGIAN_PRIBADI, PRIBADI_PATH } from '@/utils/pribadi';
+import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
 const props = defineProps({ pribadi: { type: Boolean, default: false } });
 
@@ -23,8 +23,8 @@ const actions = computed(() => [
     { icon: 'ph-house', label: 'Beranda publik', route: '/' },
     { icon: 'ph-user', label: 'Profil Saya', route: BAGIAN_PRIBADI.profil.href },
     ...(props.pribadi
-        ? [{ icon: 'ph-buildings', label: 'Ruang Pimpinan', route: '/dashboard' }]
-        : [{ icon: 'ph-user-circle', label: 'Ruang Pribadi', route: PRIBADI_PATH }]),
+        ? [{ icon: 'ph-buildings', label: 'Ruang Pimpinan', mode: 'ORGANIZATION' }]
+        : [{ icon: 'ph-user-circle', label: 'Ruang Pribadi', mode: 'PERSONAL' }]),
     ...(authUser.value
         ? [{ icon: 'ph-sign-out', label: 'Keluar', logout: true, danger: true }]
         : [{ icon: 'ph-sign-in', label: 'Masuk', route: '/login' }]),
@@ -43,6 +43,12 @@ function run(action) {
     if (action.danger) {
         keluarDemo();
         showToast('Anda keluar dari sesi demo.', 'info');
+    }
+
+    if (action.mode) {
+        router.post('/dashboard/mode', { mode: action.mode });
+
+        return;
     }
 
     kunjungiDenganSplash(action.route);

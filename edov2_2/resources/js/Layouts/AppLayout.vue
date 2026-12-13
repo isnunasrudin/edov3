@@ -11,7 +11,7 @@ defineOptions({ inheritAttrs: false });
 
 const page = usePage();
 const sidebarOpen = ref(false);
-const pribadi = computed(() => isRuangPribadi(page.url));
+const pribadi = computed(() => isRuangPribadi(page.url) || page.component === 'Dashboard/PribadiData');
 const tabPages = new Set(['Dashboard/AnggotaDetail', 'Dashboard/PimpinanDetail', 'Dashboard/KaderisasiDetail', 'Dashboard/KaderisasiPengaturan', 'Dashboard/NomorSertifikat', 'Dashboard/NomorSertifikatPengaturan', 'Dashboard/PersuratanPengaturan', 'Dashboard/JenisSurat', 'Dashboard/PribadiData']);
 // Tab dan konteks detail di query string bukan perpindahan halaman.
 const pageTransitionKey = computed(() => tabPages.has(page.component)

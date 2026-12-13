@@ -9,7 +9,7 @@ import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSUR
 
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
-defineProps({
+const props = defineProps({
     sidebarOpen: { type: Boolean, default: false },
     pribadi: { type: Boolean, default: false },
 });
@@ -42,6 +42,7 @@ const titles = {
 
 const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
 const pageTitle = computed(() => {
+    if (currentPath.value === '/dashboard') return props.pribadi ? 'Beranda Pribadi' : 'Ringkasan Organisasi';
     if (currentPath.value === PERSURATAN_PATH) return (ARSIP_SURAT[page.props.jenis] ?? ARSIP_SURAT.masuk).label;
     if (titles[currentPath.value]) return titles[currentPath.value];
     if (currentPath.value.startsWith('/dashboard/pimpinan/')) return 'Detail Pimpinan';

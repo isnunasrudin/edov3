@@ -1,11 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
-import NavigationSplashLink from './NavigationSplashLink.vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { pendingSurat, totalAnggota, totalPimpinanAgregat } from '@/stores/dashboard';
 import { formatNumber } from '@/utils/format';
 import { jabatanSaya } from '@/stores/sessionDemo';
-import { DATA_SAYA, PRIBADI_PATH } from '@/utils/pribadi';
+import { DATA_SAYA } from '@/utils/pribadi';
 import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
 
 defineProps({
@@ -18,9 +17,12 @@ defineEmits(['close']);
 const page = usePage();
 const logo = '/images/edo.png';
 const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
-const ruangPimpinan = computed(() => jabatanSaya.value ? '/dashboard' : `${PRIBADI_PATH}#konteks-pimpinan`);
 const konteks = computed(() => page.props.context ?? null);
 const konteksAktif = computed(() => (konteks.value?.units ?? []).find((unit) => unit.id === konteks.value?.active_organizational_unit_id) ?? null);
+function switchMode() {
+    router.post('/dashboard/mode', { mode: pribadi.value ? 'ORGANIZATION' : 'PERSONAL' });
+}
+
 const subjudul = computed(() => (
     konteksAktif.value?.name
     ?? jabatanSaya.value?.pimpinan.nama
@@ -98,17 +100,17 @@ function isActive(href) {
         </div>
 
         <div class="px-3 pb-2">
-            <NavigationSplashLink :href="pribadi ? ruangPimpinan : PRIBADI_PATH" class="nav-link border border-line/70 bg-elevated/50" @click="$emit('close')">
+            <button type="button" class="nav-link w-full border border-line/70 bg-elevated/50 text-left" @click="switchMode(); $emit('close')">
                 <i :class="['ph-light text-lg', pribadi ? 'ph-buildings' : 'ph-user-circle']" aria-hidden="true"></i>
-                <span>{{ pribadi ? (jabatanSaya ? 'Buka Ruang Pimpinan' : 'Pilih Pimpinan') : 'Buka Ruang Pribadi' }}</span>
+                <span>{{ pribadi ? 'Buka Ruang Pimpinan' : 'Buka Ruang Pribadi' }}</span>
                 <i class="ph-light ph-arrow-up-right ml-auto text-sm" aria-hidden="true"></i>
-            </NavigationSplashLink>
+            </button>
         </div>
 
         <nav v-if="pribadi" class="flex-1 overflow-y-auto px-3 pb-4" aria-label="Navigasi pribadi">
             <p class="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Utama</p>
-            <Link :href="PRIBADI_PATH" :class="['nav-link', { 'is-active': currentPath === PRIBADI_PATH }]"
-                :aria-current="currentPath === PRIBADI_PATH ? 'page' : undefined" @click="$emit('close')">
+            <Link href="/dashboard" :class="['nav-link', { 'is-active': currentPath === '/dashboard' }]"
+                :aria-current="currentPath === '/dashboard' ? 'page' : undefined" @click="$emit('close')">
                 <i class="ph-light ph-house text-lg" aria-hidden="true"></i> Beranda Pribadi
             </Link>
             <p class="px-3 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Data Saya</p>

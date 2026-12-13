@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\CertificateNumberController;
 use App\Http\Controllers\CertificateNumberingRuleController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardModeController;
 use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\KaderisasiSettingsController;
 use App\Http\Controllers\KtaController;
@@ -68,6 +69,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/dashboard/konteks', [OrganizationalContextController::class, 'destroy'])->name('konteks.destroy');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/dashboard/mode', [DashboardModeController::class, 'update'])->name('dashboard.mode');
     // Pertahankan URL lama, termasuk tautan kembali dari kedua editor.
     Route::middleware('can:letters.view')->group(function () {
         Route::get('/dashboard/persuratan', [LetterArchiveController::class, 'index'])->name('persuratan');
@@ -116,7 +118,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'destroy'])->name('persuratan.draf.destroy');
     });
     Route::prefix('/dashboard/pribadi')->name('pribadi.')->group(function () {
-        Route::get('/', [PribadiController::class, 'beranda'])->name('beranda');
+        Route::get('/', [DashboardModeController::class, 'personal'])->name('beranda');
         Route::get('/profil', [PribadiController::class, 'profil'])->name('profil');
         Route::get('/pendidikan', [PribadiController::class, 'pendidikan'])->name('pendidikan');
         Route::get('/pengkaderan', [PribadiController::class, 'pengkaderan'])->name('pengkaderan');

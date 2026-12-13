@@ -17,6 +17,10 @@ class DashboardController extends Controller
      */
     public function index(Request $request): Response
     {
+        if ($request->session()->get('dashboard_mode') === 'PERSONAL') {
+            return app(PribadiController::class)->beranda($request);
+        }
+
         $members = Member::query()->active()->with('address')->get();
         $incoming = LetterArchiveEntry::query()->where('direction', 'INCOMING')->count();
         $outgoing = LetterArchiveEntry::query()->where('direction', 'OUTGOING')->count();

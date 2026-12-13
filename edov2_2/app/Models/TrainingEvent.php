@@ -106,6 +106,16 @@ class TrainingEvent extends Model
     }
 
     /**
+     * Berkas administrasi event.
+     *
+     * @return HasMany<TrainingAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(TrainingAttachment::class);
+    }
+
+    /**
      * Materi yang ditugaskan pada event ini.
      *
      * @return HasMany<TrainingMaterialAssignment, $this>

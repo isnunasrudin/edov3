@@ -287,14 +287,6 @@ package "Training and Certification" {
         created_at : datetime
         updated_at : datetime
     }
-    entity "certificate_fees" as CERTIFICATE_FEES {
-        training_event_id : ulid <<PK,FK>>
-        recipient_member_id : ulid <<FK>>
-        receipt_file_id : ulid <<FK>>
-        amount_idr : bigint
-        created_at : datetime
-        updated_at : datetime
-    }
     entity "certificate_numbering_rules" as CERTIFICATE_NUMBERING_RULES {
         id : ulid <<PK>>
         organization_code : string <<FK>>
@@ -630,8 +622,6 @@ TRAINING_ENROLLMENTS ||--o{ MATERIAL_SCORES : receives
 TRAINING_MATERIAL_ASSIGNMENTS ||--o{ MATERIAL_SCORES : scored on
 TRAINING_TYPES ||--o{ TRAINING_CHECKLIST_ITEMS : defines
 TRAINING_EVENTS ||--o{ TRAINING_ATTACHMENTS : attaches
-TRAINING_EVENTS ||--o| CERTIFICATE_FEES : sets
-MEMBERS ||--o{ CERTIFICATE_FEES : receives
 TRAINING_ENROLLMENTS ||--o{ CERTIFICATE_NUMBERS : issuance history
 ORGANIZATIONS ||--o{ CERTIFICATE_NUMBERING_RULES : sets
 CERTIFICATE_NUMBERING_RULES |o--o{ CERTIFICATE_NUMBERS : formats
@@ -686,7 +676,6 @@ FILES |o--o{ LEADERSHIP_TERMS : approval_letter_file_id
 FILES |o--o{ TRAINING_EVENTS : logo_file_id
 FILES |o--o{ TRAINING_ENROLLMENTS : certificate_file_id
 FILES ||--o{ TRAINING_ATTACHMENTS : file_id
-FILES |o--o{ CERTIFICATE_FEES : receipt_file_id
 FILES ||--o{ LETTER_ATTACHMENTS : file_id
 FILES |o--o{ MEMBERSHIP_CARDS : file_id
 FILES |o--o{ MEMBERSHIP_CARD_PAYMENTS : receipt_file_id

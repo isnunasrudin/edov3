@@ -43,6 +43,7 @@ class DatabaseSeeder extends Seeder
             OrganizationalUnitUserSeeder::class,
             // Kaderisasi butuh jenis pengkaderan, unit, dan anggota lebih dulu.
             TrainingTypeSeeder::class,
+            TrainingChecklistItemSeeder::class,
             TrainingEventSeeder::class,
             TrainingOrganizerSeeder::class,
             TrainingEnrollmentSeeder::class,

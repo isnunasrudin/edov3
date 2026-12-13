@@ -11,9 +11,12 @@ import KaderisasiEventForm from '@/Components/KaderisasiEventForm.vue';
 import KaderisasiLogo from '@/Components/KaderisasiLogo.vue';
 import KaderisasiPeserta from '@/Components/KaderisasiPeserta.vue';
 import KaderisasiPesertaServer from '@/Components/KaderisasiPesertaServer.vue';
+import KaderisasiPredikatServerModal from '@/Components/KaderisasiPredikatServerModal.vue';
 import KaderisasiMateriModal from '@/Components/KaderisasiMateriModal.vue';
+import KaderisasiMateriServerModal from '@/Components/KaderisasiMateriServerModal.vue';
 import KaderisasiNilaiForm from '@/Components/KaderisasiNilaiForm.vue';
 import KaderisasiAdministrasiForm from '@/Components/KaderisasiAdministrasiForm.vue';
+import KaderisasiAdministrasiServer from '@/Components/KaderisasiAdministrasiServer.vue';
 import KaderisasiEventSettings from '@/Components/KaderisasiEventSettings.vue';
 import { useQueryTab } from '@/composables/usePageQuery';
 import { kaderisasi, persuratan } from '@/stores/dashboard';
@@ -28,9 +31,15 @@ const props = defineProps({
     id: { type: String, required: true },
     // Data server (null = halaman memakai store prototipe).
     event: { type: Object, default: null },
+    organizerIds: { type: Array, default: () => [] },
+    units: { type: Array, default: () => [] },
     participants: { type: Array, default: [] },
     assignments: { type: Array, default: () => [] },
     scores: { type: Array, default: () => [] },
+    materialOptions: { type: Array, default: () => [] },
+    assignedMaterialIds: { type: Array, default: () => [] },
+    checklist: { type: Array, default: () => [] },
+    attachments: { type: Array, default: () => [] },
     memberOptions: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
 });
@@ -55,6 +64,8 @@ function normalizeServerEvent(row) {
         registrationForced: row.force_registration_open,
         kuotaInternal: row.quotas?.internal?.limit ?? null,
         kuotaExternal: row.quotas?.external?.limit ?? null,
+        organizerIds: [...props.organizerIds],
+        updated_at: row.updated_at ?? row.id,
     };
 }
 
@@ -70,15 +81,51 @@ const allTabs = [
 ];
 // Administrasi/pengaturan belum punya tabel; tab itu hanya muncul di mode mock.
 const tabs = computed(() =>
-    serverMode.value ? allTabs.filter((row) => ['kegiatan', 'peserta', 'materi', 'nilai'].includes(row.key)) : allTabs,
+    serverMode.value ? allTabs.filter((row) => ['kegiatan', 'peserta', 'materi', 'nilai', 'administrasi'].includes(row.key)) : allTabs,
 );
 const { tab, setTab } = useQueryTab(tabs);
 
 const deleting = ref(false);
 const materialModalOpen = ref(false);
+const materialServerOpen = ref(false);
+const predikatOpen = ref(false);
 const nilaiEditing = ref(null);
 const nilaiError = ref('');
 const nilaiDraft = ref({});
+const eventError = ref('');
+
+function simpanEvent(payload) {
+    eventError.value = '';
+
+    router.patch(`/dashboard/kaderisasi/${id.value}`, payload, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Data event diperbarui.', 'success'),
+        onError: (errors) => {
+            eventError.value = errors.organizer_ids ?? errors.start_date ?? errors.duration_days
+                ?? errors.location ?? errors.registration_end_date ?? errors.training_type_code
+                ?? errors.name ?? errors.external_organizer_name ?? errors.form
+                ?? 'Event gagal disimpan.';
+        },
+    });
+}
+
+function hitungUlang() {
+    router.put(`/dashboard/kaderisasi/${id.value}/predikat`, {}, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Predikat event dihitung ulang.', 'success'),
+        onError: () => showToast('Predikat gagal dihitung ulang.', 'error'),
+    });
+}
+
+function openMateri() {
+    if (serverMode.value) {
+        materialServerOpen.value = true;
+
+        return;
+    }
+
+    materialModalOpen.value = true;
+}
 
 function openNilai(row) {
     nilaiDraft.value = Object.fromEntries(assignments.value.map((assignment) => {
@@ -164,8 +211,8 @@ const serverNilaiRows = computed(() => {
 });
 const counts = computed(() => (serverMode.value ? {
     peserta: props.participants.length,
-    materi: 0,
-    administrasi: 0,
+    materi: assignments.value.length,
+    administrasi: props.attachments.length,
 } : {
     peserta: kaderisasi.jumlahPeserta(id.value),
     materi: assignments.value.length,
@@ -198,6 +245,22 @@ async function copyLink() {
 
 function confirmDelete() {
     if (!item.value) return;
+
+    if (serverMode.value) {
+        router.delete(`/dashboard/kaderisasi/${id.value}`, {
+            onSuccess: () => {
+                deleting.value = false;
+                showToast('Event pengkaderan berhasil dihapus.', 'success');
+                router.visit('/dashboard/kaderisasi');
+            },
+            onError: () => {
+                deleting.value = false;
+                showToast('Event tidak dapat dihapus.', 'error');
+            },
+        });
+
+        return;
+    }
 
     if (!kaderisasi.hapusEvent(item.value.id)) {
         deleting.value = false;
@@ -298,13 +361,13 @@ function confirmDelete() {
                     <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold">Kegiatan &amp; Pendaftaran</h2>
-                            <p class="mt-1 text-xs text-muted">{{ serverMode ? 'Data event dari database. Pengubahan lewat server menyusul.' : 'Perbarui event, pelaksana, dan pengaturan pendaftaran dalam satu form.' }}</p>
+                            <p class="mt-1 text-xs text-muted">Perbarui event, pelaksana, dan pengaturan pendaftaran dalam satu form.</p>
                         </div>
                         <Link v-if="!serverMode && alasanHapus" :href="NOMOR_SERTIFIKAT_PATH" :data="{ event: id, ...(hanyaNomorIppnu ? { tab: 'ippnu' } : {}) }" class="btn-secondary min-h-11">
                             <i class="ph-light ph-certificate" aria-hidden="true"></i>
                             Kelola Nomor Sertifikat
                         </Link>
-                        <button v-else-if="!serverMode" class="btn-secondary min-h-11 text-danger" @click="deleting = true">
+                        <button v-else-if="!serverMode || canManage" class="btn-secondary min-h-11 text-danger" @click="deleting = true">
                             <i class="ph-light ph-trash" aria-hidden="true"></i>
                             Hapus Event
                         </button>
@@ -338,7 +401,7 @@ function confirmDelete() {
                         </div>
                     </dl>
 
-                    <KaderisasiEventForm v-if="!serverMode" :item="item" />
+                    <KaderisasiEventForm v-if="!serverMode || canManage" :item="item" :server-units="serverMode ? units : null" :submit-error="eventError" @submit="simpanEvent" />
                 </div>
 
                 <!-- Peserta -->
@@ -351,7 +414,7 @@ function confirmDelete() {
                 <div v-show="tab === 'materi'" id="panel-materi" role="tabpanel" aria-labelledby="tab-materi" tabindex="0" class="space-y-4">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div><h2 class="text-sm font-bold">Materi Kegiatan</h2><p class="mt-1 text-xs text-muted">Penugasan memakai salinan nama dan skema dari katalog.</p></div>
-                        <button v-if="isFormal && !serverMode" type="button" class="btn-secondary min-h-11" @click="materialModalOpen = true"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Atur Materi</button>
+                        <button v-if="isFormal" type="button" class="btn-secondary min-h-11" @click="openMateri"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Atur Materi</button>
                     </div>
                     <EmptyState v-if="!isFormal" icon="ph-book-open" title="Event Non-Formal" description="Katalog materi tersedia untuk pengkaderan formal." />
                     <ol v-else-if="assignments.length" class="divide-y divide-line rounded-xl border border-line">
@@ -371,6 +434,8 @@ function confirmDelete() {
                             <p v-if="assignments.length" class="mt-1 text-xs text-muted">{{ predicate.configured ? 'Memakai salinan predikat event.' : 'Belum ada predikat untuk event ini.' }}{{ predicate.locked ? ' Salinan terkunci karena sudah ada nilai.' : '' }}</p>
                         </div>
                         <button v-if="assignments.length && !predicate.locked && !serverMode" type="button" class="btn-secondary min-h-11" @click="copyPredicate">Salin Predikat Global</button>
+                        <button v-if="serverMode && canManage" type="button" class="btn-secondary min-h-11" @click="predikatOpen = true">Atur Predikat</button>
+                        <button v-if="serverMode && canManage" type="button" class="btn-secondary min-h-11" @click="hitungUlang">Hitung Ulang Predikat</button>
                     </div>
                     <KaderisasiNilaiForm v-if="assignments.length && !serverMode" :program-id="id" />
 
@@ -411,7 +476,8 @@ function confirmDelete() {
                 </div>
 
                 <div v-show="tab === 'administrasi'" id="panel-administrasi" role="tabpanel" aria-labelledby="tab-administrasi" tabindex="0">
-                    <KaderisasiAdministrasiForm :program-id="id" />
+                    <KaderisasiAdministrasiServer v-if="serverMode" :event-id="id" :checklist="checklist" :attachments="attachments" :can-manage="canManage" />
+                    <KaderisasiAdministrasiForm v-else :program-id="id" />
                 </div>
 
                 <div v-show="tab === 'pengaturan'" id="panel-pengaturan" role="tabpanel" aria-labelledby="tab-pengaturan" tabindex="0">
@@ -421,6 +487,8 @@ function confirmDelete() {
         </div>
 
         <KaderisasiMateriModal v-if="!serverMode" :open="materialModalOpen" :program-id="id" @close="materialModalOpen = false" />
+        <KaderisasiMateriServerModal v-if="serverMode" :open="materialServerOpen" :event-id="id" :options="materialOptions" :assigned="assignedMaterialIds" @close="materialServerOpen = false" />
+        <KaderisasiPredikatServerModal v-if="serverMode" :open="predikatOpen" :event-id="id" :bands="event?.band_settings ?? []" @close="predikatOpen = false" />
 
         <BaseModal :open="!!nilaiEditing" :title="`Nilai ${nilaiEditing?.name ?? 'Peserta'}`" subtitle="Isi semua komponen setiap materi, atau kosongkan semuanya untuk menghapus nilai materi itu." @close="nilaiEditing = null">
             <form class="space-y-4 p-5" @submit.prevent="saveNilai">
@@ -441,10 +509,10 @@ function confirmDelete() {
             </form>
         </BaseModal>
 
-        <ConfirmModal v-if="!serverMode"
+        <ConfirmModal
             :open="deleting"
             title="Hapus event?"
-            :message="`Event “${title}” beserta peserta, materi event, nilai, tim, dan berkasnya akan dihapus dari sesi ini. Akun anggota dan pengaturan global tetap tersimpan.`"
+            :message="serverMode ? `Event “${title}” beserta peserta, materi, dan nilainya akan dihapus permanen.` : `Event “${title}” beserta peserta, materi event, nilai, tim, dan berkasnya akan dihapus dari sesi ini. Akun anggota dan pengaturan global tetap tersimpan.`"
             confirm-label="Hapus event"
             @close="deleting = false"
             @confirm="confirmDelete"

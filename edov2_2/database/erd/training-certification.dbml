@@ -176,18 +176,6 @@ Table training_attachments {
   }
 }
 
-Table certificate_fees {
-  training_event_id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  recipient_member_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  receipt_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  amount_idr bigint [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `amount_idr >= 0`
-  }
-}
-
 Table certificate_numbering_rules {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
   organization_code text [not null, note: 'Uses the PostgreSQL C collation']
@@ -296,9 +284,6 @@ Ref: material_scores.training_event_id > training_events.id [delete: restrict]
 Ref: training_checklist_items.training_type_id > training_types.id [delete: restrict]
 Ref: training_attachments.training_event_id > training_events.id [delete: restrict]
 Ref: training_attachments.file_id > files.id [delete: restrict]
-Ref: training_events.id - certificate_fees.training_event_id [delete: restrict]
-Ref: certificate_fees.recipient_member_id > members.id [delete: restrict]
-Ref: certificate_fees.receipt_file_id > files.id [delete: restrict]
 Ref: certificate_numbering_rules.organization_code > organizations.code [delete: restrict]
 Ref: certificate_number_sequences.organization_code > organizations.code [delete: restrict]
 Ref: certificate_number_sequences.training_type_id > training_types.id [delete: restrict]

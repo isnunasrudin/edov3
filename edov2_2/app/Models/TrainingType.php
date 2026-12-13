@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -55,6 +56,31 @@ class TrainingType extends Model
     public function gradeBands(): HasMany
     {
         return $this->hasMany(GradeBand::class);
+    }
+
+    /**
+     * Katalog materi yang berlaku untuk jenis ini.
+     *
+     * @return BelongsToMany<TrainingMaterial, $this>
+     */
+    public function trainingMaterials(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            TrainingMaterial::class,
+            'training_type_materials',
+            'training_type_id',
+            'training_material_id',
+        )->withPivot('created_at');
+    }
+
+    /**
+     * Checklist berkas administrasi bawaan jenis ini.
+     *
+     * @return HasMany<TrainingChecklistItem, $this>
+     */
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(TrainingChecklistItem::class)->orderBy('sort_order');
     }
 
     /**

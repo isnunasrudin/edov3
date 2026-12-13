@@ -11,8 +11,14 @@ import { showToast } from '@/composables/useToast';
 import { todayISO } from '@/utils/format';
 import { tipeEvent } from '@/utils/kaderisasi';
 
-const props = defineProps({ item: { type: Object, default: null } });
-const emit = defineEmits(['saved']);
+const props = defineProps({
+    item: { type: Object, default: null },
+    // Daftar unit dari server; null berarti form memakai store prototipe.
+    serverUnits: { type: Array, default: null },
+    submitError: { type: String, default: '' },
+});
+const emit = defineEmits(['saved', 'submit']);
+const serverMode = computed(() => Array.isArray(props.serverUnits));
 const prefix = useId();
 const field = (key) => `${prefix}-${key}`;
 const errors = ref({});
@@ -26,10 +32,23 @@ const initialLogo = shallowRef(null);
 const serialize = () => JSON.stringify({ ...form, logo: undefined });
 const dirty = computed(() => serialize() !== snapshot.value || form.logo !== initialLogo.value);
 
-const pimpinanOptions = computed(() => dashboard.pimpinan
-    .filter((row) => !form.organizerIds.includes(row.id))
-    .map((row) => ({ value: row.id, label: row.nama, description: `${row.level} · ${row.org} · ${row.region}` })),
-);
+const pimpinanOptions = computed(() => {
+    if (serverMode.value) {
+        return props.serverUnits
+            .filter((row) => !form.organizerIds.includes(row.id))
+            .map((row) => ({ value: row.id, label: row.name, description: 'Pimpinan' }));
+    }
+
+    return dashboard.pimpinan
+        .filter((row) => !form.organizerIds.includes(row.id))
+        .map((row) => ({ value: row.id, label: row.nama, description: `${row.level} · ${row.org} · ${row.region}` }));
+});
+
+function namaPimpinan(id) {
+    return serverMode.value
+        ? (props.serverUnits.find((row) => row.id === id)?.name ?? id)
+        : (pimpinanById(id)?.nama ?? id);
+}
 
 const eventDate = computed({
     get: () => ({ start: form.tanggal, end: form.tanggal, startTime: form.startTime, endTime: '' }),
@@ -48,13 +67,18 @@ const registrationRange = computed({
 
 function populate(item) {
     const type = item ? tipeEvent(item) : 'formal';
+    const organizerIds = item
+        ? (serverMode.value
+            ? (item.organizerIds ?? [])
+            : kaderisasi.daftarPenyelenggara(item.id).map((row) => row.id))
+        : [];
     Object.assign(form, {
         type,
         jenjang: item && type === 'formal' ? item.nama : 'MAKESTA',
         nama: type === 'nonformal' ? item?.nama ?? '' : '',
         isExternal: Boolean(item?.externalPelaksana),
         externalPelaksana: item?.externalPelaksana ?? '',
-        organizerIds: item ? kaderisasi.daftarPenyelenggara(item.id).map((row) => row.id) : [],
+        organizerIds,
         tanggal: item?.tanggal ?? todayISO(),
         startTime: item?.startTime ?? '',
         durasi: item?.durasi ?? 2,
@@ -72,7 +96,7 @@ function populate(item) {
     if (logoInput.value) logoInput.value.value = '';
 }
 
-watch(() => props.item?.id, () => populate(props.item), { immediate: true });
+watch(() => [props.item?.id, props.item?.updated_at], () => populate(props.item), { immediate: true });
 
 function addOrganizer(id) {
     if (id && !form.organizerIds.includes(id)) form.organizerIds.push(id);
@@ -99,6 +123,37 @@ function onLogo(event) {
 async function submit() {
     const invalidNumber = ['durasi', 'kuotaInternal', 'kuotaExternal']
         .find((key) => document.getElementById(field(key))?.validity.badInput);
+
+    if (serverMode.value) {
+        if (invalidNumber) {
+            errors.value = { [invalidNumber]: 'Isi bilangan bulat yang valid.' };
+            await nextTick();
+            document.getElementById(field(invalidNumber))?.focus();
+            return;
+        }
+
+        errors.value = {};
+        emit('submit', {
+            type: form.type,
+            training_type_code: form.type === 'formal' ? form.jenjang : null,
+            name: form.type === 'nonformal' ? form.nama.trim() : null,
+            start_date: form.tanggal,
+            start_time: form.startTime || null,
+            duration_days: Number(form.durasi),
+            location: form.lokasi,
+            is_external: form.isExternal,
+            external_organizer_name: form.isExternal ? form.externalPelaksana.trim() : null,
+            organizer_ids: form.isExternal ? [] : [...form.organizerIds],
+            registration_start_date: form.registrationFrom || null,
+            registration_end_date: form.registrationUntil || null,
+            force_registration_open: form.registrationForced,
+            internal_capacity: form.kuotaInternal === '' ? null : Number(form.kuotaInternal),
+            external_capacity: form.kuotaExternal === '' ? null : Number(form.kuotaExternal),
+        });
+
+        return;
+    }
+
     const result = invalidNumber
         ? { errors: { [invalidNumber]: 'Isi bilangan bulat yang valid.' } }
         : kaderisasi.simpanEvent(form, props.item?.id ?? null);
@@ -119,8 +174,9 @@ async function submit() {
 <template>
     <form class="space-y-6" novalidate @submit.prevent="submit">
         <div v-if="Object.keys(errors).length" ref="errorSummary" tabindex="-1" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-xs font-medium text-danger">
-            {{ errors.form ?? 'Periksa field yang ditandai. Data event belum tersimpan.' }}
+            {{ errors.form ?? submitError ?? 'Periksa field yang ditandai. Data event belum tersimpan.' }}
         </div>
+        <p v-else-if="submitError" role="alert" class="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-xs font-medium text-danger">{{ submitError }}</p>
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section class="space-y-4">
@@ -222,8 +278,8 @@ async function submit() {
                         />
                         <ul v-if="form.organizerIds.length" class="mt-2 space-y-1.5" aria-label="Pimpinan penyelenggara terpilih">
                             <li v-for="id in form.organizerIds" :key="id" class="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line bg-surface pl-3 text-xs font-semibold">
-                                {{ pimpinanById(id)?.nama ?? id }}
-                                <button type="button" class="icon-btn-sm h-11 w-11 shrink-0 hover:text-danger" :aria-label="`Lepas ${pimpinanById(id)?.nama ?? id}`" @click="removeOrganizer(id)">
+                                {{ namaPimpinan(id) }}
+                                <button type="button" class="icon-btn-sm h-11 w-11 shrink-0 hover:text-danger" :aria-label="`Lepas ${namaPimpinan(id)}`" @click="removeOrganizer(id)">
                                     <i class="ph-light ph-x text-base" aria-hidden="true"></i>
                                 </button>
                             </li>
@@ -231,7 +287,7 @@ async function submit() {
                     </div>
                 </div>
 
-                <div class="rounded-xl border border-line bg-elevated/40 p-4">
+                <div v-if="!serverMode" class="rounded-xl border border-line bg-elevated/40 p-4">
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Logo kegiatan</p>
                     <div class="mt-3 flex items-center gap-3">
                         <span class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-soft text-brand ring-1 ring-line/60">

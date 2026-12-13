@@ -375,17 +375,6 @@ CREATE TABLE training_attachments (
     UNIQUE (training_event_id, attachment_type, session_key)
 );
 
-CREATE TABLE certificate_fees (
-    training_event_id ulid NOT NULL,
-    recipient_member_id ulid NOT NULL,
-    receipt_file_id ulid,
-    amount_idr bigint NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (training_event_id),
-    CHECK (amount_idr >= 0)
-);
-
 CREATE TABLE certificate_numbering_rules (
     id ulid NOT NULL,
     organization_code text COLLATE "C" NOT NULL,
@@ -908,15 +897,6 @@ ALTER TABLE training_attachments
 
 ALTER TABLE training_attachments
     ADD FOREIGN KEY (file_id) REFERENCES files (id) ON DELETE RESTRICT;
-
-ALTER TABLE certificate_fees
-    ADD FOREIGN KEY (training_event_id) REFERENCES training_events (id) ON DELETE RESTRICT;
-
-ALTER TABLE certificate_fees
-    ADD FOREIGN KEY (recipient_member_id) REFERENCES members (id) ON DELETE RESTRICT;
-
-ALTER TABLE certificate_fees
-    ADD FOREIGN KEY (receipt_file_id) REFERENCES files (id) ON DELETE RESTRICT;
 
 ALTER TABLE certificate_numbering_rules
     ADD FOREIGN KEY (organization_code) REFERENCES organizations (code) ON DELETE RESTRICT;

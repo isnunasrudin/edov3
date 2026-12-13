@@ -8,7 +8,6 @@ export const IMAGE_ACCEPT = ['image/jpeg', 'image/png', 'image/webp'];
 const DOCUMENTS = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 export const CERTIFICATE_ACCEPT = ['application/pdf', ...IMAGE_ACCEPT];
 export const adminAccept = (type) => type === 'photo' ? IMAGE_ACCEPT : [...DOCUMENTS, ...IMAGE_ACCEPT];
-const PAYMENT_RECEIPT_TYPE = 'certificate_payment_receipt';
 
 const validFile = (file, types, maxMB) => typeof File !== 'undefined' && file instanceof File &&
     types.includes(file.type) && file.size > 0 && file.size <= maxMB * 1024 * 1024;
@@ -24,7 +23,6 @@ export function buatStoreKaderisasi({ anggotaById, pimpinanById, punyaNomorSerti
         predikatEvent: new Map(),
         nilai: seedNilai.map((row) => ({ ...row, components: { ...row.components } })),
         tim: [],
-        pembayaran: [],
         berkas: [],
     });
     let sequence = 0;
@@ -45,17 +43,14 @@ export function buatStoreKaderisasi({ anggotaById, pimpinanById, punyaNomorSerti
     const pesertaPunyaNilai = (pesertaId) => state.nilai.some((row) => row.pesertaId === pesertaId);
     const materiPunyaNilai = (assignmentId) => state.nilai.some((row) => row.assignmentId === assignmentId);
     const daftarMateri = (programId) => state.materi.filter((row) => row.programId === programId).sort((a, b) => a.order - b.order);
-    const daftarBerkas = (programId) => state.berkas.filter((row) => row.programId === programId && row.type !== PAYMENT_RECEIPT_TYPE);
+    const daftarBerkas = (programId) => state.berkas.filter((row) => row.programId === programId);
     const nilaiByPeserta = (pesertaId) => state.nilai.filter((row) => row.pesertaId === pesertaId);
     const daftarTim = (programId) => state.tim.filter((row) => row.programId === programId);
-    const pembayaranSertifikat = (programId) => state.pembayaran.find((row) => row.programId === programId) ?? null;
-    const buktiPembayaran = (programId) => state.berkas.find((row) => row.programId === programId && row.type === PAYMENT_RECEIPT_TYPE) ?? null;
     const countAssignments = (id) => state.materi.filter((row) => row.materialId === id).length;
     const namaNonformal = () => [...new Set(state.events.filter((row) => tipeEvent(row) === 'nonformal').map((row) => row.nama))];
     const referensi = buatReferensiKaderisasi({ countAssignments, newId, namaNonformal });
 
     function alasanAnggotaTerkait(anggotaId) {
-        if (state.pembayaran.some((row) => row.recipientId === anggotaId)) return 'Anggota masih menjadi penerima pembayaran sertifikat.';
         if (state.tim.some((row) => row.anggotaId === anggotaId)) return 'Anggota masih ditugaskan dalam tim pengkaderan.';
         const linked = state.peserta.filter((row) => row.anggotaId === anggotaId);
         if (linked.some((row) => nomorSertifikatPeserta(row.id))) return 'Anggota masih memiliki nomor sertifikat pengkaderan.';
@@ -72,23 +67,6 @@ export function buatStoreKaderisasi({ anggotaById, pimpinanById, punyaNomorSerti
         const rows = trainerIds.map((anggotaId) => ({ programId, anggotaId, role: 'trainer' }));
         if (responsibleId) rows.push({ programId, anggotaId: responsibleId, role: 'responsible' });
         state.tim = state.tim.filter((row) => row.programId !== programId).concat(rows);
-        return { saved: true };
-    }
-
-    function simpanPembayaranSertifikat(programId, { fee, recipientId, receipt }) {
-        if (!programById(programId)) return { error: 'Event tidak ditemukan.' };
-        const amount = fee === '' || fee == null ? NaN : Number(fee);
-        if (!Number.isSafeInteger(amount) || amount < 0) return { error: 'Isi biaya dengan nominal Rupiah bulat minimal 0.' };
-        if (!anggotaById(recipientId)) return { error: 'Pilih penerima pembayaran dari Data Anggota.' };
-        if (receipt != null && !validFile(receipt, CERTIFICATE_ACCEPT, 10)) return { error: 'Bukti pembayaran berupa PDF, JPG, PNG, atau WebP maksimal 10 MB.' };
-
-        const previousReceipt = buktiPembayaran(programId);
-        state.pembayaran = state.pembayaran.filter((row) => row.programId !== programId)
-            .concat({ programId, fee: amount, recipientId });
-        if (receipt !== undefined) {
-            const remaining = state.berkas.filter((row) => row.id !== previousReceipt?.id);
-            state.berkas = receipt ? remaining.concat({ id: previousReceipt?.id ?? newId('berkas'), programId, type: PAYMENT_RECEIPT_TYPE, file: receipt }) : remaining;
-        }
         return { saved: true };
     }
 
@@ -361,7 +339,7 @@ export function buatStoreKaderisasi({ anggotaById, pimpinanById, punyaNomorSerti
         const registrationIds = new Set(daftarPeserta(id).map((row) => row.id));
         const assignmentIds = new Set(daftarMateri(id).map((row) => row.id));
         state.nilai = state.nilai.filter((row) => !registrationIds.has(row.pesertaId) && !assignmentIds.has(row.assignmentId));
-        for (const key of ['penyelenggara', 'peserta', 'materi', 'berkas', 'tim', 'pembayaran']) state[key] = state[key].filter((row) => row.programId !== id);
+        for (const key of ['penyelenggara', 'peserta', 'materi', 'berkas', 'tim']) state[key] = state[key].filter((row) => row.programId !== id);
         state.predikatEvent.delete(id);
         state.events = state.events.filter((row) => row.id !== id);
         return true;
@@ -372,7 +350,7 @@ export function buatStoreKaderisasi({ anggotaById, pimpinanById, punyaNomorSerti
         programById, daftarPeserta, daftarPenyelenggara, punyaPenyelenggara, labelPelaksana, jumlahPeserta, jumlahAnggotaPerPengkaderan, kuota,
         riwayatAnggota, agendaPimpinan, daftarMandiri, alasanAnggotaTerkait,
         referensi, namaNonformal, kebutuhanBerkas, statusPredikatEvent, salinPredikatEvent,
-        daftarTim, simpanTim, pembayaranSertifikat, buktiPembayaran, simpanPembayaranSertifikat,
+        daftarTim, simpanTim,
         pesertaPunyaNilai, materiPunyaNilai, daftarMateri, daftarBerkas, nilaiByPeserta,
         simpanEvent, simpanPeserta, alasanLepasPeserta, hapusPeserta, lepasPesertaAnggota, pilihanMateri, simpanMateri, simpanNilai, ringkasanNilai,
         simpanBerkas, hapusBerkas, alasanHapusEvent, hapusEvent,

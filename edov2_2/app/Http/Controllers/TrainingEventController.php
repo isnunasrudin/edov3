@@ -2,19 +2,32 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AssessmentSchema;
+use App\Models\GradeBand;
+use App\Models\LetterAttachment;
 use App\Models\MaterialScore;
 use App\Models\Member;
+use App\Models\OrganizationalUnit;
+use App\Models\StoredFile;
+use App\Models\TrainingAttachment;
+use App\Models\TrainingChecklistItem;
 use App\Models\TrainingEnrollment;
 use App\Models\TrainingEvent;
+use App\Models\TrainingMaterial;
 use App\Models\TrainingMaterialAssignment;
+use App\Models\TrainingOrganizer;
+use App\Models\TrainingType;
 use App\Support\Access;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TrainingEventController extends Controller
 {
@@ -59,6 +72,7 @@ class TrainingEventController extends Controller
             ])->all(),
             'stats' => $this->memberStats(),
             'canManage' => $canManage,
+            'units' => $this->unitOptions(),
         ]);
     }
 
@@ -117,6 +131,18 @@ class TrainingEventController extends Controller
                 'registration_end_date' => $event->registration_end_date?->toDateString(),
                 'force_registration_open' => (bool) $event->force_registration_open,
                 'grade_bands' => $event->grade_bands_snapshot ?? [],
+                'band_settings' => $event->trainingType?->gradeBands()
+                    ->orderBy('minimum_score')
+                    ->get(['id', 'minimum_score', 'maximum_score', 'name'])
+                    ->map(fn (GradeBand $band): array => [
+                        'id' => $band->getKey(),
+                        'minimum_score' => (float) $band->minimum_score,
+                        'maximum_score' => (float) $band->maximum_score,
+                        'name' => $band->name,
+                    ])
+                    ->values()
+                    ->all() ?? [],
+                'updated_at' => $event->updated_at?->toIso8601String(),
                 'quotas' => [
                     'internal' => $this->quota($event->internal_capacity, $usedInternal),
                     'external' => $this->quota($event->external_capacity, $usedExternal),
@@ -130,6 +156,49 @@ class TrainingEventController extends Controller
                 'status' => $enrollment->status,
                 'is_external' => $enrollment->is_external,
             ])->all(),
+            'organizerIds' => $event->organizationalUnits->pluck('id')->values()->all(),
+            'units' => $this->unitOptions(),
+            'materialOptions' => $event->trainingType?->trainingMaterials()
+                ->where('training_materials.is_active', true)
+                ->orderBy('training_materials.code')
+                ->get(['training_materials.id', 'training_materials.code', 'training_materials.name'])
+                ->map(fn (TrainingMaterial $material): array => [
+                    'id' => $material->getKey(),
+                    'code' => (string) $material->code,
+                    'name' => (string) $material->name,
+                ])
+                ->values()
+                ->all() ?? [],
+            'assignedMaterialIds' => $assignments->pluck('training_material_id')->values()->all(),
+            'checklist' => $event->trainingType?->checklistItems()
+                ->get()
+                ->map(fn (TrainingChecklistItem $item): array => [
+                    'id' => $item->getKey(),
+                    'type' => $item->attachment_type,
+                    'label' => $item->item_name,
+                    'session_key' => $item->sessionKey(),
+                    'required' => (bool) $item->is_required,
+                ])
+                ->values()
+                ->all() ?? [],
+            'attachments' => $event->attachments()
+                ->with('file')
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn (TrainingAttachment $attachment): array => [
+                    'id' => $attachment->getKey(),
+                    'type' => $attachment->attachment_type,
+                    'session_key' => $attachment->session_key,
+                    'name' => $attachment->file?->original_name,
+                    'mime' => $attachment->file?->mime,
+                    'size' => $attachment->file?->size_bytes,
+                    'download_url' => route('kaderisasi.berkas.download', [
+                        $event->getKey(),
+                        $attachment->getKey(),
+                    ]),
+                ])
+                ->values()
+                ->all(),
             'assignments' => $assignments->map(function (TrainingMaterialAssignment $assignment): array {
                 $snapshot = (array) $assignment->material_snapshot;
 
@@ -162,6 +231,95 @@ class TrainingEventController extends Controller
                 ->all() : [],
             'canManage' => $canManage,
         ]);
+    }
+
+    /**
+     * Buat event pengkaderan baru.
+     *
+     * Rentang predikat disalin dari jenis pengkaderan saat pembuatan; salinan
+     * itu hanya berubah lewat aksi Hitung Ulang.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validatedEvent($request);
+        $type = $this->resolveTrainingType($data);
+
+        $event = DB::transaction(function () use ($data, $type): TrainingEvent {
+            $event = TrainingEvent::query()->create([
+                'training_type_id' => $type->getKey(),
+                'start_date' => $data['start_date'],
+                'start_time' => $data['start_time'] ?? null,
+                'duration_days' => (int) $data['duration_days'],
+                'location' => $data['location'],
+                'external_organizer_name' => ! empty($data['is_external']) ? $data['external_organizer_name'] : null,
+                'registration_start_date' => $data['registration_start_date'] ?? null,
+                'registration_end_date' => $data['registration_end_date'] ?? null,
+                'force_registration_open' => (bool) ($data['force_registration_open'] ?? false),
+                'internal_capacity' => $this->capacity($data['internal_capacity'] ?? null),
+                'external_capacity' => $this->capacity($data['external_capacity'] ?? null),
+                'grade_bands_snapshot' => $type->gradeBands()
+                    ->orderBy('minimum_score')
+                    ->get()
+                    ->map(fn (GradeBand $band): array => [
+                        'minimum_score' => (float) $band->minimum_score,
+                        'maximum_score' => (float) $band->maximum_score,
+                        'name' => $band->name,
+                    ])
+                    ->all(),
+            ]);
+
+            $this->syncOrganizers($event, (array) ($data['organizer_ids'] ?? []));
+
+            return $event;
+        });
+
+        return redirect()->route('kaderisasi.detail', $event->getKey());
+    }
+
+    /**
+     * Perbarui data event.
+     *
+     * Snapshot predikat tidak ikut dihitung ulang; gunakan aksi Hitung Ulang
+     * agar nilai yang sudah tersimpan tetap memakai salinan lama.
+     */
+    public function update(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $data = $this->validatedEvent($request);
+        $type = $this->resolveTrainingType($data);
+
+        $event->update([
+            'training_type_id' => $type->getKey(),
+            'start_date' => $data['start_date'],
+            'start_time' => $data['start_time'] ?? null,
+            'duration_days' => (int) $data['duration_days'],
+            'location' => $data['location'],
+            'external_organizer_name' => ! empty($data['is_external']) ? $data['external_organizer_name'] : null,
+            'registration_start_date' => $data['registration_start_date'] ?? null,
+            'registration_end_date' => $data['registration_end_date'] ?? null,
+            'force_registration_open' => (bool) ($data['force_registration_open'] ?? false),
+            'internal_capacity' => $this->capacity($data['internal_capacity'] ?? null),
+            'external_capacity' => $this->capacity($data['external_capacity'] ?? null),
+        ]);
+
+        $this->syncOrganizers($event, (array) ($data['organizer_ids'] ?? []));
+
+        return back();
+    }
+
+    /**
+     * Hapus event beserta peserta, materi, dan nilainya.
+     */
+    public function destroy(TrainingEvent $event): RedirectResponse
+    {
+        DB::transaction(function () use ($event): void {
+            MaterialScore::query()->where('training_event_id', $event->getKey())->delete();
+            TrainingMaterialAssignment::query()->where('training_event_id', $event->getKey())->delete();
+            TrainingEnrollment::query()->where('training_event_id', $event->getKey())->delete();
+            TrainingOrganizer::query()->where('training_event_id', $event->getKey())->delete();
+            $event->delete();
+        });
+
+        return redirect()->route('kaderisasi');
     }
 
     /**
@@ -228,6 +386,276 @@ class TrainingEventController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Tambah rentang predikat pada jenis pengkaderan event.
+     */
+    public function storeBand(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $data = $this->validatedBand($request);
+
+        GradeBand::query()->create([
+            'training_type_id' => $event->training_type_id,
+            'minimum_score' => $data['minimum_score'],
+            'maximum_score' => $data['maximum_score'],
+            'name' => $data['name'],
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Ubah satu rentang predikat milik jenis pengkaderan event.
+     */
+    public function updateBand(Request $request, TrainingEvent $event, GradeBand $band): RedirectResponse
+    {
+        abort_unless($band->training_type_id === $event->training_type_id, 404);
+
+        $band->update($this->validatedBand($request));
+
+        return back();
+    }
+
+    /**
+     * Hapus satu rentang predikat milik jenis pengkaderan event.
+     */
+    public function destroyBand(TrainingEvent $event, GradeBand $band): RedirectResponse
+    {
+        abort_unless($band->training_type_id === $event->training_type_id, 404);
+
+        $band->delete();
+
+        return back();
+    }
+
+    /**
+     * Hitung ulang rentang predikat event dari pengaturan jenis terbaru.
+     *
+     * Nilai yang sudah tersimpan tidak diubah; hanya salinan rentang yang
+     * dipakai untuk menampilkan predikat.
+     */
+    public function recalculateBands(TrainingEvent $event): RedirectResponse
+    {
+        $type = $event->trainingType;
+
+        $bands = $type === null ? [] : $type->gradeBands()
+            ->orderBy('minimum_score')
+            ->get()
+            ->map(fn (GradeBand $band): array => [
+                'minimum_score' => (float) $band->minimum_score,
+                'maximum_score' => (float) $band->maximum_score,
+                'name' => $band->name,
+            ])
+            ->all();
+
+        $event->update(['grade_bands_snapshot' => $bands]);
+
+        return back();
+    }
+
+    /**
+     * Ganti daftar materi yang ditugaskan pada event.
+     *
+     * Materi baru disalin dari katalog beserta skema penilaiannya. Materi yang
+     * sudah dinilai tidak bisa dilepas agar riwayat nilai tetap utuh.
+     */
+    public function updateMaterials(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $data = $request->validate([
+            'material_ids' => ['array'],
+            'material_ids.*' => ['string', 'max:26', 'exists:training_materials,id'],
+        ]);
+
+        $type = $event->trainingType;
+
+        if ($type === null) {
+            throw ValidationException::withMessages([
+                'material_ids' => 'Event belum memiliki jenis pengkaderan.',
+            ]);
+        }
+
+        $materialIds = array_values(array_unique(array_map('strval', $data['material_ids'] ?? [])));
+        $allowedIds = $type->trainingMaterials()
+            ->where('training_materials.is_active', true)
+            ->pluck('training_materials.id')
+            ->all();
+
+        foreach ($materialIds as $materialId) {
+            if (! in_array($materialId, $allowedIds, true)) {
+                throw ValidationException::withMessages([
+                    'material_ids' => 'Materi yang dipilih tidak berlaku untuk jenis pengkaderan ini.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($event, $materialIds): void {
+            $existing = $event->materialAssignments()->get()->keyBy('training_material_id');
+            $scoredAssignmentIds = MaterialScore::query()
+                ->where('training_event_id', $event->getKey())
+                ->distinct()
+                ->pluck('material_assignment_id')
+                ->all();
+
+            foreach ($materialIds as $index => $materialId) {
+                $assignment = $existing->get($materialId);
+
+                if ($assignment !== null) {
+                    $assignment->update(['sort_order' => $index + 1]);
+
+                    continue;
+                }
+
+                $material = TrainingMaterial::query()->findOrFail($materialId);
+                $schema = AssessmentSchema::query()
+                    ->where('training_type_id', $event->training_type_id)
+                    ->where('training_material_id', $material->getKey())
+                    ->first()
+                    ?? AssessmentSchema::query()
+                        ->where('training_type_id', $event->training_type_id)
+                        ->whereNull('training_material_id')
+                        ->first();
+
+                if ($schema === null) {
+                    throw ValidationException::withMessages([
+                        'material_ids' => 'Skema penilaian untuk materi tersebut belum tersedia.',
+                    ]);
+                }
+
+                TrainingMaterialAssignment::query()->create([
+                    'training_event_id' => $event->getKey(),
+                    'training_material_id' => $material->getKey(),
+                    'sort_order' => $index + 1,
+                    'material_snapshot' => [
+                        'code' => $material->code,
+                        'name' => $material->name,
+                        'names_by_gender' => $material->names_by_gender,
+                        'components' => $schema->components,
+                    ],
+                ]);
+            }
+
+            foreach ($existing as $materialId => $assignment) {
+                if (in_array((string) $materialId, $materialIds, true)) {
+                    continue;
+                }
+
+                if (in_array($assignment->getKey(), $scoredAssignmentIds, true)) {
+                    throw ValidationException::withMessages([
+                        'material_ids' => 'Materi yang sudah memiliki nilai tidak dapat dilepas.',
+                    ]);
+                }
+
+                $assignment->delete();
+            }
+        });
+
+        return back();
+    }
+
+    /**
+     * Unggah atau ganti berkas administrasi event.
+     *
+     * TOR/LPJ hanya satu berkas per event. Foto dan berkas lain memakai kunci
+     * sesi; unggahan dengan kunci yang sama menggantikan berkas sebelumnya.
+     */
+    public function storeAttachment(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $data = $request->validate([
+            'attachment_type' => ['required', Rule::in(TrainingChecklistItem::TYPES)],
+            'session_key' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $type = (string) $data['attachment_type'];
+        $single = in_array($type, TrainingChecklistItem::SINGLE_TYPES, true);
+        $sessionKey = $single ? '' : Str::slug((string) ($data['session_key'] ?? ''));
+
+        if (! $single && $sessionKey === '') {
+            throw ValidationException::withMessages([
+                'session_key' => 'Isi nama sesi atau nama berkas.',
+            ]);
+        }
+
+        $mimes = $type === TrainingChecklistItem::TYPE_PHOTO
+            ? ['jpg', 'jpeg', 'png', 'webp']
+            : ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'];
+        $maxKb = $type === TrainingChecklistItem::TYPE_PHOTO ? 10240 : 20480;
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:'.implode(',', $mimes), 'max:'.$maxKb],
+        ]);
+
+        $upload = $request->file('file');
+        $disk = (string) config('filesystems.attachments_disk', 'local');
+        $path = Storage::disk($disk)->putFile('training/'.$event->getKey(), $upload);
+
+        $stored = StoredFile::query()->create([
+            'uploader_user_id' => $request->user()->getKey(),
+            'disk' => $disk,
+            'storage_key' => $path,
+            'original_name' => $upload->getClientOriginalName(),
+            'mime' => $upload->getClientMimeType() ?? 'application/octet-stream',
+            'size_bytes' => $upload->getSize() ?? 0,
+            'checksum' => hash_file('sha256', $upload->getRealPath()),
+            'visibility' => 'private',
+        ]);
+
+        $existing = $event->attachments()
+            ->where('attachment_type', $type)
+            ->where('session_key', $sessionKey)
+            ->with('file')
+            ->first();
+
+        if ($existing !== null) {
+            $oldFile = $existing->file;
+            $existing->delete();
+
+            if ($oldFile !== null && ! $this->storedFileInUse($oldFile)) {
+                Storage::disk($oldFile->disk)->delete($oldFile->storage_key);
+                $oldFile->delete();
+            }
+        }
+
+        $event->attachments()->create([
+            'file_id' => $stored->getKey(),
+            'attachment_type' => $type,
+            'session_key' => $sessionKey,
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Hapus berkas administrasi event beserta berkas fisik yang tak terpakai.
+     */
+    public function destroyAttachment(TrainingEvent $event, TrainingAttachment $attachment): RedirectResponse
+    {
+        abort_unless($attachment->training_event_id === $event->getKey(), 404);
+
+        $file = $attachment->file;
+        $attachment->delete();
+
+        if ($file !== null && ! $this->storedFileInUse($file)) {
+            Storage::disk($file->disk)->delete($file->storage_key);
+            $file->delete();
+        }
+
+        return back();
+    }
+
+    /**
+     * Unduh berkas administrasi event.
+     */
+    public function downloadAttachment(TrainingEvent $event, TrainingAttachment $attachment): StreamedResponse
+    {
+        abort_unless($attachment->training_event_id === $event->getKey(), 404);
+
+        $file = $attachment->file;
+
+        abort_if($file === null, 404);
+        abort_unless(Storage::disk($file->disk)->exists($file->storage_key), 404);
+
+        return Storage::disk($file->disk)->download($file->storage_key, $file->original_name);
     }
 
     /**
@@ -366,6 +794,157 @@ class TrainingEventController extends Controller
             'used' => $used,
             'remaining' => $limit === null ? null : max(0, $limit - $used),
         ];
+    }
+
+    /**
+     * Pilihan unit organisasi untuk pemilih penyelenggara.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function unitOptions(): array
+    {
+        return OrganizationalUnit::query()
+            ->active()
+            ->orderBy('legacy_name')
+            ->get(['id', 'legacy_name'])
+            ->map(fn (OrganizationalUnit $unit): array => [
+                'id' => $unit->getKey(),
+                'name' => (string) $unit->legacy_name,
+            ])
+            ->all();
+    }
+
+    /**
+     * Validasi input event yang dipakai form server.
+     *
+     * @return array<string, mixed>
+     */
+    private function validatedEvent(Request $request): array
+    {
+        $data = $request->validate([
+            'type' => ['required', Rule::in(['formal', 'nonformal'])],
+            'training_type_code' => ['nullable', 'string', 'max:80', 'required_if:type,formal'],
+            'name' => ['nullable', 'string', 'max:255', 'required_if:type,nonformal'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'duration_days' => ['required', 'integer', 'min:1', 'max:365'],
+            'location' => ['required', 'string', 'max:255'],
+            'is_external' => ['boolean'],
+            'external_organizer_name' => ['nullable', 'string', 'max:255', 'required_if:is_external,true'],
+            'organizer_ids' => ['array'],
+            'organizer_ids.*' => ['string', 'max:26', 'exists:organizational_units,id'],
+            'registration_start_date' => ['nullable', 'date_format:Y-m-d', 'required_with:registration_end_date'],
+            'registration_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:registration_start_date', 'required_with:registration_start_date'],
+            'force_registration_open' => ['boolean'],
+            'internal_capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'external_capacity' => ['nullable', 'integer', 'min:0', 'max:100000'],
+        ]);
+
+        if (! empty($data['is_external']) && trim((string) ($data['external_organizer_name'] ?? '')) === '') {
+            throw ValidationException::withMessages([
+                'external_organizer_name' => 'Isi nama penyelenggara eksternal.',
+            ]);
+        }
+
+        if (empty($data['is_external']) && empty($data['organizer_ids'])) {
+            throw ValidationException::withMessages([
+                'organizer_ids' => 'Pilih minimal satu pimpinan penyelenggara.',
+            ]);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Tentukan jenis pengkaderan dari pilihan form.
+     *
+     * Jenis formal memakai kode yang sudah ada; non-formal mencari kode yang
+     * sama (nama huruf besar) atau membuat jenis baru.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveTrainingType(array $data): TrainingType
+    {
+        if ($data['type'] === 'formal') {
+            $type = TrainingType::query()
+                ->where('code', (string) $data['training_type_code'])
+                ->where('type', TrainingType::TYPE_FORMAL)
+                ->first();
+
+            if ($type === null) {
+                throw ValidationException::withMessages([
+                    'training_type_code' => 'Jenis pengkaderan formal tidak dikenal.',
+                ]);
+            }
+
+            return $type;
+        }
+
+        $name = trim((string) $data['name']);
+        $code = strtoupper($name);
+        $type = TrainingType::query()->firstOrCreate(
+            ['code' => $code],
+            ['type' => TrainingType::TYPE_NONFORMAL, 'name' => $name],
+        );
+
+        if ($type->type !== TrainingType::TYPE_NONFORMAL) {
+            throw ValidationException::withMessages([
+                'name' => 'Nama kegiatan bertabrakan dengan jenis pengkaderan formal.',
+            ]);
+        }
+
+        return $type;
+    }
+
+    /**
+     * Ganti daftar unit penyelenggara event.
+     *
+     * @param  list<string>  $unitIds
+     */
+    private function syncOrganizers(TrainingEvent $event, array $unitIds): void
+    {
+        TrainingOrganizer::query()->where('training_event_id', $event->getKey())->delete();
+
+        foreach (array_unique($unitIds) as $unitId) {
+            TrainingOrganizer::assign($event->getKey(), (string) $unitId);
+        }
+    }
+
+    /**
+     * Validasi rentang predikat.
+     *
+     * @return array{minimum_score: float, maximum_score: float, name: string}
+     */
+    private function validatedBand(Request $request): array
+    {
+        $data = $request->validate([
+            'minimum_score' => ['required', 'numeric', 'min:0', 'max:100'],
+            'maximum_score' => ['required', 'numeric', 'min:0', 'max:100', 'gte:minimum_score'],
+            'name' => ['required', 'string', 'max:120'],
+        ]);
+
+        return [
+            'minimum_score' => (float) $data['minimum_score'],
+            'maximum_score' => (float) $data['maximum_score'],
+            'name' => $data['name'],
+        ];
+    }
+
+    /**
+     * Apakah berkas masih dipakai lampiran surat atau administrasi event.
+     */
+    private function storedFileInUse(StoredFile $file): bool
+    {
+        return TrainingAttachment::query()->where('file_id', $file->getKey())->exists()
+            || LetterAttachment::query()->where('file_id', $file->getKey())->exists();
+    }
+
+    /**
+     * Ubah isian kuota kosong menjadi null.
+     */
+    private function capacity(mixed $value): ?int
+    {
+        return $value === null || $value === '' ? null : (int) $value;
     }
 
     /**

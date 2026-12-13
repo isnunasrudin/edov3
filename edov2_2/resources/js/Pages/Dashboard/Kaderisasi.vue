@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import Pagination from '@/Components/Pagination.vue';
@@ -20,6 +20,7 @@ const props = defineProps({
     events: { type: Array, default: null },
     stats: { type: Array, default: null },
     canManage: { type: Boolean, default: false },
+    units: { type: Array, default: () => [] },
 });
 
 const serverMode = computed(() => Array.isArray(props.events));
@@ -31,6 +32,7 @@ const pageSize = 8;
 
 const programModalOpen = ref(false);
 const deletingProgram = ref(null);
+const createError = ref('');
 
 const activityIcons = { MAKESTA: 'ph-seal-check', LAKMUD: 'ph-graduation-cap', Lainnya: 'ph-list-dashes', 'Jumlah Anggota': 'ph-users-three' };
 const stats = computed(() => {
@@ -74,7 +76,7 @@ function jumlahPeserta(row) {
 }
 
 function alasanHapus(row) {
-    return serverMode.value ? 'Pengelolaan event lewat server belum tersedia.' : kaderisasi.alasanHapusEvent(row.id);
+    return serverMode.value ? '' : kaderisasi.alasanHapusEvent(row.id);
 }
 
 const filtered = computed(() => {
@@ -118,16 +120,51 @@ function resetFilters() {
 }
 
 function openCreate() {
+    createError.value = '';
     programModalOpen.value = true;
 }
 
-function confirmDelete() {
-    if (!deletingProgram.value || serverMode.value) return;
+function simpanEvent(payload) {
+    createError.value = '';
 
-    const id = deletingProgram.value.id;
-    const removed = kaderisasi.hapusEvent(id);
+    router.post('/dashboard/kaderisasi', payload, {
+        onSuccess: () => {
+            programModalOpen.value = false;
+            showToast('Event pengkaderan dibuat.', 'success');
+        },
+        onError: (errors) => {
+            createError.value = errors.organizer_ids ?? errors.start_date ?? errors.duration_days
+                ?? errors.location ?? errors.registration_end_date ?? errors.training_type_code
+                ?? errors.name ?? errors.external_organizer_name ?? errors.form
+                ?? 'Event gagal dibuat.';
+        },
+    });
+}
+
+function confirmDelete() {
+    if (!deletingProgram.value) return;
+
+    const target = deletingProgram.value;
+
+    if (serverMode.value) {
+        router.delete(`/dashboard/kaderisasi/${target.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                deletingProgram.value = null;
+                showToast('Event pengkaderan berhasil dihapus.');
+            },
+            onError: () => {
+                deletingProgram.value = null;
+                showToast('Event tidak dapat dihapus.', 'error');
+            },
+        });
+
+        return;
+    }
+
+    const removed = kaderisasi.hapusEvent(target.id);
     deletingProgram.value = null;
-    showToast(removed ? 'Event pengkaderan berhasil dihapus.' : kaderisasi.alasanHapusEvent(id) || 'Event tidak ditemukan.', removed ? 'success' : 'error');
+    showToast(removed ? 'Event pengkaderan berhasil dihapus.' : kaderisasi.alasanHapusEvent(target.id) || 'Event tidak ditemukan.', removed ? 'success' : 'error');
 }
 </script>
 
@@ -142,7 +179,7 @@ function confirmDelete() {
     >
         <template #actions>
             <Link v-if="!serverMode" href="/dashboard/kaderisasi/pengaturan" class="btn-secondary min-h-11"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Pengaturan Pengkaderan</Link>
-            <button v-if="!serverMode" class="btn-primary min-h-11 group" @click="openCreate">
+            <button v-if="!serverMode || canManage" class="btn-primary min-h-11 group" @click="openCreate">
                 <span>Buat Event</span>
                 <span class="btn-trail" aria-hidden="true">
                     <i class="ph-light ph-plus text-sm"></i>
@@ -242,7 +279,7 @@ function confirmDelete() {
                                 <Link v-if="!serverMode" :href="`/dashboard/kaderisasi/${row.id}`" class="icon-btn-sm" :aria-label="`Ubah ${row.nama}`" title="Ubah event">
                                     <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
                                 </Link>
-                                <button v-if="!serverMode" class="icon-btn-sm hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" :aria-label="alasanHapus(row) || `Hapus ${row.nama}`"
+                                <button v-if="!serverMode || canManage" class="icon-btn-sm hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" :aria-label="alasanHapus(row) || `Hapus ${row.nama}`"
                                     :title="alasanHapus(row) || 'Hapus event'" :disabled="!!alasanHapus(row)" @click="deletingProgram = row">
                                     <i class="ph-light ph-trash" aria-hidden="true"></i>
                                 </button>
@@ -266,11 +303,11 @@ function confirmDelete() {
 
     <p class="mt-4 text-[11px] text-muted">
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        <template v-if="serverMode">Daftar event dibaca dari database. Pembuatan dan pengubahan event menyusul.</template>
+        <template v-if="serverMode">Daftar event dan perubahan data tersimpan di database.</template>
         <template v-else>Perubahan pendaftaran dan event hanya tersimpan di sesi prototipe ini.</template>
     </p>
 
-    <ProgramFormModal :open="programModalOpen" @close="programModalOpen = false" />
+    <ProgramFormModal :open="programModalOpen" :server-units="serverMode ? units : null" :error="createError" @close="programModalOpen = false" @submit="simpanEvent" />
 
     <ConfirmModal
         :open="!!deletingProgram"

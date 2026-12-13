@@ -6,6 +6,7 @@ const props = defineProps({
     open: { type: Boolean, default: false },
     units: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
+    templates: { type: Array, default: () => [] },
     error: { type: String, default: '' },
 });
 
@@ -13,6 +14,7 @@ const emit = defineEmits(['close', 'submit']);
 
 const form = reactive({
     organizational_unit_id: '',
+    template_id: '',
     subject: '',
     letter_date: new Date().toISOString().slice(0, 10),
     index_code_id: '',
@@ -21,10 +23,19 @@ const form = reactive({
 watch(() => props.open, (open) => {
     if (!open) return;
     form.organizational_unit_id = props.units[0]?.id ?? '';
+    form.template_id = '';
     form.subject = '';
     form.letter_date = new Date().toISOString().slice(0, 10);
     form.index_code_id = '';
 });
+
+function pilihTemplate() {
+    const template = props.templates.find((row) => row.id === form.template_id);
+
+    if (template?.index_code?.id) {
+        form.index_code_id = template.index_code.id;
+    }
+}
 
 const kodeUntukUnit = computed(() => {
     const unit = props.units.find((row) => row.id === form.organizational_unit_id);
@@ -36,6 +47,7 @@ const kodeUntukUnit = computed(() => {
 function submit() {
     emit('submit', {
         organizational_unit_id: form.organizational_unit_id,
+        template_id: form.template_id || null,
         subject: form.subject.trim() || null,
         letter_date: form.letter_date || null,
         index_code_id: form.index_code_id || null,
@@ -61,6 +73,15 @@ function submit() {
                     <label for="draf-tanggal" class="label">Tanggal surat</label>
                     <input id="draf-tanggal" v-model="form.letter_date" type="date" class="input" />
                 </div>
+            </div>
+            <div>
+                <label for="draf-template" class="label">Template</label>
+                <select id="draf-template" v-model="form.template_id" class="select" @change="pilihTemplate">
+                    <option value="">Mulai dari kosong</option>
+                    <option v-for="template in templates" :key="template.id" :value="template.id">
+                        {{ template.name }} ({{ template.scope === 'ADMIN' ? 'Admin' : 'Saya' }})
+                    </option>
+                </select>
             </div>
             <div>
                 <label for="draf-perihal" class="label">Perihal</label>

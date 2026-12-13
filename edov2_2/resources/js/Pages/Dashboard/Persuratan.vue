@@ -19,7 +19,7 @@ import { persuratan, pimpinanById } from '@/stores/dashboard';
 import { downloadCSV, downloadFile } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatDate, formatLongDate, readQuery } from '@/utils/format';
-import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH, DRAF_SURAT_KELUAR_KEY, TULIS_SURAT_KELUAR_PATH, STATUS_SURAT, kodeArsipSurat, labelKodeSurat } from '@/utils/persuratan';
+import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, DRAF_SURAT_KELUAR_KEY, TULIS_SURAT_KELUAR_PATH, STATUS_SURAT, kodeArsipSurat, labelKodeSurat } from '@/utils/persuratan';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 const props = defineProps({
@@ -27,6 +27,7 @@ const props = defineProps({
     entries: { type: Array, default: null },
     units: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
+    templates: { type: Array, default: () => [] },
 });
 const serverMode = computed(() => Array.isArray(props.entries));
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
@@ -134,7 +135,7 @@ const serverRows = computed(() => (props.entries ?? []).map((entry) => {
         status: 'Selesai',
         kop: '',
         keterangan: '',
-        berkas: null,
+        berkas: entry.berkas ? { name: entry.berkas.name, url: entry.berkas.url } : null,
         indeks: entry.letter.index_code ?? null,
         klasifikasi: entry.letter.index_code?.code ?? '',
         pengirim: entry.direction === 'INCOMING'
@@ -204,6 +205,11 @@ function exportSurat() {
 }
 
 function unduhSurat(surat) {
+    if (surat.berkas?.url) {
+        window.location.href = surat.berkas.url;
+
+        return;
+    }
     if (surat.berkas) {
         downloadFile(surat.berkas.name, surat.berkas, 'application/pdf');
         return;
@@ -298,7 +304,6 @@ function confirmDelete() {
                     <NavigationSplashLink v-if="jenis !== 'keluar'" :href="EDITOR_SURAT_BARU_PATH" class="btn-secondary btn-sm min-h-10">
                         <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Editor Surat Baru
                     </NavigationSplashLink>
-                    <NavigationSplashLink :href="EDITOR_SURAT_PATH" class="btn-ghost btn-sm min-h-10">Editor lama</NavigationSplashLink>
                 </template>
                 <button type="button" class="btn-secondary btn-sm min-h-10" :disabled="!filtered.length" @click="exportSurat">
                     <i class="ph-light ph-download-simple text-base" aria-hidden="true"></i> Ekspor CSV
@@ -449,6 +454,7 @@ function confirmDelete() {
         :open="drafOpen"
         :units="units"
         :index-codes="indexCodes"
+        :templates="templates"
         :error="drafError"
         @close="drafOpen = false"
         @submit="simpanDraf"

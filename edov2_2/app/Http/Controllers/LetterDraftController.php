@@ -168,6 +168,18 @@ class LetterDraftController extends Controller
                 'name' => $letter->draftUnit?->legacy_name,
             ],
             'updated_at' => $letter->updated_at?->toIso8601String(),
+            'berkas' => ($attachment = $letter->attachments()
+                ->with('file:id,original_name')
+                ->orderByDesc('created_at')
+                ->first()) === null ? null : [
+                    'id' => $attachment->getKey(),
+                    'role' => $attachment->role,
+                    'name' => $attachment->file?->original_name,
+                    'url' => route('persuratan.berkas.download', [
+                        'letter' => $letter->getKey(),
+                        'attachment' => $attachment->getKey(),
+                    ]),
+                ],
         ];
     }
 }

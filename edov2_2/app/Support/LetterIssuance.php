@@ -181,7 +181,7 @@ final class LetterIssuance
                     'sent_or_received_date' => $date,
                     'status' => 'ISSUED',
                     'notes' => null,
-                    'archived_at' => now(),
+                    'archived_at' => null,
                 ],
             );
         }

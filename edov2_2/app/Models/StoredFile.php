@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'uploader_user_id',
@@ -43,6 +44,16 @@ class StoredFile extends Model
             'created_at' => 'datetime',
             'uploader_user_id' => 'integer',
         ];
+    }
+
+    /**
+     * Lampiran surat yang memakai berkas ini.
+     *
+     * @return HasMany<LetterAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(LetterAttachment::class, 'file_id');
     }
 
     /**

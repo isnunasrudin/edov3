@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Disk Berkas Surat
+    |--------------------------------------------------------------------------
+    |
+    | Disk khusus PDF final dan lampiran surat. Gunakan "local" untuk
+    | pengembangan dan "s3" (atau disk privat lain) untuk produksi.
+    |
+    */
+
+    'attachments_disk' => env('ATTACHMENTS_DISK', 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Disk Filesystem
     |--------------------------------------------------------------------------
     |

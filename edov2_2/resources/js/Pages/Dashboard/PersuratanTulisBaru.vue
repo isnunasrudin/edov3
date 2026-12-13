@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import EditorLayout from '@/Layouts/EditorLayout.vue';
 import SuratEditorV2 from '@/Components/SuratEditorV2.vue';
 import EmptyState from '@/Components/EmptyState.vue';
@@ -19,6 +19,8 @@ const editorVersion = ref(0);
 const initialDocument = ref(props.letter?.document ?? null);
 const savedAt = ref(props.letter?.updated_at ?? '');
 const splash = ambilSplashEditor(EDITOR_SURAT_BARU_PATH);
+const berkasInput = ref(null);
+const unggah = useForm({ file: null });
 
 const adaDraf = computed(() => Boolean(props.letter?.id));
 const savedLabel = computed(() => {
@@ -65,6 +67,25 @@ function resetDraft() {
     showToast('Editor dikosongkan. Simpan untuk menerapkan.', 'info');
 }
 
+function pilihBerkas(event) {
+    const file = event.target.files?.[0];
+
+    if (!file || !adaDraf.value) return;
+
+    unggah.file = file;
+    unggah.post(`/dashboard/persuratan/${props.letter.id}/berkas`, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            showToast('PDF terunggah.');
+            event.target.value = '';
+        },
+        onError: (errors) => {
+            showToast(errors.file ?? 'PDF gagal diunggah.', 'error');
+        },
+    });
+}
+
 function hapusDraf() {
     if (!adaDraf.value) return;
 
@@ -109,6 +130,11 @@ function terbitkan() {
                     <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>
                     Kembali
                 </Link>
+                <button type="button" class="btn-secondary btn-sm min-h-10" @click="berkasInput?.click()">
+                    <i class="ph-light ph-upload-simple text-base" aria-hidden="true"></i>
+                    Unggah PDF
+                </button>
+                <input ref="berkasInput" type="file" accept="application/pdf" class="sr-only" @change="pilihBerkas" />
                 <button type="button" class="btn-secondary btn-sm min-h-10" @click="hapusDraf">
                     <i class="ph-light ph-trash text-base" aria-hidden="true"></i>
                     Hapus draf
@@ -129,6 +155,10 @@ function terbitkan() {
                 <span>{{ letter.unit.name }}</span>
                 <span aria-hidden="true">·</span>
                 <span>Terakhir disimpan: <strong class="font-semibold text-ink">{{ savedLabel }}</strong></span>
+                <template v-if="letter.berkas">
+                    <span aria-hidden="true">·</span>
+                    <a :href="letter.berkas.url" class="font-semibold text-brand hover:underline">{{ letter.berkas.name }}</a>
+                </template>
             </template>
         </SuratEditorV2>
 

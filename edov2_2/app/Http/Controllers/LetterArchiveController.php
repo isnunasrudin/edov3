@@ -6,6 +6,7 @@ use App\Models\Letter;
 use App\Models\LetterArchiveEntry;
 use App\Models\LetterIndexCode;
 use App\Models\LetterParty;
+use App\Models\LetterTemplate;
 use App\Models\OrganizationalUnit;
 use App\Models\RegisteredLetterNumber;
 use App\Support\Access;
@@ -152,6 +153,7 @@ class LetterArchiveController extends Controller
                 'letter:id,subject,full_number,letter_date,number_source,index_code_id',
                 'letter.indexCode:id,code,name,scope,category',
                 'letter.parties:id,letter_id,party_role,name_snapshot,organizational_unit_id',
+                'letter.attachments.file:id,original_name',
                 'organizationalUnit:id,legacy_name,level',
             ])
             ->orderByDesc('sent_or_received_date')
@@ -171,6 +173,16 @@ class LetterArchiveController extends Controller
                 'id' => $entry->organizational_unit_id,
                 'name' => $entry->organizationalUnit?->legacy_name,
             ],
+            'berkas' => ($attachment = $entry->letter?->attachments
+                ->sortByDesc('created_at')
+                ->first()) === null ? null : [
+                    'id' => $attachment->getKey(),
+                    'name' => $attachment->file?->original_name,
+                    'url' => route('persuratan.berkas.download', [
+                        'letter' => $entry->letter_id,
+                        'attachment' => $attachment->getKey(),
+                    ]),
+                ],
             'letter' => [
                 'id' => $entry->letter?->getKey(),
                 'subject' => $entry->letter?->subject,
@@ -194,6 +206,23 @@ class LetterArchiveController extends Controller
                 ->orderBy('scope')
                 ->orderBy('code')
                 ->get(['id', 'scope', 'code', 'name']),
+            'templates' => LetterTemplate::query()
+                ->active()
+                ->where(function ($query) use ($request): void {
+                    $query->where('scope', 'ADMIN')
+                        ->orWhere(function ($private) use ($request): void {
+                            $private->where('scope', 'PRIVATE')->where('owner_user_id', $request->user()->getKey());
+                        });
+                })
+                ->with('indexCode:id,code,name,scope,category')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (LetterTemplate $template): array => [
+                    'id' => $template->getKey(),
+                    'name' => $template->name,
+                    'scope' => $template->scope,
+                    'index_code' => $template->indexCode?->only(['id', 'code', 'name']),
+                ]),
         ]);
     }
 

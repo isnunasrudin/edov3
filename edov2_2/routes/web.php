@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\LetterArchiveController;
+use App\Http\Controllers\LetterAttachmentController;
 use App\Http\Controllers\LetterDraftController;
 use App\Http\Controllers\LetterIndexCodeController;
 use App\Http\Controllers\LetterIssueController;
@@ -82,9 +83,13 @@ Route::middleware('auth')->group(function () {
     Route::inertia('/dashboard/persuratan/nomor-sertifikat', 'Dashboard/NomorSertifikat')->name('persuratan.nomor-sertifikat');
     Route::inertia('/dashboard/persuratan/nomor-sertifikat/pengaturan', 'Dashboard/NomorSertifikatPengaturan')->name('persuratan.nomor-sertifikat.pengaturan');
     Route::inertia('/dashboard/persuratan/pengaturan', 'Dashboard/PersuratanPengaturan')->name('persuratan.pengaturan');
-    Route::inertia('/dashboard/persuratan/tulis', 'Dashboard/PersuratanTulis')->name('persuratan.tulis');
+    Route::get('/dashboard/persuratan/tulis', fn () => redirect()->route('persuratan.keluar'))->name('persuratan.tulis');
     Route::get('/dashboard/persuratan/tulis-baru', [LetterDraftController::class, 'edit'])->name('persuratan.tulis-baru');
     Route::middleware('can:letters.manage')->group(function () {
+        Route::post('/dashboard/persuratan/{letter}/berkas', [LetterAttachmentController::class, 'store'])->name('persuratan.berkas.store');
+        Route::get('/dashboard/persuratan/{letter}/berkas/{attachment}', [LetterAttachmentController::class, 'download'])
+            ->middleware('can:letters.view')
+            ->name('persuratan.berkas.download');
         Route::post('/dashboard/persuratan/draf', [LetterDraftController::class, 'store'])->name('persuratan.draf.store');
         Route::patch('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'update'])->name('persuratan.draf.update');
         Route::delete('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'destroy'])->name('persuratan.draf.destroy');

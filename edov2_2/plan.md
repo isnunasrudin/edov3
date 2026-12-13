@@ -40,9 +40,22 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [x] `DatabaseSeeder` tidak lagi memakai `WithoutModelEvents` karena mematikan hook ULID; urutan seed mengikuti FK.
 - [x] Constraint diuji: `user_id` ganda, kanal ganda per anggota, nilai kanal ganda antar anggota, identitas ganda, FK restrict kontak → anggota dan anggota → akun.
 - [x] Migrasi tetap jalan di SQLite (collation `C` dijaga khusus Postgres); siklus rollback → migrate → seed pulih dengan 1 akun / 16 anggota / 23 unit / 18 jenis jabatan.
-- [ ] Auth manual belum ada: controller, request, throttle, sesi, reset, dan verifikasi kontak belum dibuat (Sprint 2b).
-- [ ] `member_contacts` dan `user_identities` masih kosong; terisi saat alur verifikasi kontak dibangun.
+- [ ] `member_contacts` masih kosong; terisi saat alur verifikasi kontak dibangun.
 - [ ] NIK (`national_id_ciphertext`/`national_id_lookup_hash`) belum diisi: butuh keputusan enkripsi dan normalisasi sebelum dipakai.
+
+**Sprint 2b — auth manual: daftar, masuk, keluar, reset (selesai 13 Des 2026)**
+
+- [x] `users.email` boleh null (akun WhatsApp saja); kredensial login dibaca dari `user_identities`, bukan dari kolom email. Akun demo `test@example.com` / `password` diberi identitas email oleh seeder.
+- [x] `App\Support\Kontak` menyamakan normalisasi dengan `normalisasiKontak()` frontend: email lowercase ≤254, nomor `0…`/`62…` → `+62…`, tolak `+620…`.
+- [x] **Register**: satu transaksi `users` + `members` draft (nama, gender) + `user_identities`, langsung login, redirect `/dashboard/pribadi/profil`. PD & PRT hanya validasi UI sesuai keputusan (tidak ada kolom).
+- [x] **Login**: identitas email **atau** WhatsApp, `Hash::check`, `Auth::login` dengan remember, regenerasi sesi, throttle 5 percobaan per identitas+IP per menit (diuji: percobaan ke-5 mengunci) plus `throttle:20,1` di route.
+- [x] **Logout**: `Auth::logout`, invalidasi sesi, regenerasi token CSRF, redirect beranda.
+- [x] **Reset**: `POST /forgot-password` dengan pesan netral, token 60 menit, mail driver `log`; `GET /reset-pass/{token}` menampilkan form sandi baru; `POST /reset-password` menetapkan sandi dan mengacak `remember_token`.
+- [x] Halaman `Auth/Login.vue`, `Auth/Register.vue`, `Auth/ResetPassword.vue` memakai `router.post` + error bag server; ketiga SFC lolos compile check `vue/compiler-sfc`.
+- [x] Verifikasi: register email & WhatsApp, duplikat ditolak tanpa baris baru, login email/WA/salah, tautan reset tercatat di `storage/logs/laravel.log` + token di DB, sandi baru tersimpan dan bisa dipakai login.
+- [ ] Dashboard belum diproteksi middleware `auth`; halaman prototipe masih terbuka.
+- [ ] Reset lewat WhatsApp belum ada kanal pengiriman; alur hanya email.
+- [ ] Verifikasi kontak (OTP) belum dijalankan: `member_contacts.verified_at` tetap kosong.
 
 - [ ] Pertahankan akun dan sesi yang sudah ada. Tambahkan ULID akun, lalu siapkan tabel `files` sebelum tabel organisasi atau anggota yang merujuk berkas.
 - [ ] Bangun referensi wilayah dan organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan.

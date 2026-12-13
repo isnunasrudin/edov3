@@ -7,8 +7,8 @@ import PasswordField from '@/Components/PasswordField.vue';
 import { showToast } from '@/composables/useToast';
 import { usePageQuery } from '@/composables/usePageQuery';
 import { AGGREGATES } from '@/data/aggregates';
-import { buatAkunDemo, kaderisasi } from '@/stores/dashboard';
-import { anggotaSaya, masukDemo } from '@/stores/sessionDemo';
+import { kaderisasi } from '@/stores/dashboard';
+import { anggotaSaya } from '@/stores/sessionDemo';
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 import { formatLongDate, formatNumber } from '@/utils/format';
 import { judulKegiatan, registrationLabel, registrationOpen } from '@/utils/kaderisasi';
@@ -89,23 +89,27 @@ async function submit() {
         return;
     }
 
-    const result = buatAkunDemo({ nama: form.name, gender: form.gender, programId: trainingId.value });
-    if (!result.anggota) {
-        errors.registration = result.error;
-        showSummary.value = true;
-        await nextTick();
-        summaryEl.value?.focus();
-        return;
-    }
-
-    masukDemo(result.anggota.id);
-    form.password = '';
-    form.identifier = '';
     loading.value = true;
-    const enrolled = trainingId.value !== null;
-    showToast(enrolled ? 'Pendaftaran event demo tercatat dan menunggu konfirmasi.' : 'Akun demo dibuat. Lengkapi biodata di Profil Saya.', 'success');
-    router.visit(enrolled ? BAGIAN_PRIBADI.pengkaderan.href : BAGIAN_PRIBADI.profil.href, {
-        onFinish: () => { loading.value = false; },
+
+    router.post('/register', {
+        name: form.name,
+        identifier: form.identifier,
+        gender: form.gender,
+        password: form.password,
+        agreement: form.agreement ? 1 : 0,
+    }, {
+        onError: (serverErrors) => {
+            for (const key of ['name', 'identifier', 'gender', 'password', 'agreement']) {
+                errors[key] = serverErrors[key] ?? '';
+            }
+            errors.registration = serverErrors.identifier ?? '';
+
+            showSummary.value = true;
+            nextTick(() => summaryEl.value?.focus());
+        },
+        onFinish: () => {
+            loading.value = false;
+        },
     });
 }
 

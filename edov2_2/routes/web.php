@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\AlamatReferensiController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ResetPasswordController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -15,6 +18,23 @@ Route::inertia('/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salin
 Route::inertia('/login', 'Auth/Login')->name('login');
 Route::inertia('/register', 'Auth/Register')->name('register');
 Route::inertia('/reset-pass', 'Auth/ResetPassword')->name('password.request');
+Route::get('/reset-pass/{token}', fn (string $token, Request $request) => Inertia::render('Auth/ResetPassword', [
+    'token' => $token,
+    'email' => $request->query('email'),
+]))->name('password.reset');
+
+Route::middleware('guest')->group(function () {
+    Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('login.store');
+    Route::post('/forgot-password', [ResetPasswordController::class, 'sendLink'])->name('password.email');
+    Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
+});
+
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
 
 // Dashboard
 Route::inertia('/dashboard', 'Dashboard/Ringkasan')->name('dashboard');

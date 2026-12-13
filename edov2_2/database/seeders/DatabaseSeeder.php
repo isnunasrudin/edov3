@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Models\UserIdentity;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -15,9 +16,16 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::query()->firstOrCreate(
+        $user = User::query()->firstOrCreate(
             ['email' => 'test@example.com'],
             ['name' => 'Test User', 'password' => bcrypt('password')],
+        );
+
+        // Akun demo butuh identitas agar bisa login: kredensial dibaca dari
+        // `user_identities`, bukan langsung dari kolom email.
+        UserIdentity::query()->firstOrCreate(
+            ['provider' => 'email', 'subject' => 'test@example.com'],
+            ['user_id' => $user->getKey()],
         );
 
         // Urutan mengikuti FK: organisasi dan wilayah sebelum unit, unit sebelum

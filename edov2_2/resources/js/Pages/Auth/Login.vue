@@ -6,8 +6,6 @@ import AuthBrandHeader from '@/Components/AuthBrandHeader.vue';
 import PasswordField from '@/Components/PasswordField.vue';
 import { showToast } from '@/composables/useToast';
 import { usePageQuery } from '@/composables/usePageQuery';
-import { jabatanSaya, masukDemo } from '@/stores/sessionDemo';
-import { BAGIAN_PRIBADI, PRIBADI_PATH } from '@/utils/pribadi';
 import { AGGREGATES } from '@/data/aggregates';
 import { formatNumber } from '@/utils/format';
 
@@ -74,17 +72,26 @@ async function submit() {
     }
 
     loading.value = true;
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    loading.value = false;
 
-    if (!masukDemo()) {
-        showToast('Akun contoh tidak tersedia. Buat akun demo untuk melanjutkan.', 'error');
-        return;
-    }
-    showToast('Masuk ke sesi demo.', 'success');
-    router.visit(trainingId.value === null
-        ? (jabatanSaya.value ? '/dashboard' : PRIBADI_PATH)
-        : `${BAGIAN_PRIBADI.pengkaderan.href}?t=${encodeURIComponent(trainingId.value)}`);
+    router.post('/login', {
+        identifier: form.identifier,
+        password: form.password,
+        remember: form.remember ? 1 : 0,
+    }, {
+        onError: (serverErrors) => {
+            errors.identifier = serverErrors.identifier ?? '';
+            errors.password = serverErrors.password ?? '';
+
+            if (activeErrors.value.length) {
+                showSummary.value = true;
+                nextTick(() => summaryEl.value?.focus());
+            }
+            showToast('Periksa kembali isian Anda.', 'error');
+        },
+        onFinish: () => {
+            loading.value = false;
+        },
+    });
 }
 
 function googleLogin() {

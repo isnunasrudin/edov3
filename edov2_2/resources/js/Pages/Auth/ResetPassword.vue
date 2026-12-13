@@ -1,17 +1,26 @@
 <script setup>
-import { nextTick, reactive, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { computed, nextTick, reactive, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
 import AuthLayout from '@/Layouts/AuthLayout.vue';
 import AuthBrandHeader from '@/Components/AuthBrandHeader.vue';
+import PasswordField from '@/Components/PasswordField.vue';
 import { showToast } from '@/composables/useToast';
 
 defineOptions({ layout: AuthLayout, inheritAttrs: false });
 
-const form = reactive({ identifier: '' });
-const error = ref('');
+const props = defineProps({
+    token: { type: String, default: null },
+    email: { type: String, default: '' },
+});
+
+const resetMode = computed(() => !!props.token);
+
+const form = reactive({ identifier: '', password: '', passwordConfirmation: '' });
+const errors = reactive({ identifier: '', password: '', passwordConfirmation: '', reset: '' });
 const loading = ref(false);
 const sent = ref(false);
 const input = ref(null);
+const passwordInput = ref(null);
 
 function validIdentifier(value) {
     const term = value.trim();
@@ -26,24 +35,73 @@ function validIdentifier(value) {
     return digits.length >= 9 && digits.length <= 15;
 }
 
-async function submit() {
-    error.value = !form.identifier.trim()
+async function submitRequest() {
+    errors.identifier = !form.identifier.trim()
         ? 'Email / No. WhatsApp wajib diisi.'
         : !validIdentifier(form.identifier)
           ? 'Masukkan email atau nomor WhatsApp yang valid.'
           : '';
 
-    if (error.value) {
+    if (errors.identifier) {
         await nextTick();
         input.value?.focus();
         return;
     }
 
     loading.value = true;
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    loading.value = false;
-    sent.value = true;
-    showToast('Tautan reset disiapkan (mode prototipe).', 'info');
+
+    router.post('/forgot-password', { identifier: form.identifier }, {
+        onSuccess: () => {
+            sent.value = true;
+            showToast('Jika email terdaftar, tautan reset sudah dibuat.', 'info');
+        },
+        onError: (serverErrors) => {
+            errors.identifier = serverErrors.identifier ?? '';
+            showToast('Periksa kembali isian Anda.', 'error');
+            nextTick(() => input.value?.focus());
+        },
+        onFinish: () => {
+            loading.value = false;
+        },
+    });
+}
+
+async function submitReset() {
+    errors.password = !form.password
+        ? 'Kata sandi baru wajib diisi.'
+        : form.password.length < 8
+          ? 'Kata sandi minimal 8 karakter.'
+          : '';
+    errors.passwordConfirmation = form.password !== form.passwordConfirmation
+        ? 'Konfirmasi kata sandi tidak cocok.'
+        : '';
+
+    if (errors.password || errors.passwordConfirmation) {
+        await nextTick();
+        passwordInput.value?.focus();
+        return;
+    }
+
+    loading.value = true;
+
+    router.post('/reset-password', {
+        token: props.token,
+        email: props.email,
+        password: form.password,
+        password_confirmation: form.passwordConfirmation,
+    }, {
+        onError: (serverErrors) => {
+            errors.reset = serverErrors.email ?? serverErrors.password ?? 'Tautan tidak valid atau sudah kedaluwarsa.';
+            showToast('Gagal memperbarui kata sandi.', 'error');
+        },
+        onFinish: () => {
+            loading.value = false;
+        },
+    });
+}
+
+function submit() {
+    return resetMode.value ? submitReset() : submitRequest();
 }
 </script>
 
@@ -61,15 +119,65 @@ async function submit() {
                         Pemulihan akun
                     </span>
                     <h1 class="mt-4 text-3xl font-semibold tracking-[-0.04em] text-white sm:text-4xl">
-                        Lupa kata sandi?
+                        {{ resetMode ? 'Sandi baru' : 'Lupa kata sandi?' }}
                     </h1>
                     <p class="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-white/60">
-                        Masukkan email atau nomor WhatsApp yang terdaftar.
+                        {{ resetMode
+                            ? `Buat kata sandi baru untuk ${email || 'akun Anda'}.`
+                            : 'Masukkan email atau nomor WhatsApp yang terdaftar.' }}
                     </p>
                 </div>
 
                 <div class="card mt-7 p-6 text-ink sm:p-8">
-                    <div v-if="!sent">
+                    <div v-if="resetMode">
+                        <div class="mb-5 flex items-center gap-2.5">
+                            <span class="grid h-9 w-9 place-items-center rounded-2xl bg-brand-soft text-brand">
+                                <i class="ph-light ph-key text-base" aria-hidden="true"></i>
+                            </span>
+                            <div>
+                                <p class="text-sm font-bold">Tetapkan kata sandi</p>
+                                <p class="text-[11px] text-muted">Minimal 8 karakter.</p>
+                            </div>
+                        </div>
+
+                        <form class="space-y-4" novalidate @submit.prevent="submit">
+                            <PasswordField
+                                id="reset-new-password"
+                                ref="passwordInput"
+                                v-model="form.password"
+                                label="Kata sandi baru"
+                                placeholder="Buat kata sandi baru"
+                                autocomplete="new-password"
+                                :error="errors.password"
+                            />
+
+                            <PasswordField
+                                id="reset-confirm-password"
+                                v-model="form.passwordConfirmation"
+                                label="Ulangi kata sandi"
+                                placeholder="Ulangi kata sandi baru"
+                                autocomplete="new-password"
+                                :error="errors.passwordConfirmation"
+                            />
+
+                            <p v-if="errors.reset" class="text-[11px] font-medium text-danger">{{ errors.reset }}</p>
+
+                            <button type="submit" class="btn-primary group h-11 w-full" :disabled="loading">
+                                <template v-if="loading">
+                                    <i class="ph-light ph-circle-notch animate-spin text-base" aria-hidden="true"></i>
+                                    <span>Menyimpan…</span>
+                                </template>
+                                <template v-else>
+                                    <span>Simpan kata sandi</span>
+                                    <span class="btn-trail" aria-hidden="true">
+                                        <i class="ph-light ph-check text-sm"></i>
+                                    </span>
+                                </template>
+                            </button>
+                        </form>
+                    </div>
+
+                    <div v-else-if="!sent">
                         <div class="mb-5 flex items-center gap-2.5">
                             <span class="grid h-9 w-9 place-items-center rounded-2xl bg-brand-soft text-brand">
                                 <i class="ph-light ph-lock-key text-base" aria-hidden="true"></i>
@@ -97,12 +205,12 @@ async function submit() {
                                         autocapitalize="none"
                                         class="input h-11 pl-10"
                                         placeholder="Alamat Email / No. WhatsApp"
-                                        :aria-invalid="!!error"
-                                        :aria-describedby="error ? 'reset-error' : undefined"
-                                        :class="error ? 'border-danger focus:border-danger focus:ring-danger/20' : ''"
+                                        :aria-invalid="!!errors.identifier"
+                                        :aria-describedby="errors.identifier ? 'reset-error' : undefined"
+                                        :class="errors.identifier ? 'border-danger focus:border-danger focus:ring-danger/20' : ''"
                                     />
                                 </div>
-                                <p v-if="error" id="reset-error" class="mt-1 text-[11px] font-medium text-danger">{{ error }}</p>
+                                <p v-if="errors.identifier" id="reset-error" class="mt-1 text-[11px] font-medium text-danger">{{ errors.identifier }}</p>
                             </div>
 
                             <button type="submit" class="btn-primary group h-11 w-full" :disabled="loading">
@@ -124,10 +232,10 @@ async function submit() {
                         <span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-success-soft text-success">
                             <i class="ph-light ph-check-circle text-2xl" aria-hidden="true"></i>
                         </span>
-                        <h2 class="mt-4 text-lg font-bold">Tautan reset disiapkan</h2>
+                        <h2 class="mt-4 text-lg font-bold">Tautan reset dibuat</h2>
                         <p class="mt-2 text-sm leading-relaxed text-muted">
-                            Pada implementasi nyata, tautan pemulihan akan dikirim ke
-                            <span class="font-semibold text-ink">{{ form.identifier }}</span>.
+                            Jika <span class="font-semibold text-ink">{{ form.identifier }}</span> terdaftar,
+                            tautan pemulihan berlaku 60 menit. Periksa kotak masuk email Anda.
                         </p>
                         <Link href="/login" class="btn-primary mt-5 h-11 w-full">
                             Kembali ke halaman masuk
@@ -143,7 +251,7 @@ async function submit() {
 
                     <p class="mt-4 flex items-start gap-2 rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
                         <i class="ph-light ph-info mt-0.5 text-base" aria-hidden="true"></i>
-                        Mode prototipe: tautan reset belum dikirim melalui backend.
+                        Reset lewat WhatsApp belum tersedia. Gunakan email terdaftar.
                     </p>
                 </div>
 

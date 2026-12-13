@@ -53,11 +53,11 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [x] **Reset**: `POST /forgot-password` dengan pesan netral, token 60 menit, mail driver `log`; `GET /reset-pass/{token}` menampilkan form sandi baru; `POST /reset-password` menetapkan sandi dan mengacak `remember_token`.
 - [x] Halaman `Auth/Login.vue`, `Auth/Register.vue`, `Auth/ResetPassword.vue` memakai `router.post` + error bag server; ketiga SFC lolos compile check `vue/compiler-sfc`.
 - [x] Verifikasi: register email & WhatsApp, duplikat ditolak tanpa baris baru, login email/WA/salah, tautan reset tercatat di `storage/logs/laravel.log` + token di DB, sandi baru tersimpan dan bisa dipakai login.
-- [ ] Dashboard belum diproteksi middleware `auth`; halaman prototipe masih terbuka.
+- [x] Dashboard diproteksi middleware `auth` (ditutup di Sprint 3b); tamu diarahkan ke `/login`.
 - [ ] Reset lewat WhatsApp belum ada kanal pengiriman; alur hanya email.
 - [ ] Verifikasi kontak (OTP) belum dijalankan: `member_contacts.verified_at` tetap kosong.
 
-- [ ] Pertahankan akun dan sesi yang sudah ada. Tambahkan ULID akun, lalu siapkan tabel `files` sebelum tabel organisasi atau anggota yang merujuk berkas.
+- [x] Akun dan sesi dipertahankan, ULID akun ditambahkan, dan `files` dibuat sebelum tabel yang merujuk berkas (Sprint 0 & 2a).
 
 **Sprint 3a — periode kepengurusan, keanggotaan, penugasan role (selesai 13 Des 2026)**
 
@@ -67,8 +67,8 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [x] Model `LeadershipTerm` (`covers()`, scope `active`), `Membership` (konstanta status `OK/ALUMNI/SUBMITTED`, scope `effective`, `isExternal`), `OrganizationalUnitUser` (`assign()`/`revoke()` idempoten untuk PK gabungan), relasi `OrganizationalUnit::leadershipTerms()/currentTerm()`, `PositionType::memberships()`.
 - [x] Seeder: **23 periode** (19 aktif) dari `seedPeriode` dan **48 keanggotaan** (40 `OK`, 8 `ALUMNI`, 30 pengurus eksternal) dari `seedJabatan`; seed periode bersifat reset (hapus anak lalu induk) agar dapat diulang.
 - [x] Enam constraint diuji menolak: periode beririsan, dua periode aktif, nomor periode 4000, tanggal terbalik, anggota ganda di satu periode, baris tanpa identitas. SQLite tetap menjalankan semua migrasi (constraint khusus Postgres dijaga), siklus rollback → migrate → seed pulih.
-- [ ] `organizational_unit_users` masih kosong: baris `roles` (capability matrix) menunggu Sprint 3b.
-- [ ] Middleware sesi konteks jabatan (`active_organizational_unit_id`, `active_membership_id`) dan policy per domain belum dibuat.
+- [x] `organizational_unit_users` terisi 2 penugasan fungsional demo pada Sprint 3b.
+- [x] Middleware sesi konteks (`active_organizational_unit_id`, `active_membership_id`) selesai; policy per domain menyusul di Tahap 2.
 - [ ] Aturan satu kursi (Ketua/Sekretaris tunggal per periode) masih di aplikasi; belum ada constraint DB.
 - [ ] `term_number` tidak ada di fixture; diisi 1 untuk setiap unit.
 
@@ -89,9 +89,27 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [ ] Policy per domain (surat, kaderisasi, anggota) menyusul saat tabel domainnya tersedia; baru `OrganizationalUnitPolicy`.
 - [ ] Route belum dibatasi per kemampuan (`can:`); baru login + policy unit.
 
-- [ ] Bangun referensi wilayah dan organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan.
-- [ ] Hubungkan role ke jenis jabatan dan penugasan langsung per pimpinan melalui `organizational_unit_users`. Satu akun dapat memegang beberapa role di pimpinan yang sama. Tetapkan kemampuan role dan Admin Aplikasi di konfigurasi serta kode aplikasi.
-- [ ] Simpan pilihan pimpinan dan jabatan aktif dalam sesi. Periksa ulang penugasan dan masa jabatan pada server saat mengakses data.
+- [x] Referensi wilayah, organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan sudah dibangun (Sprint 1, 2a, 3a).
+- [x] Role fungsional ditugaskan langsung per pimpinan lewat `organizational_unit_users`; capability matrix dan Admin Aplikasi ada di `config/access.php`. Relasi role ke jenis jabatan dibatalkan karena role kini fungsional, bukan jabatan (Sprint 3b).
+- [x] Pilihan pimpinan dan jabatan aktif disimpan di sesi dan diperiksa ulang di server (`EnsureOrganizationalContext`, Sprint 3b).
+
+**Status Tahap 1 — ditutup 13 Des 2026**
+
+Selesai: lingkungan Docker/PostgreSQL, `files`, `addresses`, `organizations`, `organizational_units`, `position_types`, `roles` fungsional, `members`, `member_contacts`, `user_identities`, `contact_verifications`, `leadership_terms`, `memberships`, `organizational_unit_users`, auth manual (daftar/masuk/keluar/reset), konteks jabatan + validasi server, policy unit, proteksi dashboard, pemilih pimpinan.
+
+Ditunda ke tahap lanjutan (tidak menghalangi Tahap 2):
+
+- Aturan satu kursi Ketua/Sekretaris di level DB — menunggu UI keanggotaan.
+- NIK terenkripsi (`national_id_ciphertext`/`national_id_lookup_hash`) — menunggu keputusan kunci dan normalisasi.
+- Verifikasi kontak/OTP dan pengisian `member_contacts` — sesuai keputusan "opsional, tidak memblokir login".
+- Reset kata sandi lewat WhatsApp — belum ada kanal pengiriman.
+- Auto-assign jabatan Anggota default untuk PK/PR — menunggu UI keanggotaan.
+- Constraint nilai `level` unit, selisih PK `char(26)` vs domain `varchar(26)`, dan peta ID `addr-*` → ULID.
+- Policy per domain dan pembatasan route dengan `can:` — mengikuti modul Tahap 2.
+- Feature test — ditunda sesuai Keputusan arsitektur.
+
+Prasyarat dan temuan khusus Tahap 2 dicatat di bagian [Tahap 2](#tahap-2--persuratan-dan-arsip).
+
 
 ### Tahap 2 — Persuratan dan arsip
 
@@ -99,6 +117,21 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [ ] Simpan isi template dan draf sebagai JSON. Draf menyalin isi template dan memakai ID surat yang sama sejak dibuat hingga terbit.
 - [ ] Sambungkan penerbitan, nomor resmi, alokasi urut, PDF, dan pengarsipan. Arsip PDF yang sudah ada menyimpan nomor asli. Surat Bersama mencatat kedua alokasi dalam satu transaksi.
 - [ ] Hubungkan pengirim serta penerima di `letter_parties`, dan arsip milik masing-masing pimpinan di `letter_archive_entries`.
+
+**Prasyarat & temuan (dicatat 13 Des 2026)**
+
+- [x] Fondasi FK siap: `users`, `organizational_units`, `files`, `leadership_terms`, `members`. **Tidak ada item Status Tahap 1 yang menjadi prasyarat Tahap 2.**
+- [x] Data katalog kode indeks siap di `resources/js/data/kodeSurat.js`: IPNU/IPPNU (umum + khusus) dan `BERSAMA` (`SB`, `SKB`), cocok dengan CHECK `scope IN ('IPNU','IPPNU','JOINT')` dan `category`.
+- [ ] **Celah PDF:** `letters` dan `letter_archive_entries` belum punya kolom berkas, padahal `DATABASE-DESIGN.md` baris 605 & 609 menyebut "mengaitkan PDF final" dan arsip surat masuk dari PDF. Usul: `letters.pdf_file_id` (PDF keluar hasil generate) dan `letter_archive_entries.file_id` (pindaian surat masuk), nullable FK `files` RESTRICT; selaraskan SQL, dua DBML, ERD, dan desain.
+- [ ] **Test vector penomoran:** turunkan perilaku `resources/js/utils/penomoranSurat.js` (seri bersama IPNU–IPPNU, reset tahun/periode, angka Romawi periode, manual vs otomatis) menjadi golden case sebelum service backend menomori.
+- [ ] **Policy surat + pembatasan `can:`** wajib di sprint yang sama, bukan sesudahnya. Tanpa itu setiap akun login bisa melihat/mengubah semua surat (`letter_templates.scope` ADMIN/PRIVATE + `owner_user_id`, surat terikat pimpinan).
+
+**Rencana sprint**
+
+- [ ] 4a. Migrasi `letter_index_codes` (+ seed dari fixture) dan `letter_templates` (scope ADMIN/PRIVATE, `normalized_name` unik parsial); tambahkan kolom PDF.
+- [ ] 4b. `letter_numbering_rules` + `letter_number_sequences` + service penomoran + golden case.
+- [ ] 4c. `letters` (draf JSON, `issuance_idempotency_key`, status DRAFT/ISSUED), `letter_parties`, `letter_archive_entries`; policy surat + `can:`.
+- [ ] 4d. Sambung UI: katalog kode indeks, template, arsip, editor.
 
 ### Tahap 3 — Kaderisasi dan sertifikasi
 

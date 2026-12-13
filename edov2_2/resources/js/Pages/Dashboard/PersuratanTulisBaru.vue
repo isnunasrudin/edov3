@@ -1,72 +1,94 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import EditorLayout from '@/Layouts/EditorLayout.vue';
 import SuratEditorV2 from '@/Components/SuratEditorV2.vue';
-import NavigationSplashLink from '@/Components/NavigationSplashLink.vue';
+import EmptyState from '@/Components/EmptyState.vue';
 import { showToast } from '@/composables/useToast';
 import { ambilSplashEditor, splashSiap } from '@/utils/navigationSplash';
-import { ARSIP_SURAT, DRAF_SURAT_KELUAR_KEY, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH } from '@/utils/persuratan';
+import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH } from '@/utils/persuratan';
 
 defineOptions({ layout: EditorLayout });
 
-const dariSuratKeluar = new URLSearchParams(usePage().url.split('?')[1]).get('arsip') === 'keluar';
-const STORAGE_KEY = dariSuratKeluar ? DRAF_SURAT_KELUAR_KEY : 'edo-v2-surat-draft-v3';
+const props = defineProps({
+    letter: { type: Object, default: null },
+});
+
 const editorRef = ref(null);
 const editorVersion = ref(0);
-const initialDocument = ref(null);
-const savedAt = ref('');
-const ready = ref(false);
+const initialDocument = ref(props.letter?.document ?? null);
+const savedAt = ref(props.letter?.updated_at ?? '');
 const splash = ambilSplashEditor(EDITOR_SURAT_BARU_PATH);
 
+const adaDraf = computed(() => Boolean(props.letter?.id));
 const savedLabel = computed(() => {
     if (!savedAt.value) return 'Belum disimpan';
-    return new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(new Date(savedAt.value));
+
+    return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(savedAt.value));
+});
+
+onMounted(() => {
+    splashSiap(splash);
 });
 
 function saveDraft(payload = editorRef.value?.getPayload?.()) {
-    if (!payload) return;
-    const record = { ...payload, savedAt: new Date().toISOString() };
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
-        savedAt.value = record.savedAt;
-        showToast('Draf editor baru disimpan di perangkat ini.');
-    } catch {
-        showToast('Draf tidak dapat disimpan. Penyimpanan browser mungkin penuh.', 'error');
-    }
-}
+    if (!adaDraf.value) {
+        showToast('Buat draf dari Arsip Surat Keluar terlebih dulu.', 'error');
 
-function onEditorSave(payload) {
-    saveDraft(payload);
+        return;
+    }
+
+    if (!payload) return;
+
+    router.patch(`/dashboard/persuratan/draf/${props.letter.id}`, {
+        document: payload,
+        subject: props.letter.subject,
+        letter_date: props.letter.letter_date,
+        index_code_id: props.letter.index_code_id,
+        updated_at: props.letter.updated_at,
+    }, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            savedAt.value = new Date().toISOString();
+            showToast('Draf disimpan di server.');
+        },
+        onError: (errors) => {
+            showToast(errors.document ?? 'Draf gagal disimpan.', 'error');
+        },
+    });
 }
 
 function resetDraft() {
-    try {
-        localStorage.removeItem(STORAGE_KEY);
-    } catch {
-        showToast('Draf tidak dapat dihapus dari penyimpanan browser.', 'error');
-        return;
-    }
     initialDocument.value = null;
-    savedAt.value = '';
     editorVersion.value += 1;
-    showToast('Surat dikosongkan dan pengaturan dikembalikan ke bawaan.');
+    showToast('Editor dikosongkan. Simpan untuk menerapkan.', 'info');
 }
 
-onMounted(() => {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-            const record = JSON.parse(raw);
-            if (record && Array.isArray(record.pages)) initialDocument.value = record;
-            if (typeof record?.savedAt === 'string') savedAt.value = record.savedAt;
-        }
-    } catch {
-        showToast('Draf editor baru tidak dapat dibaca.', 'error');
-    } finally {
-        ready.value = true;
-    }
-});
+function hapusDraf() {
+    if (!adaDraf.value) return;
+
+    router.delete(`/dashboard/persuratan/draf/${props.letter.id}`, { preserveScroll: true });
+}
+
+function terbitkan() {
+    if (!adaDraf.value) return;
+
+    const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
+
+    router.post(`/dashboard/persuratan/${props.letter.id}/terbitkan`, {
+        organizational_unit_id: props.letter.unit.id,
+        idempotency_key: idempotencyKey,
+    }, {
+        onSuccess: () => {
+            showToast('Surat diterbitkan.', 'success');
+            router.visit(ARSIP_SURAT.keluar.href);
+        },
+        onError: (errors) => {
+            showToast(errors.letter ?? 'Surat gagal diterbitkan.', 'error');
+        },
+    });
+}
 </script>
 
 <template>
@@ -74,35 +96,48 @@ onMounted(() => {
 
     <div class="h-dvh min-h-dvh overflow-hidden bg-canvas p-2 sm:p-3">
         <SuratEditorV2
-            v-if="ready"
+            v-if="adaDraf"
             :key="editorVersion"
             ref="editorRef"
             :initial-document="initialDocument"
-            @save="onEditorSave"
+            @save="saveDraft"
             @reset="resetDraft"
             @ready="splashSiap(splash)"
         >
             <template #header-actions>
-                <Link :href="dariSuratKeluar ? ARSIP_SURAT.keluar.href : '/dashboard/persuratan'" class="btn-secondary btn-sm min-h-10">
+                <Link :href="ARSIP_SURAT.keluar.href" class="btn-secondary btn-sm min-h-10">
                     <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>
                     Kembali
                 </Link>
-                <NavigationSplashLink :href="EDITOR_SURAT_PATH" class="btn-secondary btn-sm min-h-10" title="Buka editor sebelumnya">
-                    Editor lama
-                </NavigationSplashLink>
-                <button type="button" class="btn-primary btn-sm min-h-10" @click="saveDraft()">
+                <button type="button" class="btn-secondary btn-sm min-h-10" @click="hapusDraf">
+                    <i class="ph-light ph-trash text-base" aria-hidden="true"></i>
+                    Hapus draf
+                </button>
+                <button type="button" class="btn-secondary btn-sm min-h-10" @click="saveDraft()">
                     <i class="ph-light ph-floppy-disk text-base" aria-hidden="true"></i>
                     Simpan draf
+                </button>
+                <button type="button" class="btn-primary btn-sm min-h-10" @click="terbitkan">
+                    <i class="ph-light ph-seal-check text-base" aria-hidden="true"></i>
+                    Terbitkan
                 </button>
             </template>
 
             <template #status-footer>
-                <span>Draf lokal</span>
+                <span>Draf server</span>
+                <span aria-hidden="true">·</span>
+                <span>{{ letter.unit.name }}</span>
                 <span aria-hidden="true">·</span>
                 <span>Terakhir disimpan: <strong class="font-semibold text-ink">{{ savedLabel }}</strong></span>
-                <span aria-hidden="true">·</span>
-                <span>Ctrl/⌘+S untuk menyimpan</span>
             </template>
         </SuratEditorV2>
+
+        <div v-else class="mx-auto max-w-xl pt-16">
+            <EmptyState icon="ph-file-text" title="Belum ada draf"
+                description="Buat draf dari halaman Arsip Surat Keluar, lalu editor terbuka dengan dokumen yang bisa disimpan di server." />
+            <div class="mt-4 flex justify-center">
+                <Link :href="ARSIP_SURAT.keluar.href" class="btn-primary min-h-11">Buka Arsip Surat Keluar</Link>
+            </div>
+        </div>
     </div>
 </template>

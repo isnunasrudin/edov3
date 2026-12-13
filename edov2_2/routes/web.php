@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\LetterArchiveController;
+use App\Http\Controllers\LetterDraftController;
 use App\Http\Controllers\LetterIndexCodeController;
 use App\Http\Controllers\LetterIssueController;
 use App\Http\Controllers\LetterTemplateController;
@@ -57,6 +58,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard/jenis-surat', [LetterIndexCodeController::class, 'index'])->name('jenis-surat');
     });
 
+    Route::middleware('can:letters.manage')->group(function () {
+        Route::post('/dashboard/persuratan/template-surat', [LetterTemplateController::class, 'store'])->name('persuratan.template-surat.store');
+        Route::patch('/dashboard/persuratan/template-surat/{template}', [LetterTemplateController::class, 'update'])->name('persuratan.template-surat.update');
+        Route::delete('/dashboard/persuratan/template-surat/{template}', [LetterTemplateController::class, 'destroy'])->name('persuratan.template-surat.destroy');
+    });
+
     Route::middleware('can:letters.settings')->group(function () {
         Route::post('/dashboard/jenis-surat', [LetterIndexCodeController::class, 'store'])->name('jenis-surat.store');
         Route::patch('/dashboard/jenis-surat/{indexCode}', [LetterIndexCodeController::class, 'update'])->name('jenis-surat.update');
@@ -66,13 +73,22 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/persuratan/{letter}/terbitkan', [LetterIssueController::class, 'store'])
         ->middleware('can:letters.manage')
         ->name('persuratan.terbitkan');
+    Route::middleware('can:letters.manage')->group(function () {
+        Route::post('/dashboard/persuratan/arsip', [LetterArchiveController::class, 'store'])->name('persuratan.arsip.store');
+        Route::delete('/dashboard/persuratan/arsip/{entry}', [LetterArchiveController::class, 'destroy'])->name('persuratan.arsip.destroy');
+    });
     Route::inertia('/dashboard/persuratan/template-surat/editor', 'Dashboard/TemplateSuratEditor')->name('persuratan.template-surat.editor');
     Route::inertia('/dashboard/persuratan/template-surat/tulis', 'Dashboard/TemplateSuratEditor', ['salinan' => true])->name('persuratan.template-surat.tulis');
     Route::inertia('/dashboard/persuratan/nomor-sertifikat', 'Dashboard/NomorSertifikat')->name('persuratan.nomor-sertifikat');
     Route::inertia('/dashboard/persuratan/nomor-sertifikat/pengaturan', 'Dashboard/NomorSertifikatPengaturan')->name('persuratan.nomor-sertifikat.pengaturan');
     Route::inertia('/dashboard/persuratan/pengaturan', 'Dashboard/PersuratanPengaturan')->name('persuratan.pengaturan');
     Route::inertia('/dashboard/persuratan/tulis', 'Dashboard/PersuratanTulis')->name('persuratan.tulis');
-    Route::inertia('/dashboard/persuratan/tulis-baru', 'Dashboard/PersuratanTulisBaru')->name('persuratan.tulis-baru');
+    Route::get('/dashboard/persuratan/tulis-baru', [LetterDraftController::class, 'edit'])->name('persuratan.tulis-baru');
+    Route::middleware('can:letters.manage')->group(function () {
+        Route::post('/dashboard/persuratan/draf', [LetterDraftController::class, 'store'])->name('persuratan.draf.store');
+        Route::patch('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'update'])->name('persuratan.draf.update');
+        Route::delete('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'destroy'])->name('persuratan.draf.destroy');
+    });
     Route::prefix('/dashboard/pribadi')->name('pribadi.')->group(function () {
         Route::inertia('/', 'Dashboard/PribadiData', ['bagian' => 'beranda'])->name('beranda');
         Route::inertia('/profil', 'Dashboard/PribadiData', ['bagian' => 'profil'])->name('profil');

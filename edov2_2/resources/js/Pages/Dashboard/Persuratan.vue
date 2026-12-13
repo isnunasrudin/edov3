@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import NavigationSplashLink from '@/Components/NavigationSplashLink.vue';
@@ -8,6 +8,8 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import SuratFormModal from '@/Components/SuratFormModal.vue';
+import ArsipSuratFormModal from '@/Components/ArsipSuratFormModal.vue';
+import DrafSuratFormModal from '@/Components/DrafSuratFormModal.vue';
 import { templateSurat } from '@/stores/templateSurat';
 import BaseModal from '@/Components/BaseModal.vue';
 import { kunjungiDenganSplash } from '@/utils/navigationSplash';
@@ -20,7 +22,13 @@ import { formatDate, formatLongDate, readQuery } from '@/utils/format';
 import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH, EDITOR_SURAT_PATH, DRAF_SURAT_KELUAR_KEY, TULIS_SURAT_KELUAR_PATH, STATUS_SURAT, kodeArsipSurat, labelKodeSurat } from '@/utils/persuratan';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
-const props = defineProps({ jenis: { type: String, required: true } });
+const props = defineProps({
+    jenis: { type: String, required: true },
+    entries: { type: Array, default: null },
+    units: { type: Array, default: () => [] },
+    indexCodes: { type: Array, default: () => [] },
+});
+const serverMode = computed(() => Array.isArray(props.entries));
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
 const page = usePage();
 const query = ref(readQuery(page.url));
@@ -69,8 +77,80 @@ const formTulis = ref(false);
 const editingSurat = ref(null);
 const deletingSurat = ref(null);
 const selectedSurat = ref(null);
+const arsipOpen = ref(false);
+const arsipError = ref('');
+const drafOpen = ref(false);
+const drafError = ref('');
 
-const arsip = computed(() => persuratan.arsip.filter((row) => row.jenis === props.jenis));
+function bukaDrafForm() {
+    drafError.value = '';
+    drafOpen.value = true;
+}
+
+function simpanDraf(payload) {
+    drafError.value = '';
+    router.post('/dashboard/persuratan/draf', payload, {
+        onError: (errors) => {
+            drafError.value = errors.organizational_unit_id ?? errors.index_code_id
+                ?? errors.subject ?? errors.letter_date ?? 'Draf gagal dibuat.';
+        },
+    });
+}
+
+function bukaArsipForm() {
+    arsipError.value = '';
+    arsipOpen.value = true;
+}
+
+function simpanArsip(payload) {
+    arsipError.value = '';
+    router.post('/dashboard/persuratan/arsip', payload, {
+        preserveScroll: true,
+        onSuccess: () => {
+            arsipOpen.value = false;
+            resetFilters();
+            showToast('Arsip surat dicatat.');
+        },
+        onError: (errors) => {
+            arsipError.value = errors.number ?? errors.subject ?? errors.counterpart_name
+                ?? errors.organizational_unit_id ?? errors.letter_date ?? 'Arsip gagal dicatat.';
+        },
+    });
+}
+
+const serverRows = computed(() => (props.entries ?? []).map((entry) => {
+    const counterpart = entry.direction === 'INCOMING'
+        ? (entry.letter.sender_name ?? '—')
+        : (entry.letter.recipient_name ?? '—');
+    const owner = entry.unit?.name ?? '—';
+
+    return {
+        id: entry.id,
+        jenis: entry.direction === 'OUTGOING' ? 'keluar' : 'masuk',
+        nomor: entry.letter.number ?? '—',
+        perihal: entry.letter.subject ?? '—',
+        tanggalSurat: entry.letter.letter_date ?? '',
+        tanggalArsip: entry.date ?? '',
+        status: 'Selesai',
+        kop: '',
+        keterangan: '',
+        berkas: null,
+        indeks: entry.letter.index_code ?? null,
+        klasifikasi: entry.letter.index_code?.code ?? '',
+        pengirim: entry.direction === 'INCOMING'
+            ? { jenis: 'manual', nama: counterpart }
+            : { jenis: 'manual', nama: owner },
+        penerima: entry.direction === 'OUTGOING'
+            ? { jenis: 'manual', nama: counterpart }
+            : { jenis: 'manual', nama: owner },
+        penomoran: null,
+        server: true,
+    };
+}));
+
+const arsip = computed(() => serverMode.value
+    ? serverRows.value.filter((row) => row.jenis === props.jenis)
+    : persuratan.arsip.filter((row) => row.jenis === props.jenis));
 const pilihanKode = computed(() => [...new Set(arsip.value.map(kodeArsipSurat).filter(Boolean))].sort());
 const filtered = computed(() => arsip.value
     .filter((row) => (!status.value || row.status === status.value) && (!kode.value || kodeArsipSurat(row) === kode.value))
@@ -170,8 +250,20 @@ function onSaved() {
 
 function confirmDelete() {
     if (!deletingSurat.value) return;
-    persuratan.hapusArsip(deletingSurat.value.id);
+    const target = deletingSurat.value;
     deletingSurat.value = null;
+
+    if (serverMode.value) {
+        router.delete(`/dashboard/persuratan/arsip/${target.id}`, {
+            preserveScroll: true,
+            onSuccess: () => showToast('Entri arsip diarsipkan.'),
+            onError: () => showToast('Arsip tidak dapat dihapus.', 'error'),
+        });
+
+        return;
+    }
+
+    persuratan.hapusArsip(target.id);
     showToast('Surat dihapus dari arsip demo.');
 }
 </script>
@@ -185,8 +277,11 @@ function confirmDelete() {
         :icon="jenisArsip.icon"
     >
         <template #actions>
-            <button type="button" class="btn-primary group min-h-11" @click="jenis === 'keluar' ? bukaPilihanSurat() : bukaForm()">
-                {{ jenis === 'keluar' ? 'Tulis Surat Baru' : 'Catat Surat Masuk' }}
+            <button v-if="serverMode && jenis === 'keluar'" type="button" class="btn-secondary min-h-11" @click="bukaDrafForm">
+                <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Tulis Surat Baru
+            </button>
+            <button type="button" class="btn-primary group min-h-11" @click="serverMode ? bukaArsipForm() : (jenis === 'keluar' ? bukaPilihanSurat() : bukaForm())">
+                {{ serverMode ? (jenis === 'keluar' ? 'Catat Surat Keluar' : 'Catat Surat Masuk') : (jenis === 'keluar' ? 'Tulis Surat Baru' : 'Catat Surat Masuk') }}
                 <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
             </button>
         </template>
@@ -196,13 +291,15 @@ function confirmDelete() {
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
             <div>
                 <h3 class="text-sm font-bold">Arsip {{ jenisArsip.label.toLowerCase() }}</h3>
-                <p class="mt-0.5 text-xs text-muted">{{ arsip.length }} surat tercatat di sesi demo</p>
+                <p class="mt-0.5 text-xs text-muted">{{ arsip.length }} surat tercatat{{ serverMode ? '' : ' di sesi demo' }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <NavigationSplashLink v-if="jenis !== 'keluar'" :href="EDITOR_SURAT_BARU_PATH" class="btn-secondary btn-sm min-h-10">
-                    <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Editor Surat Baru
-                </NavigationSplashLink>
-                <NavigationSplashLink :href="EDITOR_SURAT_PATH" class="btn-ghost btn-sm min-h-10">Editor lama</NavigationSplashLink>
+                <template v-if="!serverMode">
+                    <NavigationSplashLink v-if="jenis !== 'keluar'" :href="EDITOR_SURAT_BARU_PATH" class="btn-secondary btn-sm min-h-10">
+                        <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Editor Surat Baru
+                    </NavigationSplashLink>
+                    <NavigationSplashLink :href="EDITOR_SURAT_PATH" class="btn-ghost btn-sm min-h-10">Editor lama</NavigationSplashLink>
+                </template>
                 <button type="button" class="btn-secondary btn-sm min-h-10" :disabled="!filtered.length" @click="exportSurat">
                     <i class="ph-light ph-download-simple text-base" aria-hidden="true"></i> Ekspor CSV
                 </button>
@@ -266,7 +363,7 @@ function confirmDelete() {
                                 <button v-if="surat.berkas" type="button" class="icon-btn-sm" :aria-label="`Unduh PDF ${surat.nomor}`" title="Unduh PDF" @click="unduhSurat(surat)">
                                     <i class="ph-light ph-download-simple" aria-hidden="true"></i>
                                 </button>
-                                <button type="button" class="icon-btn-sm" :aria-label="`Ubah surat ${surat.nomor}`" title="Ubah surat" @click="bukaForm(surat)">
+                                <button v-if="!serverMode" type="button" class="icon-btn-sm" :aria-label="`Ubah surat ${surat.nomor}`" title="Ubah surat" @click="bukaForm(surat)">
                                     <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
                                 </button>
                                 <button type="button" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus surat ${surat.nomor}`" title="Hapus surat" @click="deletingSurat = surat">
@@ -279,7 +376,7 @@ function confirmDelete() {
             </table>
         </div>
         <EmptyState v-else :icon="jenisArsip.icon" :title="arsip.length ? 'Surat tidak ditemukan' : 'Belum ada surat tercatat'"
-            :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : jenis === 'keluar' ? 'Gunakan Tulis Surat Baru untuk membuat surat atau menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.'" />
+            :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : serverMode ? (jenis === 'keluar' ? 'Gunakan Catat Surat Keluar untuk menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.') : (jenis === 'keluar' ? 'Gunakan Tulis Surat Baru untuk membuat surat atau menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.')" />
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
             <p class="text-xs text-muted" aria-live="polite">{{ filtered.length ? `Menampilkan ${offset + 1}–${offset + rows.length} dari ${filtered.length} surat` : '0 surat' }}</p>
             <Pagination v-model:page="currentPage" :pages="pages" />
@@ -346,8 +443,25 @@ function confirmDelete() {
         </div>
     </BaseModal>
     <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" :tulis="formTulis" :pilihan-template="formTulis ? templateTerpilih : null" @close="tutupForm" @saved="onSaved" @write="bukaEditorSurat" />
-    <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan dihapus dari arsip demo.`"
+    <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan ${serverMode ? 'diarsipkan' : 'dihapus dari arsip demo'}.`"
         confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
+    <DrafSuratFormModal
+        :open="drafOpen"
+        :units="units"
+        :index-codes="indexCodes"
+        :error="drafError"
+        @close="drafOpen = false"
+        @submit="simpanDraf"
+    />
+    <ArsipSuratFormModal
+        :open="arsipOpen"
+        :jenis="jenis"
+        :units="units"
+        :index-codes="indexCodes"
+        :error="arsipError"
+        @close="arsipOpen = false"
+        @submit="simpanArsip"
+    />
     <DetailModal :open="!!selectedSurat" :title="selectedSurat?.perihal ?? 'Detail surat'" :subtitle="jenisArsip.label" :rows="detailRows" @close="selectedSurat = null">
         <template #actions>
             <button v-if="selectedSurat" type="button" class="btn-primary mt-4 w-full" @click="unduhSurat(selectedSurat)">

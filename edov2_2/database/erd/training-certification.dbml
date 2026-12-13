@@ -28,9 +28,11 @@ Table training_events {
   force_registration_open boolean [not null, default: false]
   internal_capacity integer
   external_capacity integer
+  grade_bands_snapshot jsonb [not null, note: 'Copy of grade bands for this event. Apply updated ranges to an existing event only through explicit recalculation.']
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
+    `jsonb_typeof(grade_bands_snapshot) = 'array'`
     `duration_days > 0`
     `internal_capacity >= 1`
     `external_capacity >= 0`
@@ -131,18 +133,6 @@ Table grade_bands {
   name text [not null]
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `minimum_score <= maximum_score`
-  }
-}
-
-Table event_grade_bands {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  minimum_score numeric(8,3) [not null]
-  maximum_score numeric(8,3) [not null]
-  name text [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
     `minimum_score <= maximum_score`
   }
@@ -302,7 +292,6 @@ Ref: assessment_schemas.training_material_id > training_materials.id [delete: re
 Ref: training_material_assignments.training_event_id > training_events.id [delete: restrict]
 Ref: training_material_assignments.training_material_id > training_materials.id [delete: restrict]
 Ref: grade_bands.training_type_id > training_types.id [delete: restrict]
-Ref: event_grade_bands.training_event_id > training_events.id [delete: restrict]
 Ref: material_scores.training_event_id > training_events.id [delete: restrict]
 Ref: training_checklist_items.training_type_id > training_types.id [delete: restrict]
 Ref: training_attachments.training_event_id > training_events.id [delete: restrict]

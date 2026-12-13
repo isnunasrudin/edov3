@@ -31,6 +31,7 @@ Table letter_templates {
   scope text [not null]
   name text [not null]
   normalized_name text [not null]
+  document jsonb [not null]
   archived_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
@@ -40,70 +41,39 @@ Table letter_templates {
   Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: letter_templates_admin_name_unique, letter_templates_private_name_unique.'
 }
 
-Table letter_template_versions {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  template_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  index_code_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  version integer [not null]
-  document jsonb [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `version >= 1`
-  }
-  indexes {
-    (template_id, version) [unique]
-  }
-}
-
-Table letter_drafts {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  owner_user_id bigint [not null]
-  template_version_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  organizational_unit_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  subject text
-  letter_date date
-  form_snapshot jsonb [not null]
-  number_override text
-  sequence_number_override integer
-  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  deleted_at timestamptz
-  checks {
-    `sequence_number_override BETWEEN 1 AND 999999`
-  }
-}
-
-Table letter_draft_versions {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  draft_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  version integer [not null]
-  document jsonb [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `version >= 1`
-  }
-  indexes {
-    (draft_id, version) [unique]
-  }
-}
-
 Table letters {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  draft_id varchar(26) [unique, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  template_id varchar(26)
+  created_by_user_id bigint
+  draft_organizational_unit_id varchar(26)
+  status text [not null, default: 'DRAFT']
+  document jsonb
+  draft_form_data jsonb
+  number_override varchar(160)
+  sequence_number_override integer
+  issued_at timestamptz
+  deleted_at timestamptz
   index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  number_source text [not null]
+  number_source text
   issuance_idempotency_key text [unique]
   full_number varchar(160)
   index_code_snapshot jsonb
-  subject text [not null]
+  subject text
   letter_date date
   letterhead text
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `status IN ('DRAFT', 'ISSUED')`
+    `status <> 'DRAFT' OR (created_by_user_id IS NOT NULL AND document IS NOT NULL AND full_number IS NULL AND number_source IS NULL AND issuance_idempotency_key IS NULL AND issued_at IS NULL)`
+    `status <> 'ISSUED' OR (subject IS NOT NULL AND btrim(subject) <> '' AND number_source IS NOT NULL AND deleted_at IS NULL)`
+    `status <> 'ISSUED' OR (draft_form_data IS NULL AND number_override IS NULL AND sequence_number_override IS NULL)`
+    `sequence_number_override BETWEEN 1 AND 999999`
+  }
   indexes {
     (full_number) [name: 'letters_full_number_idx']
   }
+  Note: 'Draft and issued letter share one ID. See DATABASE-SCHEMA.sql for the partial index on active drafts.'
 }
 
 Table letter_archive_entries {
@@ -254,14 +224,9 @@ Table users {
 
 Ref: letter_templates.owner_user_id > users.id [delete: restrict]
 Ref: letter_templates.index_code_id > letter_index_codes.id [delete: restrict]
-Ref: letter_template_versions.template_id > letter_templates.id [delete: restrict]
-Ref: letter_template_versions.index_code_id > letter_index_codes.id [delete: restrict]
-Ref: letter_drafts.owner_user_id > users.id [delete: restrict]
-Ref: letter_drafts.template_version_id > letter_template_versions.id [delete: restrict]
-Ref: letter_drafts.index_code_id > letter_index_codes.id [delete: restrict]
-Ref: letter_drafts.organizational_unit_id > organizational_units.id [delete: restrict]
-Ref: letter_draft_versions.draft_id > letter_drafts.id [delete: cascade]
-Ref: letter_drafts.id - letters.draft_id [delete: restrict]
+Ref: letters.template_id > letter_templates.id [delete: set null]
+Ref: letters.created_by_user_id > users.id [delete: restrict]
+Ref: letters.draft_organizational_unit_id > organizational_units.id [delete: restrict]
 Ref: letters.index_code_id > letter_index_codes.id [delete: restrict]
 Ref: letter_archive_entries.letter_id > letters.id [delete: restrict]
 Ref: letter_archive_entries.organizational_unit_id > organizational_units.id [delete: restrict]

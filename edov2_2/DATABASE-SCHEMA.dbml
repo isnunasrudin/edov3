@@ -24,41 +24,6 @@ Table roles {
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
 
-Table permissions {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  code text [not null, unique]
-  name text [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-}
-
-Table user_roles {
-  user_id bigint [not null]
-  role_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  indexes {
-    (user_id, role_id) [pk]
-  }
-}
-
-Table role_permissions {
-  role_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  permission_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  indexes {
-    (role_id, permission_id) [pk]
-  }
-}
-
-Table position_type_permissions {
-  position_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  permission_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  indexes {
-    (position_type_id, permission_id) [pk]
-  }
-}
-
 Table members {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
   user_id bigint [unique]
@@ -200,8 +165,21 @@ Table leadership_terms {
   Note: 'A PostgreSQL exclusion constraint prevents overlapping terms for the same organizational unit. See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: leadership_terms_one_active.'
 }
 
+Table organizational_unit_users {
+  user_id bigint [not null]
+  organizational_unit_id varchar(26) [not null]
+  role_id varchar(26) [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (user_id, organizational_unit_id, role_id) [pk]
+    (organizational_unit_id, user_id) [name: 'organizational_unit_users_unit_lookup_idx']
+  }
+  Note: 'Direct role assignments scoped to one organizational unit. An account can have several roles in one unit.'
+}
+
 Table position_types {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  role_id varchar(26)
   organization_code text [not null, note: 'Uses the PostgreSQL C collation']
   code text [not null]
   name text [not null]
@@ -233,13 +211,6 @@ Table memberships {
     (leadership_term_id, member_id) [unique]
     (member_id, status) [name: 'memberships_member_status_idx']
   }
-}
-
-Table session_contexts {
-  session_id text [pk, not null]
-  user_id bigint [not null]
-  membership_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  selected_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
 
 Table sessions {
@@ -278,9 +249,11 @@ Table training_events {
   force_registration_open boolean [not null, default: false]
   internal_capacity integer
   external_capacity integer
+  grade_bands_snapshot jsonb [not null, note: 'Copy of grade bands for this event. Apply updated ranges to an existing event only through explicit recalculation.']
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
+    `jsonb_typeof(grade_bands_snapshot) = 'array'`
     `duration_days > 0`
     `internal_capacity >= 1`
     `external_capacity >= 0`
@@ -381,18 +354,6 @@ Table grade_bands {
   name text [not null]
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `minimum_score <= maximum_score`
-  }
-}
-
-Table event_grade_bands {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  training_event_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  minimum_score numeric(8,3) [not null]
-  maximum_score numeric(8,3) [not null]
-  name text [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
     `minimum_score <= maximum_score`
   }
@@ -533,6 +494,7 @@ Table letter_templates {
   scope text [not null]
   name text [not null]
   normalized_name text [not null]
+  document jsonb [not null]
   archived_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
@@ -542,70 +504,39 @@ Table letter_templates {
   Note: 'See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: letter_templates_admin_name_unique, letter_templates_private_name_unique.'
 }
 
-Table letter_template_versions {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  template_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  index_code_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  version integer [not null]
-  document jsonb [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `version >= 1`
-  }
-  indexes {
-    (template_id, version) [unique]
-  }
-}
-
-Table letter_drafts {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  owner_user_id bigint [not null]
-  template_version_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  organizational_unit_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  subject text
-  letter_date date
-  form_snapshot jsonb [not null]
-  number_override text
-  sequence_number_override integer
-  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  deleted_at timestamptz
-  checks {
-    `sequence_number_override BETWEEN 1 AND 999999`
-  }
-}
-
-Table letter_draft_versions {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  draft_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  version integer [not null]
-  document jsonb [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  checks {
-    `version >= 1`
-  }
-  indexes {
-    (draft_id, version) [unique]
-  }
-}
-
 Table letters {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  draft_id varchar(26) [unique, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  template_id varchar(26)
+  created_by_user_id bigint
+  draft_organizational_unit_id varchar(26)
+  status text [not null, default: 'DRAFT']
+  document jsonb
+  draft_form_data jsonb
+  number_override varchar(160)
+  sequence_number_override integer
+  issued_at timestamptz
+  deleted_at timestamptz
   index_code_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  number_source text [not null]
+  number_source text
   issuance_idempotency_key text [unique]
   full_number varchar(160)
   index_code_snapshot jsonb
-  subject text [not null]
+  subject text
   letter_date date
   letterhead text
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  checks {
+    `status IN ('DRAFT', 'ISSUED')`
+    `status <> 'DRAFT' OR (created_by_user_id IS NOT NULL AND document IS NOT NULL AND full_number IS NULL AND number_source IS NULL AND issuance_idempotency_key IS NULL AND issued_at IS NULL)`
+    `status <> 'ISSUED' OR (subject IS NOT NULL AND btrim(subject) <> '' AND number_source IS NOT NULL AND deleted_at IS NULL)`
+    `status <> 'ISSUED' OR (draft_form_data IS NULL AND number_override IS NULL AND sequence_number_override IS NULL)`
+    `sequence_number_override BETWEEN 1 AND 999999`
+  }
   indexes {
     (full_number) [name: 'letters_full_number_idx']
   }
+  Note: 'Draft and issued letter share one ID. See DATABASE-SCHEMA.sql for the partial index on active drafts.'
 }
 
 Table letter_archive_entries {
@@ -927,12 +858,6 @@ Table audit_logs {
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
 
-Ref: user_roles.user_id > users.id [delete: cascade]
-Ref: user_roles.role_id > roles.id [delete: cascade]
-Ref: role_permissions.role_id > roles.id [delete: cascade]
-Ref: role_permissions.permission_id > permissions.id [delete: cascade]
-Ref: position_type_permissions.position_type_id > position_types.id [delete: cascade]
-Ref: position_type_permissions.permission_id > permissions.id [delete: cascade]
 Ref: users.id - members.user_id [delete: restrict]
 Ref: members.address_id > addresses.id [delete: restrict]
 Ref: members.photo_file_id > files.id [delete: restrict]
@@ -947,13 +872,14 @@ Ref: organizational_units.organization_code > organizations.code [delete: restri
 Ref: organizational_units.logo_file_id > files.id [delete: restrict]
 Ref: leadership_terms.organizational_unit_id > organizational_units.id [delete: restrict]
 Ref: leadership_terms.approval_letter_file_id > files.id [delete: restrict]
+Ref: organizational_unit_users.user_id > users.id [delete: cascade]
+Ref: organizational_unit_users.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: organizational_unit_users.role_id > roles.id [delete: restrict]
+Ref: position_types.role_id > roles.id [delete: restrict]
 Ref: position_types.organization_code > organizations.code [delete: restrict]
 Ref: memberships.leadership_term_id > leadership_terms.id [delete: restrict]
 Ref: memberships.member_id > members.id [delete: restrict]
 Ref: memberships.position_type_id > position_types.id [delete: restrict]
-Ref: sessions.id - session_contexts.session_id [delete: cascade]
-Ref: session_contexts.user_id > users.id [delete: restrict]
-Ref: session_contexts.membership_id > memberships.id [delete: restrict]
 Ref: sessions.user_id > users.id [delete: cascade]
 Ref: training_events.training_type_id > training_types.id [delete: restrict]
 Ref: training_events.logo_file_id > files.id [delete: restrict]
@@ -971,7 +897,6 @@ Ref: assessment_schemas.training_material_id > training_materials.id [delete: re
 Ref: training_material_assignments.training_event_id > training_events.id [delete: restrict]
 Ref: training_material_assignments.training_material_id > training_materials.id [delete: restrict]
 Ref: grade_bands.training_type_id > training_types.id [delete: restrict]
-Ref: event_grade_bands.training_event_id > training_events.id [delete: restrict]
 Ref: material_scores.training_event_id > training_events.id [delete: restrict]
 Ref: training_checklist_items.training_type_id > training_types.id [delete: restrict]
 Ref: training_attachments.training_event_id > training_events.id [delete: restrict]
@@ -989,14 +914,9 @@ Ref: certificate_numbers.numbering_rule_id > certificate_numbering_rules.id [del
 Ref: certificate_numbers.number_sequence_id > certificate_number_sequences.id [delete: restrict]
 Ref: letter_templates.owner_user_id > users.id [delete: restrict]
 Ref: letter_templates.index_code_id > letter_index_codes.id [delete: restrict]
-Ref: letter_template_versions.template_id > letter_templates.id [delete: restrict]
-Ref: letter_template_versions.index_code_id > letter_index_codes.id [delete: restrict]
-Ref: letter_drafts.owner_user_id > users.id [delete: restrict]
-Ref: letter_drafts.template_version_id > letter_template_versions.id [delete: restrict]
-Ref: letter_drafts.index_code_id > letter_index_codes.id [delete: restrict]
-Ref: letter_drafts.organizational_unit_id > organizational_units.id [delete: restrict]
-Ref: letter_draft_versions.draft_id > letter_drafts.id [delete: cascade]
-Ref: letter_drafts.id - letters.draft_id [delete: restrict]
+Ref: letters.template_id > letter_templates.id [delete: set null]
+Ref: letters.created_by_user_id > users.id [delete: restrict]
+Ref: letters.draft_organizational_unit_id > organizational_units.id [delete: restrict]
 Ref: letters.index_code_id > letter_index_codes.id [delete: restrict]
 Ref: letter_archive_entries.letter_id > letters.id [delete: restrict]
 Ref: letter_archive_entries.organizational_unit_id > organizational_units.id [delete: restrict]

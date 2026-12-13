@@ -26,41 +26,6 @@ Table roles {
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
 
-Table permissions {
-  id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  code text [not null, unique]
-  name text [not null]
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-}
-
-Table user_roles {
-  user_id bigint [not null]
-  role_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  indexes {
-    (user_id, role_id) [pk]
-  }
-}
-
-Table role_permissions {
-  role_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  permission_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  indexes {
-    (role_id, permission_id) [pk]
-  }
-}
-
-Table position_type_permissions {
-  position_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  permission_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-  indexes {
-    (position_type_id, permission_id) [pk]
-  }
-}
-
 Table members {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
   user_id bigint [unique]
@@ -202,8 +167,21 @@ Table leadership_terms {
   Note: 'A PostgreSQL exclusion constraint prevents overlapping terms for the same organizational unit. See DATABASE-SCHEMA.sql for PostgreSQL partial indexes: leadership_terms_one_active.'
 }
 
+Table organizational_unit_users {
+  user_id bigint [not null]
+  organizational_unit_id varchar(26) [not null]
+  role_id varchar(26) [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (user_id, organizational_unit_id, role_id) [pk]
+    (organizational_unit_id, user_id) [name: 'organizational_unit_users_unit_lookup_idx']
+  }
+  Note: 'Direct role assignments scoped to one organizational unit. An account can have several roles in one unit.'
+}
+
 Table position_types {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  role_id varchar(26)
   organization_code text [not null, note: 'Uses the PostgreSQL C collation']
   code text [not null]
   name text [not null]
@@ -237,13 +215,6 @@ Table memberships {
   }
 }
 
-Table session_contexts {
-  session_id text [pk, not null]
-  user_id bigint [not null]
-  membership_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
-  selected_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
-}
-
 Table sessions {
   id text [pk, not null]
   user_id bigint
@@ -266,12 +237,6 @@ Table files {
 
 // Relationships originating in this domain
 
-Ref: user_roles.user_id > users.id [delete: cascade]
-Ref: user_roles.role_id > roles.id [delete: cascade]
-Ref: role_permissions.role_id > roles.id [delete: cascade]
-Ref: role_permissions.permission_id > permissions.id [delete: cascade]
-Ref: position_type_permissions.position_type_id > position_types.id [delete: cascade]
-Ref: position_type_permissions.permission_id > permissions.id [delete: cascade]
 Ref: users.id - members.user_id [delete: restrict]
 Ref: members.address_id > addresses.id [delete: restrict]
 Ref: members.photo_file_id > files.id [delete: restrict]
@@ -286,11 +251,12 @@ Ref: organizational_units.organization_code > organizations.code [delete: restri
 Ref: organizational_units.logo_file_id > files.id [delete: restrict]
 Ref: leadership_terms.organizational_unit_id > organizational_units.id [delete: restrict]
 Ref: leadership_terms.approval_letter_file_id > files.id [delete: restrict]
+Ref: organizational_unit_users.user_id > users.id [delete: cascade]
+Ref: organizational_unit_users.organizational_unit_id > organizational_units.id [delete: restrict]
+Ref: organizational_unit_users.role_id > roles.id [delete: restrict]
+Ref: position_types.role_id > roles.id [delete: restrict]
 Ref: position_types.organization_code > organizations.code [delete: restrict]
 Ref: memberships.leadership_term_id > leadership_terms.id [delete: restrict]
 Ref: memberships.member_id > members.id [delete: restrict]
 Ref: memberships.position_type_id > position_types.id [delete: restrict]
-Ref: sessions.id - session_contexts.session_id [delete: cascade]
-Ref: session_contexts.user_id > users.id [delete: restrict]
-Ref: session_contexts.membership_id > memberships.id [delete: restrict]
 Ref: sessions.user_id > users.id [delete: cascade]

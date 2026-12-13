@@ -13,7 +13,7 @@ Nama tabel memakai kata benda jamak dalam bahasa Inggris, seperti `leadership_te
 | `users` | Pertahankan PK `id` bertipe bigint dan FK yang sudah ada. Tambahkan `ulid` unik sebagai identitas akun pada URL, API, dan integrasi. Isi ULID pengguna yang sudah ada sebelum menerapkan `NOT NULL`. |
 | Tabel bisnis dengan identitas sendiri | Gunakan ULID sebagai PK `id`, termasuk pada anggota, pimpinan, kegiatan, template, draf, arsip surat, dan batch sinkronisasi. Karena `id` sudah ULID, kolom `ulid` kedua tidak diperlukan. |
 | Tabel penghubung | Gunakan PK gabungan, misalnya `(training_event_id, organizational_unit_id)` untuk `training_organizers`. |
-| Referensi dan infrastruktur | `organizations.code` adalah PK teks untuk kode resmi yang stabil. Konteks sesi memakai PK dari `sessions.id`. Tabel cache, antrean, dan token mengikuti skema Laravel yang sudah ada. |
+| Referensi dan infrastruktur | `organizations.code` adalah PK teks untuk kode resmi yang stabil. Pilihan konteks pimpinan disimpan sebagai data dalam sesi login. Tabel cache, antrean, dan token mengikuti skema Laravel yang sudah ada. |
 
 Semua FK mengikuti tipe PK tujuan. ULID dapat menjadi ID publik, tetapi akses ke suatu data tetap ditentukan oleh otorisasi akun dan lingkup organisasi.
 
@@ -22,8 +22,8 @@ Semua FK mengikuti tipe PK tujuan. ULID dapat menjadi ID publik, tetapi akses ke
 | Kolom | Pemakaian |
 |---|---|
 | `created_at` dan `updated_at` | Untuk tabel yang isinya dapat berubah, seperti anggota, pimpinan, pendaftaran, skor, surat, template, draf, dan batch sinkronisasi. `updated_at` mencatat perubahan terakhir pada baris. |
-| `created_at` saja | Untuk versi dokumen, versi aturan penomoran, registrasi nomor, alokasi, audit, percobaan sinkronisasi, dan tabel penghubung sederhana. Jika tabel punya status waktu khusus, seperti `notifications.read_at` atau `contact_verifications.consumed_at`, gunakan timestamp khusus tersebut. |
-| `deleted_at` | Untuk penghapusan logis yang bisa dipulihkan pada `users`, `member_education_records`, dan `letter_drafts`. Simpan NULL selama aktif. Draf yang sudah menjadi sumber arsip harus tetap dapat ditelusuri dari arsip. |
+| `created_at` saja | Untuk versi aturan penomoran, registrasi nomor, alokasi, audit, percobaan sinkronisasi, dan tabel penghubung sederhana. Jika tabel punya status waktu khusus, seperti `notifications.read_at` atau `contact_verifications.consumed_at`, gunakan timestamp khusus tersebut. |
+| `deleted_at` | Untuk penghapusan logis yang bisa dipulihkan pada `users`, `member_education_records`, dan surat berstatus `DRAFT`. Simpan NULL selama aktif. |
 | `archived_at`, `voided_at`, dan `revoked_at` | `archived_at` menandai arsip anggota, pimpinan, surat, atau template. `voided_at` membatalkan nomor sertifikat. `revoked_at` mencabut nomor anggota. Nomor dan alokasi resmi tetap disimpan dan tetap dihitung dalam aturan keunikan. |
 
 Timestamp kejadian disimpan dalam UTC. Kolom tanggal bisnis memakai `DATE`, dengan zona waktu organisasi untuk menentukan tanggal, bulan, atau tahun penomoran. Pemulihan data memastikan pengenal unik tetap valid. Email akun, pengenal eksternal, dan nomor resmi yang telah dipakai tetap dicadangkan selama riwayatnya dipertahankan.
@@ -70,15 +70,10 @@ erDiagram
     LEADERSHIP_TERMS ||--o{ MEMBERSHIPS : covers
     MEMBERS |o--o{ MEMBERSHIPS : holds
     POSITION_TYPES ||--o{ MEMBERSHIPS : assigns
-    USERS ||--o{ USER_ROLES : receives
-    ROLES ||--o{ USER_ROLES : grants
-    ROLES ||--o{ ROLE_PERMISSIONS : includes
-    PERMISSIONS ||--o{ ROLE_PERMISSIONS : allows
-    POSITION_TYPES ||--o{ POSITION_TYPE_PERMISSIONS : includes
-    PERMISSIONS ||--o{ POSITION_TYPE_PERMISSIONS : allows
-    USERS ||--o{ SESSION_CONTEXTS : acts
-    SESSIONS ||--o| SESSION_CONTEXTS : stores
-    MEMBERSHIPS |o--o{ SESSION_CONTEXTS : represents
+    ROLES |o--o{ POSITION_TYPES : grants
+    USERS ||--o{ ORGANIZATIONAL_UNIT_USERS : receives
+    ORGANIZATIONAL_UNITS ||--o{ ORGANIZATIONAL_UNIT_USERS : scopes
+    ROLES ||--o{ ORGANIZATIONAL_UNIT_USERS : grants
 
     USERS {
         bigint id PK
@@ -97,28 +92,6 @@ erDiagram
         string name
         datetime created_at
         datetime updated_at
-    }
-    PERMISSIONS {
-        ulid id PK
-        string code UK
-        string name
-        datetime created_at
-        datetime updated_at
-    }
-    USER_ROLES {
-        bigint user_id PK,FK
-        ulid role_id PK,FK
-        datetime created_at
-    }
-    ROLE_PERMISSIONS {
-        ulid role_id PK,FK
-        ulid permission_id PK,FK
-        datetime created_at
-    }
-    POSITION_TYPE_PERMISSIONS {
-        ulid position_type_id PK,FK
-        ulid permission_id PK,FK
-        datetime created_at
     }
     MEMBERS {
         ulid id PK
@@ -223,8 +196,15 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    ORGANIZATIONAL_UNIT_USERS {
+        bigint user_id PK,FK
+        ulid organizational_unit_id PK,FK
+        ulid role_id PK,FK
+        datetime created_at
+    }
     POSITION_TYPES {
         ulid id PK
+        ulid role_id FK
         string organization_code FK
         string code
         string name
@@ -246,12 +226,6 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
-    SESSION_CONTEXTS {
-        string session_id PK,FK
-        bigint user_id FK
-        ulid membership_id FK
-        datetime selected_at
-    }
 ```
 
 | Aturan | Rancangan |
@@ -261,7 +235,14 @@ erDiagram
 | Pimpinan | Identitas lokal unik per `(address_id, organization_code)`. Nama biasa diturunkan dari struktur. Gunakan `legacy_name` untuk data yang tidak dapat diturunkan. |
 | Periode | Satu aktif per pimpinan. Rentang satu pimpinan tidak beririsan. `term_number` unik per pimpinan bila terisi, bernilai 1–3999. Aktivasi dan perubahan status alumni dijalankan dalam satu transaksi. |
 | Keanggotaan | Unik per `(leadership_term_id, member_id)` untuk anggota yang tertaut. Jabatan satu kursi tidak boleh ganda di periode yang sama. Banom jabatan, anggota, dan pimpinan harus cocok. Anggota biasa hanya untuk PR/PK. Riwayat tanpa profil menyimpan nama historis dalam mode baca saja. |
-| Akses | `roles` dan `permissions` mempunyai kode unik. Tabel penghubung memiliki PK gabungan dari kedua FK. Validasi ulang konteks sesi saat digunakan. Hanya keanggotaan `OK` di periode aktif yang membuka hak lingkup organisasi. Catat perpindahan konteks dan impersonasi di audit. |
+| Akses | `roles.code` unik dan merepresentasikan role yang dikenal kode aplikasi. Satu akun bisa mendapat beberapa role langsung pada pimpinan yang sama, atau mendapat role lewat jenis jabatan aktif. Identitas dan kemampuan Admin Aplikasi didefinisikan di konfigurasi dan kode aplikasi. |
+
+### Jalur akses dan konteks sesi
+
+- **Penugasan langsung.** `organizational_unit_users` menghubungkan akun, pimpinan, dan role dengan PK gabungan `(user_id, organizational_unit_id, role_id)`. Satu akun boleh memegang beberapa role berbeda di satu pimpinan dan tidak memerlukan profil anggota. Indeks PK mendukung pencarian akses per akun dan pimpinan. Indeks `(organizational_unit_id, user_id)` mendukung daftar akun yang ditugaskan pada pimpinan.
+- **Jabatan aktif.** `position_types.role_id` opsional, sehingga jenis jabatan yang tidak memberi akses aplikasi dapat dibiarkan kosong. Role berlaku saat akun terhubung dengan anggota yang memiliki keanggotaan `OK` dalam periode yang aktif pada pimpinan terkait.
+- **Izin dalam kode.** Tindakan yang dapat dilakukan ditetapkan melalui pemetaan `roles.code` ke kemampuan di aplikasi. Gabungkan kemampuan dari role yang sah dalam pimpinan yang sedang diakses. Role yang tidak dikenal tidak memberi akses. Admin Aplikasi ditentukan menggunakan daftar ULID akun dari konfigurasi deployment yang dibaca dan diperiksa oleh kode. Penugasan role di pimpinan tidak dapat memberi hak tingkat aplikasi.
+- **Konteks sesi.** Simpan `active_organizational_unit_id` dan, bila pengguna memilih bertindak lewat jabatan tertentu, `active_membership_id` di data sesi login. Backend memeriksa kepemilikan jabatan, status periode, dan penugasan langsung yang masih berlaku saat mengakses data. Pilihan sesi tidak memberi izin tersendiri. Catat perubahan penugasan dan perpindahan konteks yang perlu dilacak di audit.
 
 ## 2. Kaderisasi dan nomor sertifikat
 
@@ -281,7 +262,6 @@ erDiagram
     TRAINING_TYPES ||--o{ GRADE_BANDS : defines
     TRAINING_EVENTS ||--o{ TRAINING_MATERIAL_ASSIGNMENTS : assigns
     TRAINING_MATERIALS ||--o{ TRAINING_MATERIAL_ASSIGNMENTS : source
-    TRAINING_EVENTS ||--o{ EVENT_GRADE_BANDS : snapshots
     TRAINING_ENROLLMENTS ||--o{ MATERIAL_SCORES : receives
     TRAINING_MATERIAL_ASSIGNMENTS ||--o{ MATERIAL_SCORES : scored_on
     TRAINING_TYPES ||--o{ TRAINING_CHECKLIST_ITEMS : defines
@@ -318,6 +298,7 @@ erDiagram
         boolean force_registration_open
         int internal_capacity
         int external_capacity
+        json grade_bands_snapshot
         datetime created_at
         datetime updated_at
     }
@@ -381,14 +362,6 @@ erDiagram
         string name
         datetime created_at
         datetime updated_at
-    }
-    EVENT_GRADE_BANDS {
-        ulid id PK
-        ulid training_event_id FK
-        decimal minimum_score
-        decimal maximum_score
-        string name
-        datetime created_at
     }
     MATERIAL_SCORES {
         ulid id PK
@@ -463,7 +436,9 @@ erDiagram
 
 - Penyelenggara harus satu atau lebih pimpinan yang sah, atau satu nama penyelenggara eksternal. Relasi event tidak bergantung pada periode pimpinan. Satu penanggung jawab per kegiatan.
 - Pendaftaran unik per `(training_event_id, member_id)`. Mulai `SUBMITTED` dengan klasifikasi kosong. Persetujuan `OK` memerlukan klasifikasi. Kuota internal dan eksternal diperiksa dalam transaksi ketika klasifikasi berubah. `NULL` berarti tanpa batas, sedangkan kuota eksternal nol berarti tertutup.
-- Penugasan unik per `(training_event_id, training_material_id)`. Snapshot memuat kode, nama, komponen, batas nilai, dan bobot. Pertahankan snapshot serta predikat setelah ada nilai. Skor unik per `(enrollment_id, material_assignment_id)`. Gunakan FK komposit terhadap `training_event_id` pada kedua referensi skor untuk mencegah pencampuran event. Skor akhir diturunkan setelah semua materi yang berlaku lengkap.
+- Penugasan unik per `(training_event_id, training_material_id)`. Snapshot memuat kode, nama, komponen, batas nilai, dan bobot. Pertahankan snapshot materi setelah ada nilai. Skor unik per `(enrollment_id, material_assignment_id)`. Gunakan FK komposit terhadap `training_event_id` pada kedua referensi skor untuk mencegah pencampuran event. Skor akhir diturunkan setelah semua materi yang berlaku lengkap.
+- Saat kegiatan dibuat, salin paket `grade_bands` untuk jenis kaderisasi ke `training_events.grade_bands_snapshot`. Setiap entri menyimpan `minimum_score`, `maximum_score`, dan `name`. Simpan array kosong jika jenis kaderisasi belum memiliki rentang. Aplikasi memvalidasi format, batas, dan rentang yang tumpang tindih sebelum snapshot disimpan. Gunakan satu aturan batas yang konsisten agar setiap nilai mendapat paling banyak satu predikat.
+- Perubahan pada `grade_bands` hanya menjadi bawaan untuk kegiatan baru. Untuk kegiatan lama, **Hitung Ulang** adalah tindakan eksplisit yang mengganti snapshot dengan paket terbaru dan menghitung kembali predikat semua peserta berdasarkan nilai yang sudah tersimpan. Jalankan dalam satu transaksi dan jangan ubah angka nilai peserta. Jika paket baru tidak valid, pertahankan snapshot lama.
 - Berkas event unik per `(training_event_id, attachment_type, session_key)`. TOR/LPJ memakai kunci sesi tetap. Foto atau berkas lain dapat memakai kunci sesi berbeda. Bukti biaya berada di `certificate_fees`, terpisah dari checklist.
 - Satu nomor sertifikat aktif per pendaftaran, termasuk pada kegiatan bersama. Nomor baru hanya untuk peserta `OK` dan event yang memenuhi cakupan penyelenggara di bawah Cabang Trenggalek. Unik per banom dengan perbandingan nomor yang dinormalisasi. Nomor terbit yang dibatalkan tetap tersimpan.
 - Seri sertifikat unik per `(organization_code, training_type_id, reset_key)`. Reset mengikuti tanggal terbit menurut tahun atau periode Cabang. Seri dikelompokkan per jenis kegiatan, bukan per event. Nomor manual tidak menggerakkan penghitung seri.
@@ -474,14 +449,9 @@ erDiagram
 erDiagram
     LETTER_INDEX_CODES ||--o{ LETTER_TEMPLATES : classifies
     USERS |o--o{ LETTER_TEMPLATES : owns
-    LETTER_TEMPLATES ||--o{ LETTER_TEMPLATE_VERSIONS : has
-    LETTER_INDEX_CODES ||--o{ LETTER_TEMPLATE_VERSIONS : snapshot
-    LETTER_TEMPLATE_VERSIONS |o--o{ LETTER_DRAFTS : source
-    USERS ||--o{ LETTER_DRAFTS : has
-    ORGANIZATIONAL_UNITS |o--o{ LETTER_DRAFTS : context
-    LETTER_DRAFTS ||--o{ LETTER_DRAFT_VERSIONS : versions
-    LETTER_INDEX_CODES |o--o{ LETTER_DRAFTS : selects
-    LETTER_DRAFTS |o--o| LETTERS : source
+    LETTER_TEMPLATES |o--o{ LETTERS : source
+    USERS |o--o{ LETTERS : created
+    ORGANIZATIONAL_UNITS |o--o{ LETTERS : context
     LETTERS ||--o{ LETTER_ARCHIVE_ENTRIES : archived_as
     ORGANIZATIONAL_UNITS ||--o{ LETTER_ARCHIVE_ENTRIES : owns
     LETTERS ||--o{ LETTER_PARTIES : has_parties
@@ -514,43 +484,23 @@ erDiagram
         string scope
         string name
         string normalized_name
+        json document
         datetime archived_at
         datetime created_at
         datetime updated_at
     }
-    LETTER_TEMPLATE_VERSIONS {
-        ulid id PK
-        ulid template_id FK
-        ulid index_code_id FK
-        int version
-        json document
-        datetime created_at
-    }
-    LETTER_DRAFTS {
-        ulid id PK
-        bigint owner_user_id FK
-        ulid template_version_id FK
-        ulid index_code_id FK
-        ulid organizational_unit_id FK
-        string subject
-        date letter_date
-        json form_snapshot
-        string number_override
-        int sequence_number_override
-        datetime updated_at
-        datetime created_at
-        datetime deleted_at
-    }
-    LETTER_DRAFT_VERSIONS {
-        ulid id PK
-        ulid draft_id FK
-        int version
-        json document
-        datetime created_at
-    }
     LETTERS {
         ulid id PK
-        ulid draft_id FK,UK
+        ulid template_id FK
+        bigint created_by_user_id FK
+        ulid draft_organizational_unit_id FK
+        string status
+        json document
+        json draft_form_data
+        string number_override
+        int sequence_number_override
+        datetime issued_at
+        datetime deleted_at
         ulid index_code_id FK
         string number_source
         string issuance_idempotency_key UK
@@ -635,9 +585,11 @@ erDiagram
 
 ### Klasifikasi, cakupan, dan arsip
 
-- Setiap template dan versi template menunjuk langsung ke satu kode di `letter_index_codes`. Saat menentukan nomor, kode harus aktif dan sesuai dengan lingkup penerbit. Katalog dibedakan dengan `scope` bernilai `IPNU`, `IPPNU`, atau `JOINT`. Kode unik per `(scope, code)` dan peka kapitalisasi. `category` menyimpan kelompok penomoran. SK IPNU dan SK IPPNU merupakan entri dan template yang berbeda. Template undangan bersama memilih kode seperti `SB` di katalog `JOINT`, dengan penerbit IPNU dan IPPNU yang memenuhi aturan Surat Bersama. Nonaktifkan kode yang sudah dirujuk dan pertahankan snapshot pada arsip.
-- `letter_templates.scope` bernilai `ADMIN` atau `PRIVATE`. Template admin tidak membutuhkan pemilik pribadi dan dapat tersedia di katalog publik. Template pribadi wajib memiliki pemilik dan hanya ditampilkan kepada pemilik tersebut. Nama normal unik dalam cakupan dan pemiliknya. Perubahan kode indeks atau isi menerbitkan versi baru.
-- Draf merujuk versi template yang digunakan. JSON dokumen menyimpan daftar halaman terurut, HTML, pemisah halaman, header/footer, dan pengaturan kertas. Sanitasi HTML, validasi skema dan ukuran saat ditulis. Penyuntingan draf memakai nomor versi untuk mencegah perubahan saling menimpa. Salinan publik tanpa akun dapat tetap lokal pada perangkat.
+- Setiap template menunjuk langsung ke satu kode di `letter_index_codes`. Saat menentukan nomor, kode harus aktif dan sesuai dengan lingkup penerbit. Katalog dibedakan dengan `scope` bernilai `IPNU`, `IPPNU`, atau `JOINT`. Kode unik per `(scope, code)` dan peka kapitalisasi. `category` menyimpan kelompok penomoran. SK IPNU dan SK IPPNU merupakan entri dan template yang berbeda. Template undangan bersama memilih kode seperti `SB` di katalog `JOINT`, dengan penerbit IPNU dan IPPNU yang memenuhi aturan Surat Bersama. Nonaktifkan kode yang sudah dirujuk dan pertahankan snapshot pada arsip.
+- `letter_templates.scope` bernilai `ADMIN` atau `PRIVATE`. Template admin tidak membutuhkan pemilik pribadi dan dapat tersedia di katalog publik. Template pribadi wajib memiliki pemilik dan hanya ditampilkan kepada pemilik tersebut. Nama normal unik dalam cakupan dan pemiliknya. Isi terbaru disimpan di `letter_templates.document`.
+- Draf dan surat terbit memakai baris `letters` yang sama. Saat membuat draf dari template, salin `letter_templates.document` ke `letters.document` dan ambil kode indeks awal. `template_id` opsional untuk menunjukkan asalnya. Perubahan pada template tidak mengubah draf. JSON menyimpan halaman, HTML, pemisah halaman, kop, footer, dan pengaturan kertas. Sanitasi HTML dan validasi format serta ukuran saat menyimpan.
+- `letters.status` membedakan `DRAFT` dan `ISSUED`. Draf wajib memiliki akun pembuat dan JSON dokumen. Akses draf mengikuti pembuat dan lingkup pimpinan. `updated_at` dapat dipakai untuk menolak simpanan yang sudah kedaluwarsa tanpa menyimpan versi dokumen. Draf belum punya nomor resmi, alokasi, atau entri arsip.
+- Penerbitan mengunci baris draf, menetapkan nomor dan waktu terbit, mengaitkan PDF final, mencatat alokasi serta entri arsip, dan memperbarui status pada baris yang sama dalam satu transaksi database. Kosongkan input form sementara saat terbit. Surat terbit dikunci dari edit biasa. Surat yang dicatat dari PDF dapat langsung berstatus `ISSUED` tanpa JSON dokumen.
 - Kepemilikan arsip adalah many-to-many melalui `letter_archive_entries`. Satu surat dapat dicatat oleh banyak pimpinan, dan satu pimpinan dapat mencatat banyak surat. Gunakan `UNIQUE(letter_id, organizational_unit_id, direction)` agar satu pimpinan memiliki maksimal satu entri per arah untuk surat yang sama. Arah, tanggal kirim/terima, status, catatan, nomor referensi lokal, dan waktu arsip milik entri masing-masing. Perihal, tanggal surat, nomor resmi surat, serta berkas surat tetap dapat dibagi melalui `letters`.
 - Contoh, satu surat dari PC IPNU ke PAC IPNU menghasilkan satu baris `letters`, satu entri `OUTGOING` milik PC dan satu entri `INCOMING` milik PAC. Perubahan status atau pengarsipan logis oleh PAC hanya berlaku pada entri PAC. Hak baca dan kelola arsip diperiksa pada entri dalam lingkup pimpinan pengguna. Perubahan data surat bersama memerlukan izin tersendiri.
 - Pihak surat disimpan terpisah melalui `letter_parties`. Pihak bernama manual memiliki `organizational_unit_id = NULL` dengan nama pada `name_snapshot`. Untuk pencatatan baru melalui form, pimpinan aktif yang diisi otomatis harus ada pada sisi yang sesuai dengan arah entri awal. Cegah pelepasan pihak wajib selama ada entri yang mewajibkannya. Menambahkan entri arsip tidak otomatis menambah pengirim atau penerima.
@@ -649,7 +601,7 @@ erDiagram
 |---|---|
 | Isi form | Pilih kode dari template atau aturan pihak surat. Perubahan kode indeks, tanggal, penerbit, dan nomor urut menghitung ulang usulan langsung di kolom nomor lengkap. Nomor lengkap yang ditimpa pengguna disimpan terpisah dari nilai usulan. |
 | Simpan draf | Simpan dokumen dan pilihan penomoran tanpa mengambil nomor resmi. Draf dapat menampilkan usulan yang sama dengan draf lain. PDF yang sudah dicetak masih memakai nomor yang ada dalam dokumen saat dicetak. |
-| Catat atau terbitkan | Nomor sistem diperiksa ulang di server. Gunakan transaksi, kunci baris seri, cek ketersediaan, tulis surat, catat alokasi, dan perbarui penghitung. Bila usulan sudah terpakai, kembalikan konflik beserta usulan baru agar pengguna dapat menyesuaikan dokumen sebelum finalisasi. |
+| Catat atau terbitkan | Nomor sistem diperiksa ulang di server. Gunakan transaksi, kunci baris seri, cek ketersediaan, terbitkan baris surat yang sama bila berasal dari draf, catat alokasi, dan perbarui penghitung. Bila usulan sudah terpakai, kembalikan konflik beserta usulan baru agar pengguna dapat menyesuaikan dokumen sebelum finalisasi. |
 | Surat Bersama | Penerbit IPNU dan IPPNU harus setingkat dan sewilayah atau seinstansi. Kunci kedua seri dengan urutan ID yang tetap. Catat kedua alokasi dalam transaksi yang sama. Tampilan nomor dapat menggabungkan urutan yang sama menjadi satu nilai. |
 | Koreksi dan pembatalan | Nomor yang resmi tercatat dipertahankan sebagai riwayat. Koreksi administratif dicatat dengan alasan dan audit. Penghapusan arsip tidak melepaskan alokasi yang telah digunakan. |
 

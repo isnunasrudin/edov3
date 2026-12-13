@@ -25,28 +25,6 @@ package "Identity, Access, and Organization" {
         created_at : datetime
         updated_at : datetime
     }
-    entity "permissions" as PERMISSIONS {
-        id : ulid <<PK>>
-        code : string <<UK>>
-        name : string
-        created_at : datetime
-        updated_at : datetime
-    }
-    entity "user_roles" as USER_ROLES {
-        user_id : bigint <<PK,FK>>
-        role_id : ulid <<PK,FK>>
-        created_at : datetime
-    }
-    entity "role_permissions" as ROLE_PERMISSIONS {
-        role_id : ulid <<PK,FK>>
-        permission_id : ulid <<PK,FK>>
-        created_at : datetime
-    }
-    entity "position_type_permissions" as POSITION_TYPE_PERMISSIONS {
-        position_type_id : ulid <<PK,FK>>
-        permission_id : ulid <<PK,FK>>
-        created_at : datetime
-    }
     entity "members" as MEMBERS {
         id : ulid <<PK>>
         user_id : bigint <<FK,UK>>
@@ -150,8 +128,15 @@ package "Identity, Access, and Organization" {
         created_at : datetime
         updated_at : datetime
     }
+    entity "organizational_unit_users" as ORGANIZATIONAL_UNIT_USERS {
+        user_id : bigint <<PK,FK>>
+        organizational_unit_id : ulid <<PK,FK>>
+        role_id : ulid <<PK,FK>>
+        created_at : datetime
+    }
     entity "position_types" as POSITION_TYPES {
         id : ulid <<PK>>
+        role_id : ulid <<FK>>
         organization_code : string <<FK>>
         code : string
         name : string
@@ -172,12 +157,6 @@ package "Identity, Access, and Organization" {
         status : string
         created_at : datetime
         updated_at : datetime
-    }
-    entity "session_contexts" as SESSION_CONTEXTS {
-        session_id : string <<PK,FK>>
-        user_id : bigint <<FK>>
-        membership_id : ulid <<FK>>
-        selected_at : datetime
     }
     entity "sessions" as SESSIONS {
         id : string <<PK>>
@@ -212,6 +191,7 @@ package "Training and Certification" {
         force_registration_open : boolean
         internal_capacity : int
         external_capacity : int
+        grade_bands_snapshot : json
         created_at : datetime
         updated_at : datetime
     }
@@ -275,14 +255,6 @@ package "Training and Certification" {
         name : string
         created_at : datetime
         updated_at : datetime
-    }
-    entity "event_grade_bands" as EVENT_GRADE_BANDS {
-        id : ulid <<PK>>
-        training_event_id : ulid <<FK>>
-        minimum_score : decimal
-        maximum_score : decimal
-        name : string
-        created_at : datetime
     }
     entity "material_scores" as MATERIAL_SCORES {
         id : ulid <<PK>>
@@ -373,43 +345,23 @@ package "Correspondence and Archiving" {
         scope : string
         name : string
         normalized_name : string
+        document : json
         archived_at : datetime
         created_at : datetime
         updated_at : datetime
     }
-    entity "letter_template_versions" as LETTER_TEMPLATE_VERSIONS {
-        id : ulid <<PK>>
-        template_id : ulid <<FK>>
-        index_code_id : ulid <<FK>>
-        version : int
-        document : json
-        created_at : datetime
-    }
-    entity "letter_drafts" as LETTER_DRAFTS {
-        id : ulid <<PK>>
-        owner_user_id : bigint <<FK>>
-        template_version_id : ulid <<FK>>
-        index_code_id : ulid <<FK>>
-        organizational_unit_id : ulid <<FK>>
-        subject : string
-        letter_date : date
-        form_snapshot : json
-        number_override : string
-        sequence_number_override : int
-        updated_at : datetime
-        created_at : datetime
-        deleted_at : datetime
-    }
-    entity "letter_draft_versions" as LETTER_DRAFT_VERSIONS {
-        id : ulid <<PK>>
-        draft_id : ulid <<FK>>
-        version : int
-        document : json
-        created_at : datetime
-    }
     entity "letters" as LETTERS {
         id : ulid <<PK>>
-        draft_id : ulid <<FK,UK>>
+        template_id : ulid <<FK>>
+        created_by_user_id : bigint <<FK>>
+        draft_organizational_unit_id : ulid <<FK>>
+        status : string
+        document : json
+        draft_form_data : json
+        number_override : string
+        sequence_number_override : int
+        issued_at : datetime
+        deleted_at : datetime
         index_code_id : ulid <<FK>>
         number_source : string
         issuance_idempotency_key : string <<UK>>
@@ -654,15 +606,10 @@ ORGANIZATIONAL_UNITS ||--o{ LEADERSHIP_TERMS : has
 LEADERSHIP_TERMS ||--o{ MEMBERSHIPS : covers
 MEMBERS |o--o{ MEMBERSHIPS : holds
 POSITION_TYPES ||--o{ MEMBERSHIPS : assigns
-USERS ||--o{ USER_ROLES : receives
-ROLES ||--o{ USER_ROLES : grants
-ROLES ||--o{ ROLE_PERMISSIONS : includes
-PERMISSIONS ||--o{ ROLE_PERMISSIONS : allows
-POSITION_TYPES ||--o{ POSITION_TYPE_PERMISSIONS : includes
-PERMISSIONS ||--o{ POSITION_TYPE_PERMISSIONS : allows
-USERS ||--o{ SESSION_CONTEXTS : acts
-SESSIONS ||--o| SESSION_CONTEXTS : stores
-MEMBERSHIPS |o--o{ SESSION_CONTEXTS : represents
+ROLES |o--o{ POSITION_TYPES : grants
+USERS ||--o{ ORGANIZATIONAL_UNIT_USERS : receives
+ORGANIZATIONAL_UNITS ||--o{ ORGANIZATIONAL_UNIT_USERS : scopes
+ROLES ||--o{ ORGANIZATIONAL_UNIT_USERS : grants
 TRAINING_TYPES ||--o{ TRAINING_EVENTS : classifies
 TRAINING_EVENTS ||--o{ TRAINING_ORGANIZERS : has organizers
 ORGANIZATIONAL_UNITS ||--o{ TRAINING_ORGANIZERS : organizes
@@ -677,7 +624,6 @@ TRAINING_MATERIALS |o--o{ ASSESSMENT_SCHEMAS : overrides
 TRAINING_TYPES ||--o{ GRADE_BANDS : defines
 TRAINING_EVENTS ||--o{ TRAINING_MATERIAL_ASSIGNMENTS : assigns
 TRAINING_MATERIALS ||--o{ TRAINING_MATERIAL_ASSIGNMENTS : source
-TRAINING_EVENTS ||--o{ EVENT_GRADE_BANDS : snapshots
 TRAINING_ENROLLMENTS ||--o{ MATERIAL_SCORES : receives
 TRAINING_MATERIAL_ASSIGNMENTS ||--o{ MATERIAL_SCORES : scored on
 TRAINING_TYPES ||--o{ TRAINING_CHECKLIST_ITEMS : defines
@@ -693,14 +639,9 @@ LEADERSHIP_TERMS |o--o{ CERTIFICATE_NUMBER_SEQUENCES : resets by
 CERTIFICATE_NUMBER_SEQUENCES |o--o{ CERTIFICATE_NUMBERS : allocates
 LETTER_INDEX_CODES ||--o{ LETTER_TEMPLATES : classifies
 USERS |o--o{ LETTER_TEMPLATES : owns
-LETTER_TEMPLATES ||--o{ LETTER_TEMPLATE_VERSIONS : has
-LETTER_INDEX_CODES ||--o{ LETTER_TEMPLATE_VERSIONS : snapshot
-LETTER_TEMPLATE_VERSIONS |o--o{ LETTER_DRAFTS : source
-USERS ||--o{ LETTER_DRAFTS : has
-ORGANIZATIONAL_UNITS |o--o{ LETTER_DRAFTS : context
-LETTER_DRAFTS ||--o{ LETTER_DRAFT_VERSIONS : versions
-LETTER_INDEX_CODES |o--o{ LETTER_DRAFTS : selects
-LETTER_DRAFTS |o--o| LETTERS : source
+LETTER_TEMPLATES |o--o{ LETTERS : source
+USERS |o--o{ LETTERS : created
+ORGANIZATIONAL_UNITS |o--o{ LETTERS : context
 LETTERS ||--o{ LETTER_ARCHIVE_ENTRIES : archived as
 ORGANIZATIONAL_UNITS ||--o{ LETTER_ARCHIVE_ENTRIES : owns
 LETTERS ||--o{ LETTER_PARTIES : has parties
@@ -747,6 +688,11 @@ FILES |o--o{ CERTIFICATE_FEES : receipt_file_id
 FILES ||--o{ LETTER_ATTACHMENTS : file_id
 FILES |o--o{ MEMBERSHIP_CARDS : file_id
 FILES |o--o{ MEMBERSHIP_CARD_PAYMENTS : receipt_file_id
+
+note right of TRAINING_EVENTS
+    Grade bands are copied when an event is created.
+    Only explicit recalculation applies new bands to an existing event.
+end note
 
 note right of LETTER_ARCHIVE_ENTRIES
     Many-to-many pivot between letters and organizational units.

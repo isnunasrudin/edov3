@@ -3,6 +3,8 @@
 -- and a backfill of users.ulid before its NOT NULL constraint is applied.
 -- The application supplies lowercase ULIDs and maintains updated_at.
 -- Use Laravel migrations for password reset, cache, and queue infrastructure.
+-- Role capabilities and platform administrator identities are configured in the application.
+-- The active organizational unit and membership are selected in session state.
 
 BEGIN;
 
@@ -31,36 +33,6 @@ CREATE TABLE roles (
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
-);
-
-CREATE TABLE permissions (
-    id ulid NOT NULL,
-    code text NOT NULL UNIQUE,
-    name text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
-);
-
-CREATE TABLE user_roles (
-    user_id bigint NOT NULL,
-    role_id ulid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (user_id, role_id)
-);
-
-CREATE TABLE role_permissions (
-    role_id ulid NOT NULL,
-    permission_id ulid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (role_id, permission_id)
-);
-
-CREATE TABLE position_type_permissions (
-    position_type_id ulid NOT NULL,
-    permission_id ulid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (position_type_id, permission_id)
 );
 
 CREATE TABLE members (
@@ -194,8 +166,17 @@ CREATE TABLE leadership_terms (
     CHECK (term_number BETWEEN 1 AND 3999)
 );
 
+CREATE TABLE organizational_unit_users (
+    user_id bigint NOT NULL,
+    organizational_unit_id ulid NOT NULL,
+    role_id ulid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, organizational_unit_id, role_id)
+);
+
 CREATE TABLE position_types (
     id ulid NOT NULL,
+    role_id ulid,
     organization_code text COLLATE "C" NOT NULL,
     code text NOT NULL,
     name text NOT NULL,
@@ -224,14 +205,6 @@ CREATE TABLE memberships (
     CHECK (member_id IS NOT NULL OR NULLIF(btrim(historical_name), '') IS NOT NULL)
 );
 
-CREATE TABLE session_contexts (
-    session_id text NOT NULL,
-    user_id bigint NOT NULL,
-    membership_id ulid,
-    selected_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (session_id)
-);
-
 CREATE TABLE sessions (
     id text NOT NULL,
     user_id bigint,
@@ -252,6 +225,7 @@ CREATE TABLE training_types (
     PRIMARY KEY (id)
 );
 
+-- Copy the current grade bands on event creation. Replace them only by explicit recalculation.
 CREATE TABLE training_events (
     id ulid NOT NULL,
     training_type_id ulid NOT NULL,
@@ -266,9 +240,11 @@ CREATE TABLE training_events (
     force_registration_open boolean NOT NULL DEFAULT false,
     internal_capacity integer,
     external_capacity integer,
+    grade_bands_snapshot jsonb NOT NULL,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
+    CHECK (jsonb_typeof(grade_bands_snapshot) = 'array'),
     CHECK (duration_days > 0),
     CHECK (internal_capacity >= 1),
     CHECK (external_capacity >= 0),
@@ -355,17 +331,6 @@ CREATE TABLE grade_bands (
     name text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    CHECK (minimum_score <= maximum_score)
-);
-
-CREATE TABLE event_grade_bands (
-    id ulid NOT NULL,
-    training_event_id ulid NOT NULL,
-    minimum_score numeric(8, 3) NOT NULL,
-    maximum_score numeric(8, 3) NOT NULL,
-    name text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     CHECK (minimum_score <= maximum_score)
 );
@@ -489,6 +454,7 @@ CREATE TABLE letter_templates (
     scope text NOT NULL,
     name text NOT NULL,
     normalized_name text NOT NULL,
+    document jsonb NOT NULL,
     archived_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -496,61 +462,34 @@ CREATE TABLE letter_templates (
     CHECK ((scope = 'ADMIN' AND owner_user_id IS NULL) OR (scope = 'PRIVATE' AND owner_user_id IS NOT NULL))
 );
 
-CREATE TABLE letter_template_versions (
-    id ulid NOT NULL,
-    template_id ulid NOT NULL,
-    index_code_id ulid NOT NULL,
-    version integer NOT NULL,
-    document jsonb NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    UNIQUE (template_id, version),
-    CHECK (version >= 1)
-);
-
-CREATE TABLE letter_drafts (
-    id ulid NOT NULL,
-    owner_user_id bigint NOT NULL,
-    template_version_id ulid,
-    index_code_id ulid,
-    organizational_unit_id ulid,
-    subject text,
-    letter_date date,
-    form_snapshot jsonb NOT NULL,
-    number_override text,
-    sequence_number_override integer,
-    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted_at timestamptz,
-    PRIMARY KEY (id),
-    CHECK (sequence_number_override BETWEEN 1 AND 999999)
-);
-
-CREATE TABLE letter_draft_versions (
-    id ulid NOT NULL,
-    draft_id ulid NOT NULL,
-    version integer NOT NULL,
-    document jsonb NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    UNIQUE (draft_id, version),
-    CHECK (version >= 1)
-);
-
 CREATE TABLE letters (
     id ulid NOT NULL,
-    draft_id ulid UNIQUE,
+    template_id ulid,
+    created_by_user_id bigint,
+    draft_organizational_unit_id ulid,
+    status text NOT NULL DEFAULT 'DRAFT',
+    document jsonb,
+    draft_form_data jsonb,
+    number_override varchar(160),
+    sequence_number_override integer,
+    issued_at timestamptz,
+    deleted_at timestamptz,
     index_code_id ulid,
-    number_source text NOT NULL,
+    number_source text,
     issuance_idempotency_key text UNIQUE,
     full_number varchar(160),
     index_code_snapshot jsonb,
-    subject text NOT NULL,
+    subject text,
     letter_date date,
     letterhead text,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    CHECK (status IN ('DRAFT', 'ISSUED')),
+    CHECK (status <> 'DRAFT' OR (created_by_user_id IS NOT NULL AND document IS NOT NULL AND full_number IS NULL AND number_source IS NULL AND issuance_idempotency_key IS NULL AND issued_at IS NULL)),
+    CHECK (status <> 'ISSUED' OR (subject IS NOT NULL AND btrim(subject) <> '' AND number_source IS NOT NULL AND deleted_at IS NULL)),
+    CHECK (status <> 'ISSUED' OR (draft_form_data IS NULL AND number_override IS NULL AND sequence_number_override IS NULL)),
+    CHECK (sequence_number_override BETWEEN 1 AND 999999)
 );
 
 CREATE TABLE letter_archive_entries (
@@ -838,24 +777,6 @@ CREATE TABLE audit_logs (
 );
 
 -- References across domains.
-ALTER TABLE user_roles
-    ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
-
-ALTER TABLE user_roles
-    ADD FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE CASCADE;
-
-ALTER TABLE role_permissions
-    ADD FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE CASCADE;
-
-ALTER TABLE role_permissions
-    ADD FOREIGN KEY (permission_id) REFERENCES permissions (id) ON DELETE CASCADE;
-
-ALTER TABLE position_type_permissions
-    ADD FOREIGN KEY (position_type_id) REFERENCES position_types (id) ON DELETE CASCADE;
-
-ALTER TABLE position_type_permissions
-    ADD FOREIGN KEY (permission_id) REFERENCES permissions (id) ON DELETE CASCADE;
-
 ALTER TABLE members
     ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT;
 
@@ -898,6 +819,18 @@ ALTER TABLE leadership_terms
 ALTER TABLE leadership_terms
     ADD FOREIGN KEY (approval_letter_file_id) REFERENCES files (id) ON DELETE RESTRICT;
 
+ALTER TABLE organizational_unit_users
+    ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+
+ALTER TABLE organizational_unit_users
+    ADD FOREIGN KEY (organizational_unit_id) REFERENCES organizational_units (id) ON DELETE RESTRICT;
+
+ALTER TABLE organizational_unit_users
+    ADD FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE RESTRICT;
+
+ALTER TABLE position_types
+    ADD FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE RESTRICT;
+
 ALTER TABLE position_types
     ADD FOREIGN KEY (organization_code) REFERENCES organizations (code) ON DELETE RESTRICT;
 
@@ -909,15 +842,6 @@ ALTER TABLE memberships
 
 ALTER TABLE memberships
     ADD FOREIGN KEY (position_type_id) REFERENCES position_types (id) ON DELETE RESTRICT;
-
-ALTER TABLE session_contexts
-    ADD FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE CASCADE;
-
-ALTER TABLE session_contexts
-    ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT;
-
-ALTER TABLE session_contexts
-    ADD FOREIGN KEY (membership_id) REFERENCES memberships (id) ON DELETE RESTRICT;
 
 ALTER TABLE sessions
     ADD FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
@@ -970,9 +894,6 @@ ALTER TABLE training_material_assignments
 ALTER TABLE grade_bands
     ADD FOREIGN KEY (training_type_id) REFERENCES training_types (id) ON DELETE RESTRICT;
 
-ALTER TABLE event_grade_bands
-    ADD FOREIGN KEY (training_event_id) REFERENCES training_events (id) ON DELETE RESTRICT;
-
 ALTER TABLE material_scores
     ADD FOREIGN KEY (training_event_id) REFERENCES training_events (id) ON DELETE RESTRICT;
 
@@ -1024,29 +945,14 @@ ALTER TABLE letter_templates
 ALTER TABLE letter_templates
     ADD FOREIGN KEY (index_code_id) REFERENCES letter_index_codes (id) ON DELETE RESTRICT;
 
-ALTER TABLE letter_template_versions
-    ADD FOREIGN KEY (template_id) REFERENCES letter_templates (id) ON DELETE RESTRICT;
-
-ALTER TABLE letter_template_versions
-    ADD FOREIGN KEY (index_code_id) REFERENCES letter_index_codes (id) ON DELETE RESTRICT;
-
-ALTER TABLE letter_drafts
-    ADD FOREIGN KEY (owner_user_id) REFERENCES users (id) ON DELETE RESTRICT;
-
-ALTER TABLE letter_drafts
-    ADD FOREIGN KEY (template_version_id) REFERENCES letter_template_versions (id) ON DELETE RESTRICT;
-
-ALTER TABLE letter_drafts
-    ADD FOREIGN KEY (index_code_id) REFERENCES letter_index_codes (id) ON DELETE RESTRICT;
-
-ALTER TABLE letter_drafts
-    ADD FOREIGN KEY (organizational_unit_id) REFERENCES organizational_units (id) ON DELETE RESTRICT;
-
-ALTER TABLE letter_draft_versions
-    ADD FOREIGN KEY (draft_id) REFERENCES letter_drafts (id) ON DELETE CASCADE;
+ALTER TABLE letters
+    ADD FOREIGN KEY (template_id) REFERENCES letter_templates (id) ON DELETE SET NULL;
 
 ALTER TABLE letters
-    ADD FOREIGN KEY (draft_id) REFERENCES letter_drafts (id) ON DELETE RESTRICT;
+    ADD FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON DELETE RESTRICT;
+
+ALTER TABLE letters
+    ADD FOREIGN KEY (draft_organizational_unit_id) REFERENCES organizational_units (id) ON DELETE RESTRICT;
 
 ALTER TABLE letters
     ADD FOREIGN KEY (index_code_id) REFERENCES letter_index_codes (id) ON DELETE RESTRICT;
@@ -1208,12 +1114,17 @@ CREATE UNIQUE INDEX member_numbers_one_active
 
 CREATE INDEX addresses_parent_code_idx ON addresses (parent_id, code);
 CREATE INDEX organizational_units_organization_address_idx ON organizational_units (organization_code, address_id);
+CREATE INDEX organizational_unit_users_unit_lookup_idx
+    ON organizational_unit_users (organizational_unit_id, user_id);
 CREATE INDEX memberships_member_status_idx ON memberships (member_id, status);
 CREATE INDEX training_enrollments_capacity_idx ON training_enrollments (training_event_id, status, is_external);
 CREATE INDEX letter_archive_entries_inbox_idx
     ON letter_archive_entries (organizational_unit_id, direction, sent_or_received_date DESC, id DESC)
     WHERE archived_at IS NULL;
 CREATE INDEX letter_parties_organization_idx ON letter_parties (organizational_unit_id, party_role);
+CREATE INDEX letters_active_drafts_idx
+    ON letters (created_by_user_id, updated_at DESC, id DESC)
+    WHERE status = 'DRAFT' AND deleted_at IS NULL;
 CREATE INDEX letters_full_number_idx ON letters (full_number);
 CREATE INDEX sync_items_batch_status_idx ON sync_items (batch_id, status);
 CREATE INDEX sessions_user_idx ON sessions (user_id);

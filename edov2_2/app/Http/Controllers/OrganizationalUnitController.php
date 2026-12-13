@@ -96,9 +96,7 @@ class OrganizationalUnitController extends Controller
     {
         $unit = OrganizationalUnit::query()->with(['address', 'parent:id,legacy_name'])->find($id);
 
-        if ($unit === null) {
-            return Inertia::render('Dashboard/PimpinanDetail', ['id' => $id, 'unit' => null]);
-        }
+        abort_if($unit === null, 404);
 
         $terms = LeadershipTerm::query()
             ->with(['memberships.positionType:id,name', 'memberships.member:id,name'])

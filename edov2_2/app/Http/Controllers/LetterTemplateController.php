@@ -85,7 +85,7 @@ class LetterTemplateController extends Controller
     /**
      * Editor template dashboard: muat template dari database bila ada.
      */
-    public function editor(Request $request): Response
+    public function editor(Request $request): Response|RedirectResponse
     {
         return $this->renderEditor($request, public: false);
     }
@@ -93,7 +93,7 @@ class LetterTemplateController extends Controller
     /**
      * Editor salinan publik dari template admin.
      */
-    public function publicEditor(Request $request): Response
+    public function publicEditor(Request $request): Response|RedirectResponse
     {
         return $this->renderEditor($request, public: true);
     }
@@ -117,10 +117,16 @@ class LetterTemplateController extends Controller
     /**
      * Render editor dengan data template server.
      */
-    private function renderEditor(Request $request, bool $public): Response
+    private function renderEditor(Request $request, bool $public): Response|RedirectResponse
     {
         $id = $request->query('template');
-        $template = is_string($id) && $id !== '' ? LetterTemplate::query()->active()->with('indexCode:id,code,scope,category,name')->find($id) : null;
+
+        if (! is_string($id) || $id === '') {
+            return redirect()->route($public ? 'template-surat' : 'persuratan.template-surat');
+        }
+
+        $template = LetterTemplate::query()->active()->with('indexCode:id,code,scope,category,name')->find($id);
+        abort_if($template === null, 404);
 
         if ($template !== null && $public && $template->scope !== 'ADMIN') {
             $template = null;

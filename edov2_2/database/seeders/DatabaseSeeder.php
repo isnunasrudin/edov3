@@ -58,6 +58,7 @@ class DatabaseSeeder extends Seeder
             LetterNumberingRuleSeeder::class,
             LetterTemplateSeeder::class,
             CertificateNumberingRuleSeeder::class,
+            SyncProviderSeeder::class,
         ]);
     }
 }

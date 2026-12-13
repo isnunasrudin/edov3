@@ -7,12 +7,10 @@ import HeroPreview from '@/Components/Public/HeroPreview.vue';
 import QuoteCard from '@/Components/Public/QuoteCard.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import ProgressBar from '@/Components/ProgressBar.vue';
-import { publicFeatures, publicQuotes, publicStats as fixtureStats } from '@/data/public';
-import { seedPrograms, statistikEventContoh } from '@/data/kaderisasi';
-import { computed } from 'vue';
+import { publicFeatures, publicQuotes } from '@/data/public';
+
 import { showToast } from '@/composables/useToast';
 import { formatLongDate } from '@/utils/format';
-import { judulKegiatan, totalKuota } from '@/utils/kaderisasi';
 
 defineOptions({ layout: PublicLayout, inheritAttrs: false });
 
@@ -21,17 +19,10 @@ const props = defineProps({
     programs: { type: Array, default: () => [] },
 });
 
-const publicStats = computed(() => (props.stats.length ? props.stats : fixtureStats));
+
 
 // Kartu publik adalah cuplikan contoh, bukan proyeksi peserta dan berkas sesi admin.
-const programs = computed(() => (props.programs.length ? props.programs : seedPrograms.slice(0, 3).map((program) => ({
-    id: program.id,
-    nama: program.nama,
-    judul: judulKegiatan(program),
-    tanggal: program.tanggal,
-    kuota: totalKuota(program),
-    ...statistikEventContoh[program.id],
-}))));
+
 
 function handleFeature(feature) {
     if (feature.action === 'login') {
@@ -127,7 +118,7 @@ function percentage(program) {
             </div>
 
             <div v-reveal class="card mt-12 grid grid-cols-1 gap-px overflow-hidden bg-line sm:grid-cols-3">
-                <div v-for="stat in publicStats" :key="stat.label" class="flex items-center gap-3 bg-surface p-5">
+                <div v-for="stat in stats" :key="stat.label" class="flex items-center gap-3 bg-surface p-5">
                     <span class="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
                         <i :class="['ph-light text-lg', stat.icon]" aria-hidden="true"></i>
                     </span>

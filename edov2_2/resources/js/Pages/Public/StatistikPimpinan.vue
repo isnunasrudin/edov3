@@ -8,12 +8,6 @@ import ProgressBar from '@/Components/ProgressBar.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import CompletenessRing from '@/Components/Public/CompletenessRing.vue';
 import PacChecklistRow from '@/Components/Public/PacChecklistRow.vue';
-import {
-    pacStats as fixturePacStats,
-    publicCompleteness as fixtureCompleteness,
-    publicLevelSummary as fixtureLevelSummary,
-    publicStatuses as fixtureStatuses,
-} from '@/data/public';
 import { formatNumber } from '@/utils/format';
 
 defineOptions({ layout: PublicLayout, inheritAttrs: false });
@@ -25,10 +19,10 @@ const props = defineProps({
     statuses: { type: Array, default: () => [] },
 });
 
-const publicLevelSummary = computed(() => (props.levelSummary.length ? props.levelSummary : fixtureLevelSummary));
-const publicCompleteness = computed(() => (props.completeness ?? fixtureCompleteness));
-const publicStatuses = computed(() => (props.statuses.length ? props.statuses : fixtureStatuses));
-const pacStats = computed(() => (props.pacStats.length ? props.pacStats : fixturePacStats));
+const publicLevelSummary = computed(() => props.levelSummary);
+const publicCompleteness = computed(() => props.completeness ?? { total: 0, complete: 0, need: 0, percent: 0 });
+const publicStatuses = computed(() => props.statuses);
+const pacStats = computed(() => props.pacStats);
 
 const query = ref('');
 const statusFilter = ref('semua');

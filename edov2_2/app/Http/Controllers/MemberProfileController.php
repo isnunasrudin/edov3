@@ -25,9 +25,7 @@ class MemberProfileController extends Controller
     {
         $member = Member::query()->find($id);
 
-        if ($member === null) {
-            return Inertia::render('Dashboard/AnggotaDetail', ['id' => $id, 'profile' => null]);
-        }
+        abort_if($member === null, 404);
 
         return Inertia::render('Dashboard/AnggotaDetail', [
             'id' => $member->getKey(),

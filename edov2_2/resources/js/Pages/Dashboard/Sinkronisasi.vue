@@ -1,205 +1,85 @@
 <script setup>
 import { ref } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
-import { formatNumber } from '@/utils/format';
-import { showToast } from '@/composables/useToast';
-import { AGGREGATES } from '@/data/aggregates';
+import EmptyState from '@/Components/EmptyState.vue';
+import Pagination from '@/Components/Pagination.vue';
+import { formatDate } from '@/utils/format';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
-const syncing = ref(false);
-const lastSync = ref('22 Nov 2026 · 09.40');
+const props = defineProps({
+    providers: { type: Array, default: () => [] },
+    batches: { type: Object, required: true },
+    configured: { type: Boolean, default: false },
+});
 
-const sources = [
-    {
-        name: 'SISTA',
-        description: 'Sistem Informasi Anggota IPNU & IPPNU.',
-        icon: 'ph-database',
-        tone: 'bg-brand-soft text-brand',
-        records: AGGREGATES.anggota,
-    },
-    {
-        name: 'Sirekan',
-        description: 'Sistem rekap keanggotaan Nahdlatul Ulama.',
-        icon: 'ph-cloud-check',
-        tone: 'bg-info-soft text-info',
-        records: AGGREGATES.anggota,
-    },
-];
+const descriptions = {
+    SISTA: 'Sistem Informasi Anggota IPNU & IPPNU.',
+    Sirekan: 'Sistem rekap keanggotaan Nahdlatul Ulama.',
+};
 
-const logs = ref([
-    { id: 1, time: '22 Nov 2026 · 09.40', source: 'SISTA', status: 'Berhasil', records: AGGREGATES.anggota, note: 'Sinkronisasi otomatis' },
-    { id: 2, time: '21 Nov 2026 · 21.00', source: 'Sirekan', status: 'Berhasil', records: 4801, note: 'Sinkronisasi otomatis' },
-    { id: 3, time: '20 Nov 2026 · 09.40', source: 'SISTA', status: 'Sebagian', records: 4780, note: '12 data perlu verifikasi' },
-]);
-
-function timestamp() {
-    return new Date().toLocaleString('id-ID', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
-}
-
-function removeLog(id) {
-    logs.value = logs.value.filter((item) => item.id !== id);
-}
-
-function clearLogs() {
-    logs.value = [];
-    showToast('Riwayat sinkronisasi dibersihkan.', 'info');
-}
-
-async function sync(source = 'Semua') {
-    if (syncing.value) return;
-
-    syncing.value = true;
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    syncing.value = false;
-
-    const time = timestamp();
-    lastSync.value = time;
-    logs.value.unshift({
-        id: Date.now(),
-        time,
-        source,
-        status: 'Berhasil',
-        records: AGGREGATES.anggota,
-        note: 'Sinkronisasi manual (demo)',
-    });
-
-    showToast(`Sinkronisasi ${source} selesai (demo).`, 'success');
+function visit(page = 1) {
+    router.get('/dashboard/sinkronisasi', { page: page > 1 ? page : undefined }, { preserveState: true, preserveScroll: true, replace: true });
 }
 </script>
 
 <template>
-    <Head title="Sinkronisasi SISTA & Sirekan · EDO v2" />
-
-    <PageHeader
-        eyebrow="Integrasi"
-        title="Sinkronisasi SISTA & Sirekan"
-        description="Pastikan data anggota EDO selaras dengan sistem nasional."
-        icon="ph-arrows-clockwise"
-    >
+    <Head title="Sinkronisasi · EDO v2" />
+    <PageHeader eyebrow="Layanan" title="Sinkronisasi" description="Status integrasi data anggota dan kegiatan dengan SISTA serta Sirekan." icon="ph-cloud-check">
         <template #actions>
-            <button class="btn-primary group h-11" :disabled="syncing" @click="sync('Semua')">
-                <template v-if="syncing">
-                    <i class="ph-light ph-circle-notch animate-spin text-base" aria-hidden="true"></i>
-                    <span>Memproses…</span>
-                </template>
-                <template v-else>
-                    <span>Sinkronkan semua</span>
-                    <span class="btn-trail" aria-hidden="true">
-                        <i class="ph-light ph-arrows-clockwise text-sm"></i>
-                    </span>
-                </template>
-            </button>
+            <span class="badge" :class="configured ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent'">{{ configured ? 'Terhubung' : 'Menunggu kredensial API' }}</span>
         </template>
     </PageHeader>
 
-    <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div v-reveal class="card p-4">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Total anggota</p>
-            <p class="mt-1 font-mono text-2xl font-semibold tabular-nums">{{ formatNumber(AGGREGATES.anggota) }}</p>
-        </div>
-        <div v-reveal class="card p-4">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Data cocok</p>
-            <p class="mt-1 font-mono text-2xl font-semibold tabular-nums text-success">4.749</p>
-        </div>
-        <div v-reveal class="card p-4">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Perlu verifikasi</p>
-            <p class="mt-1 font-mono text-2xl font-semibold tabular-nums text-accent">63</p>
-        </div>
-        <div v-reveal class="card p-4">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Terakhir sinkron</p>
-            <p class="mt-1 text-sm font-semibold">{{ lastSync }}</p>
-        </div>
-    </div>
-
-    <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <article v-for="source in sources" :key="source.name" v-reveal class="card card-lift p-5">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <span :class="['grid h-11 w-11 place-items-center rounded-2xl', source.tone]">
-                        <i :class="['ph-light text-xl', source.icon]" aria-hidden="true"></i>
-                    </span>
+    <div class="mt-6 grid gap-3 sm:grid-cols-2">
+        <article v-for="provider in providers" :key="provider.id" class="card p-5">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand"><i class="ph-light ph-database text-lg" aria-hidden="true"></i></span>
                     <div>
-                        <h2 class="text-sm font-bold">{{ source.name }}</h2>
-                        <p class="text-[11px] text-muted">{{ source.description }}</p>
+                        <h2 class="text-sm font-bold">{{ provider.code }}</h2>
+                        <p class="text-[11px] text-muted">{{ descriptions[provider.code] ?? 'Penyedia sinkronisasi' }}</p>
                     </div>
                 </div>
-                <StatusBadge status="Tersinkron" />
+                <StatusBadge :status="provider.active ? 'Aktif' : 'Non-aktif'" />
             </div>
-
-            <div class="mt-4 flex items-center justify-between text-xs">
-                <span class="text-muted">Record tersinkron</span>
-                <span class="font-mono font-semibold tabular-nums">{{ formatNumber(source.records) }}</span>
-            </div>
-            <div class="mt-1 flex items-center justify-between text-xs">
-                <span class="text-muted">Terakhir</span>
-                <span class="font-medium">{{ lastSync }}</span>
-            </div>
-
-            <button class="btn-secondary btn-sm mt-4 w-full" :disabled="syncing" @click="sync(source.name)">
-                <i class="ph-light ph-arrows-clockwise text-base" aria-hidden="true"></i>
-                Sinkronkan {{ source.name }}
-            </button>
+            <p class="mt-3 text-xs text-muted">{{ configured ? 'Siap melakukan sinkronisasi.' : 'Eksekusi belum tersedia sampai kredensial API dikonfigurasi.' }}</p>
         </article>
+        <EmptyState v-if="!providers.length" icon="ph-cloud-check" title="Belum ada provider" description="Tambahkan provider sinkronisasi terlebih dahulu." />
     </div>
 
-    <div v-reveal class="card mt-4 overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
-            <div>
-                <h2 class="text-sm font-bold">Riwayat Sinkronisasi</h2>
-                <p class="text-xs text-muted">Log aktivitas sinkronisasi terbaru.</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="badge bg-success-soft text-success">{{ logs.length }} log</span>
-                <button v-if="logs.length" class="btn-ghost btn-sm" @click="clearLogs">
-                    <i class="ph-light ph-trash text-base" aria-hidden="true"></i>
-                    Bersihkan
-                </button>
-            </div>
+    <div class="card mt-4 overflow-hidden">
+        <div class="border-b border-line px-4 py-3 sm:px-5">
+            <h2 class="text-sm font-bold">Riwayat Sinkronisasi</h2>
+            <p class="mt-0.5 text-xs text-muted">Batch yang dijalankan beserta jumlah item.</p>
         </div>
-
-        <div class="overflow-x-auto">
-            <table class="tbl min-w-[720px]">
-                <caption class="sr-only">Riwayat sinkronisasi SISTA dan Sirekan</caption>
+        <div v-if="batches.data.length" class="overflow-x-auto">
+            <table class="tbl min-w-[620px]">
+                <caption class="sr-only">Riwayat batch sinkronisasi</caption>
                 <thead class="bg-elevated/70">
-                    <tr>
-                        <th scope="col" class="th">Waktu</th>
-                        <th scope="col" class="th">Sumber</th>
-                        <th scope="col" class="th">Status</th>
-                        <th scope="col" class="th">Record</th>
-                        <th scope="col" class="th">Keterangan</th>
-                        <th scope="col" class="th text-right">Aksi</th>
-                    </tr>
+                    <tr><th class="th">Provider</th><th class="th">Arah</th><th class="th">Status</th><th class="th">Item</th><th class="th">Mulai</th><th class="th">Selesai</th></tr>
                 </thead>
                 <tbody class="divide-y divide-line">
-                    <tr v-for="log in logs" :key="log.id" class="transition-colors hover:bg-elevated/60">
-                        <td class="td whitespace-nowrap text-muted">{{ log.time }}</td>
-                        <td class="td font-semibold">{{ log.source }}</td>
-                        <td class="td"><StatusBadge :status="log.status" /></td>
-                        <td class="td font-mono text-xs text-muted">{{ formatNumber(log.records) }}</td>
-                        <td class="td text-muted">{{ log.note }}</td>
-                        <td class="td text-right">
-                            <button class="icon-btn-sm hover:text-danger" :aria-label="`Hapus log ${log.source}`" title="Hapus log" @click="removeLog(log.id)">
-                                <i class="ph-light ph-trash" aria-hidden="true"></i>
-                            </button>
-                        </td>
+                    <tr v-for="batch in batches.data" :key="batch.id">
+                        <td class="td text-xs font-semibold">{{ batch.provider }}</td>
+                        <td class="td text-xs">{{ batch.direction }}</td>
+                        <td class="td"><StatusBadge :status="batch.status === 'SUCCESS' ? 'Berhasil' : (batch.status === 'PARTIAL' ? 'Sebagian' : 'Diproses')" /></td>
+                        <td class="td text-xs tabular-nums">{{ batch.items }}</td>
+                        <td class="td text-xs">{{ batch.started_at ? formatDate(batch.started_at.slice(0, 10)) : '—' }}</td>
+                        <td class="td text-xs">{{ batch.finished_at ? formatDate(batch.finished_at.slice(0, 10)) : '—' }}</td>
                     </tr>
                 </tbody>
             </table>
         </div>
+        <EmptyState v-else icon="ph-cloud-check" title="Belum ada riwayat" description="Batch sinkronisasi akan tampil setelah API terhubung dan dijalankan." />
+        <div class="flex flex-col gap-2 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <p class="text-xs text-muted">Menampilkan {{ batches.from ?? 0 }}–{{ batches.to ?? 0 }} dari {{ batches.total }} batch</p>
+            <Pagination :page="batches.current_page" :pages="batches.last_page" @update:page="visit" />
+        </div>
     </div>
 
-    <p class="mt-4 text-[11px] text-muted">
-        <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Sinkronisasi pada prototipe ini hanya simulasi. Hubungkan ke API SISTA & Sirekan untuk data nyata.
-    </p>
+    <p class="mt-4 text-[11px] text-muted"><i class="ph-light ph-info mr-1" aria-hidden="true"></i> Skema sinkronisasi sudah tersedia; eksekusi menunggu kredensial API SISTA/Sirekan.</p>
 </template>

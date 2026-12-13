@@ -3,6 +3,7 @@ import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import KonteksPimpinan from '@/Components/KonteksPimpinan.vue';
 import LevelBadge from '@/Components/LevelBadge.vue';
 import OrgBadge from '@/Components/OrgBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
@@ -58,6 +59,10 @@ function resetFilters() {
             <span class="badge bg-brand-soft text-brand">{{ formatNumber(stats.total) }} pimpinan</span>
         </template>
     </PageHeader>
+
+    <div class="mt-4 max-w-md">
+        <KonteksPimpinan />
+    </div>
 
     <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="stat-tile"><p class="text-[11px] font-semibold uppercase tracking-wider text-muted">Total</p><p class="mt-1 text-2xl font-semibold tabular-nums">{{ formatNumber(stats.total) }}</p></div>

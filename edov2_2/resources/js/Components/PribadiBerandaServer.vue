@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import OrgBadge from './OrgBadge.vue';
+import KonteksPimpinan from './KonteksPimpinan.vue';
 import { initials } from '@/utils/format';
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
@@ -17,7 +18,10 @@ const links = computed(() => [
 </script>
 
 <template>
-    <div class="mt-6 space-y-5">
+    <div id="konteks-pimpinan" class="mt-6 space-y-5">
+        <div class="max-w-md">
+            <KonteksPimpinan />
+        </div>
         <section class="card cover-gradient overflow-hidden p-5 text-white sm:p-7">
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div class="flex min-w-0 items-center gap-4">

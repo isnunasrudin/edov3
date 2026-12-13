@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import NavigationSplashLink from './NavigationSplashLink.vue';
-import KonteksPimpinan from './KonteksPimpinan.vue';
 import { pendingSurat, totalAnggota, totalPimpinanAgregat } from '@/stores/dashboard';
 import { formatNumber } from '@/utils/format';
 import { jabatanSaya } from '@/stores/sessionDemo';
@@ -96,10 +95,6 @@ function isActive(href) {
             >
                 <i class="ph-light ph-x text-lg" aria-hidden="true"></i>
             </button>
-        </div>
-
-        <div v-if="!pribadi" class="px-3 pb-2">
-            <KonteksPimpinan />
         </div>
 
         <div class="px-3 pb-2">

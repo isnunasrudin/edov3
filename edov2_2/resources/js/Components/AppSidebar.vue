@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import NavigationSplashLink from './NavigationSplashLink.vue';
+import KonteksPimpinan from './KonteksPimpinan.vue';
 import { pendingSurat, totalAnggota, totalPimpinanAgregat } from '@/stores/dashboard';
 import { formatNumber } from '@/utils/format';
 import { jabatanSaya } from '@/stores/sessionDemo';
@@ -19,6 +20,13 @@ const page = usePage();
 const logo = '/images/edo.png';
 const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
 const ruangPimpinan = computed(() => jabatanSaya.value ? '/dashboard' : `${PRIBADI_PATH}#konteks-pimpinan`);
+const konteks = computed(() => page.props.context ?? null);
+const konteksAktif = computed(() => (konteks.value?.units ?? []).find((unit) => unit.id === konteks.value?.active_organizational_unit_id) ?? null);
+const subjudul = computed(() => (
+    konteksAktif.value?.name
+    ?? jabatanSaya.value?.pimpinan.nama
+    ?? 'Ruang Pimpinan'
+));
 
 const suratLinks = [
     ARSIP_SURAT.masuk,
@@ -79,7 +87,7 @@ function isActive(href) {
                 <p class="text-[15px] font-extrabold leading-none tracking-tight text-ink">
                     EDO<span class="ml-0.5 align-super text-[9px] font-bold text-brand">v2</span>
                 </p>
-                <p class="mt-1 truncate text-[10px] text-muted">{{ pribadi ? 'Ruang Pribadi' : jabatanSaya?.pimpinan.nama ?? 'Ruang Pimpinan · Demo' }}</p>
+                <p class="mt-1 truncate text-[10px] text-muted">{{ pribadi ? 'Ruang Pribadi' : subjudul }}</p>
             </div>
             <button
                 class="icon-btn-sm ml-auto lg:hidden"
@@ -88,6 +96,10 @@ function isActive(href) {
             >
                 <i class="ph-light ph-x text-lg" aria-hidden="true"></i>
             </button>
+        </div>
+
+        <div v-if="!pribadi" class="px-3 pb-2">
+            <KonteksPimpinan />
         </div>
 
         <div class="px-3 pb-2">

@@ -26,7 +26,7 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [x] `PositionTypeSeeder`: 18 jenis jabatan dari `seedJenisJabatan`; `allows_multiple_holders` mengikuti `jabatanBisaJamak()` (anggota + wakil ketua/sekretaris/bendahara), `restricted_to_village_or_institution_units` dari `hanyaPrPk`.
 - [x] Kolom `sort_order` dan `is_default` pada `position_types`: check `is_default` hanya untuk tipe Anggota, unique index parsial satu default per banom, seeder mengisi 1 default per banom. `DATABASE-DESIGN.md`, `DATABASE-SCHEMA.sql`, dua DBML, dan `DATABASE-ERD.puml` diselaraskan; SQL diuji terpasang bersih di database kosong.
 - [x] Seeder idempoten (ulang tetap 2/53/23/18); siklus `migrate:rollback` → `migrate` → `db:seed` teruji pulih.
-- [ ] `roles` masih kosong: capability matrix dan Admin Aplikasi baru diisi saat auth/policy (Sprint 2–3).
+- [x] `roles` terisi 5 role dan terhubung ke jenis jabatan; Admin Aplikasi lewat `ADMIN_ULIDS` (Sprint 3b).
 - [ ] Jabatan default belum dipakai alur penugasan: mekanisme otomatis untuk PK/PR dan penyembunyian dari daftar kursi jabatan baru dibuat saat UI keanggotaan pindah ke server.
 - [ ] Nilai `level` unit belum dibatasi constraint; hanya konstanta `OrganizationalUnit::LEVELS`.
 - [ ] Kanal resmi baru terisi untuk 2 unit PC karena sumbernya literal `SEED_CONTACTS` di store frontend; unit lain `{}`.
@@ -58,6 +58,37 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [ ] Verifikasi kontak (OTP) belum dijalankan: `member_contacts.verified_at` tetap kosong.
 
 - [ ] Pertahankan akun dan sesi yang sudah ada. Tambahkan ULID akun, lalu siapkan tabel `files` sebelum tabel organisasi atau anggota yang merujuk berkas.
+
+**Sprint 3a — periode kepengurusan, keanggotaan, penugasan role (selesai 13 Des 2026)**
+
+- [x] Migrasi `leadership_terms`: `start_date`/`end_date`, `term_number` (1–3999), `is_active`, nomor SK + berkas; unik `(unit, term_number)`; unique parsial **satu periode aktif per unit**; exclusion constraint `daterange` + `btree_gist` agar rentang tidak beririsan (diuji: periode beririsan ditolak).
+- [x] Migrasi `memberships`: FK periode/anggota/jabatan, unik `(leadership_term_id, member_id)`, check identitas wajib (`member_id` atau `historical_name`).
+- [x] Migrasi `organizational_unit_users`: PK gabungan `(user_id, unit, role)`, FK user `CASCADE`, unit & role `RESTRICT`, index `(unit, user)`.
+- [x] Model `LeadershipTerm` (`covers()`, scope `active`), `Membership` (konstanta status `OK/ALUMNI/SUBMITTED`, scope `effective`, `isExternal`), `OrganizationalUnitUser` (`assign()`/`revoke()` idempoten untuk PK gabungan), relasi `OrganizationalUnit::leadershipTerms()/currentTerm()`, `PositionType::memberships()`.
+- [x] Seeder: **23 periode** (19 aktif) dari `seedPeriode` dan **48 keanggotaan** (40 `OK`, 8 `ALUMNI`, 30 pengurus eksternal) dari `seedJabatan`; seed periode bersifat reset (hapus anak lalu induk) agar dapat diulang.
+- [x] Enam constraint diuji menolak: periode beririsan, dua periode aktif, nomor periode 4000, tanggal terbalik, anggota ganda di satu periode, baris tanpa identitas. SQLite tetap menjalankan semua migrasi (constraint khusus Postgres dijaga), siklus rollback → migrate → seed pulih.
+- [ ] `organizational_unit_users` masih kosong: baris `roles` (capability matrix) menunggu Sprint 3b.
+- [ ] Middleware sesi konteks jabatan (`active_organizational_unit_id`, `active_membership_id`) dan policy per domain belum dibuat.
+- [ ] Aturan satu kursi (Ketua/Sekretaris tunggal per periode) masih di aplikasi; belum ada constraint DB.
+- [ ] `term_number` tidak ada di fixture; diisi 1 untuk setiap unit.
+
+**Sprint 3b — role fungsional, penugasan, konteks jabatan (selesai 13 Des 2026)**
+
+- [x] `config/akses.php`: 10 kemampuan (`unit/member/letter/event/setting/report`) + matriks **5 role fungsional** (`admin_persuratan`, `admin_kaderisasi`, `admin_keanggotaan`, `admin_organisasi`, `admin_database`); Admin Aplikasi hanya dari `ADMIN_ULIDS` di environment, bukan penugasan unit.
+- [x] `RoleSeeder`: 5 role fungsional (bukan jabatan); `position_types.role_id` dikosongkan dan **tidak dipakai** — jabatan kepengurusan tidak memberi akses aplikasi.
+- [x] `App\Support\Akses`: kemampuan hanya dari penugasan langsung `organizational_unit_users`; role tak dikenal diabaikan; `capabilities()`, `can()`, `units()`.
+- [x] `OrganizationalUnitPolicy` (`view`, `manage`) dengan bypass admin; teruji lewat `Gate`.
+- [x] `EnsureOrganizationalContext` (middleware global) menghapus konteks sesi bila unit hilang/arsip atau akun tanpa role — tiga skenario diuji.
+- [x] `OrganizationalContextController` + `POST/DELETE /dashboard/konteks`: menyimpan konteks, menolak unit tanpa akses (403).
+- [x] `OrganizationalUnitUserSeeder`: akun demo `test@example.com` diberi **Admin Persuratan di PC IPNU** dan **Admin Keanggotaan di PC IPPNU**; tautan profil anggota hanya data demo.
+- [x] `HandleInertiaRequests` membagikan prop `konteks` (admin, unit aktif, daftar unit + role + capability) dan `auth.user`.
+- [x] Verifikasi: 2 unit terdeteksi; PC IPNU `admin_persuratan` (5 cap, `letter.manage` ya, `unit.manage` tidak), PC IPPNU `admin_keanggotaan` (4 cap, `member.manage` ya); PP IPNU tanpa akses meski akun tertaut anggota; policy `view` ya / `manage` tidak; admin override 10 cap; halaman tetap 200.
+- [x] **Dashboard diproteksi `auth`** (semua route `/dashboard/*`); tamu diarahkan ke `/login`. Middleware konteks dan Inertia dipindah ke grup `web` agar sesi tersedia.
+- [x] **Pemilih pimpinan** di sidebar (`KonteksPimpinan.vue`) membaca prop `konteks` dan menulis ke `POST /dashboard/konteks`; status kosong menampilkan "Belum ada penugasan role".
+- [x] **Keluar** di `UserMenu` memanggil `POST /logout` (bukan lagi `keluarDemo()`), dan identitas menu memakai `auth.user`.
+- [ ] Policy per domain (surat, kaderisasi, anggota) menyusul saat tabel domainnya tersedia; baru `OrganizationalUnitPolicy`.
+- [ ] Route belum dibatasi per kemampuan (`can:`); baru login + policy unit.
+
 - [ ] Bangun referensi wilayah dan organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan.
 - [ ] Hubungkan role ke jenis jabatan dan penugasan langsung per pimpinan melalui `organizational_unit_users`. Satu akun dapat memegang beberapa role di pimpinan yang sama. Tetapkan kemampuan role dan Admin Aplikasi di konfigurasi serta kode aplikasi.
 - [ ] Simpan pilihan pimpinan dan jabatan aktif dalam sesi. Periksa ulang penugasan dan masa jabatan pada server saat mengakses data.
@@ -563,6 +594,7 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 - [x] **Auth: manual** (tanpa Breeze/Fortify): login, register, reset, verifikasi kontak, middleware konteks jabatan. Tidak ada dependency baru.
 - [x] **Editor kanonik: `SuratEditorV2.vue`.** V1 dibekukan; draf `localStorage` lama butuh jalur impor sebelum dihapus.
 - [x] **Migrasi UI: Inertia props + `useForm`.** Store `reactive` dihapus per domain; tidak memakai lapisan adapter perantara.
+- [x] **Konvensi bahasa:** kode backend berbahasa Inggris — identifier, nama kelas, nama file (`Access`, `Contact`, `AddressReferenceController`, `config/access.php`), kode role (`correspondence_admin`, dst.), dan pesan respons (validasi, flash, abort). **Komentar dan docblock tetap bahasa Indonesia.** Copy UI Vue tetap Indonesia.
 
 - **Route `/` sekarang publik**, dashboard dipindah ke `/dashboard`. Semua link internal dashboard wajib diperbarui.
 - **Statistik Pimpinan** memakai data kurasi dari halaman publik acuan; angka tidak real-time.

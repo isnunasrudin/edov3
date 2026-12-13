@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\NewPasswordRequest;
 use App\Http\Requests\Auth\PasswordResetLinkRequest;
 use App\Models\User;
-use App\Support\Kontak;
+use App\Support\Contact;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -16,20 +16,21 @@ class ResetPasswordController extends Controller
     /**
      * Kirim tautan reset untuk identitas email.
      *
-     * Pesan balasan selalu sama agar keberadaan akun tidak bocor. Reset lewat
-     * WhatsApp belum tersedia karena belum ada kanal pengiriman.
+     * Pesan respons selalu sama agar keberadaan akun tidak
+     * bocor. Reset lewat WhatsApp belum tersedia karena tidak ada
+     * kanal pengiriman.
      */
     public function sendLink(PasswordResetLinkRequest $request): RedirectResponse
     {
-        if ($request->input('provider') === Kontak::EMAIL && $request->filled('email')) {
+        if ($request->input('provider') === Contact::EMAIL && $request->filled('email')) {
             Password::sendResetLink(['email' => (string) $request->input('email')]);
         }
 
-        return back()->with('status', 'Jika email terdaftar, tautan reset sudah dibuat.');
+        return back()->with('status', 'If the email is registered, a reset link has been created.');
     }
 
     /**
-     * Tetapkan sandi baru memakai token dari tautan reset.
+     * Atur kata sandi baru memakai token dari tautan reset.
      */
     public function reset(NewPasswordRequest $request): RedirectResponse
     {
@@ -47,6 +48,6 @@ class ResetPasswordController extends Controller
             return back()->withErrors(['email' => __($status)]);
         }
 
-        return redirect()->route('login')->with('status', 'Kata sandi berhasil diperbarui. Silakan masuk.');
+        return redirect()->route('login')->with('status', 'Password updated successfully. Please sign in.');
     }
 }

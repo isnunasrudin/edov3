@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
-     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `addresses`): pohon wilayah
-     * bebas siklus, `code` unik sebagai kunci alami.
+     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `addresses`): pohon
+     * wilayah asiklik dengan `code` unik sebagai kunci alami.
      */
     public function up(): void
     {
@@ -27,9 +27,9 @@ return new class extends Migration
             $table->index(['parent_id', 'code'], 'addresses_parent_code_idx');
         });
 
-        // FK induk ditambahkan setelah primary key ada: `->primary()` pada kolom
-        // ULID dikompilasi sebagai ALTER terpisah, jadi FK self-reference tidak
-        // boleh ikut di dalam Schema::create().
+        // FK induk ditambahkan setelah primary key ada: `->primary()` pada
+        // kolom ULID dikompilasi sebagai ALTER terpisah, jadi FK yang mereferensikan diri sendiri
+        // tidak boleh disertakan di dalam Schema::create().
         Schema::table('addresses', function (Blueprint $table) {
             $table->foreign('parent_id')->references('id')->on('addresses')->restrictOnDelete();
         });
@@ -40,7 +40,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Support\Kontak;
+use App\Support\Contact;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LoginRequest extends FormRequest
@@ -17,7 +17,7 @@ class LoginRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $identifier = Kontak::normalize((string) $this->input('identifier'));
+        $identifier = Contact::normalize((string) $this->input('identifier'));
 
         $this->merge([
             'provider' => $identifier['provider'] ?? null,
@@ -39,7 +39,7 @@ class LoginRequest extends FormRequest
                 'max:254',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     if ($this->input('subject') === null) {
-                        $fail('Masukkan email atau nomor WhatsApp yang valid.');
+                        $fail('Enter a valid email or WhatsApp number.');
                     }
                 },
             ],
@@ -49,20 +49,20 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Pesan validasi berbahasa Indonesia.
+     * Pesan validasi.
      *
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'identifier.required' => 'Email atau nomor WhatsApp wajib diisi.',
-            'password.required' => 'Kata sandi wajib diisi.',
+            'identifier.required' => 'Email or WhatsApp number is required.',
+            'password.required' => 'Password is required.',
         ];
     }
 
     /**
-     * Identitas hasil normalisasi.
+     * Identitas yang sudah dinormalisasi.
      *
      * @return array{provider: string, subject: string}
      */
@@ -75,7 +75,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Kunci pembatas percobaan login.
+     * Kunci throttle untuk percobaan login.
      */
     public function throttleKey(): string
     {

@@ -9,12 +9,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Log Channel
+    | Kanal Log Bawaan
     |--------------------------------------------------------------------------
     |
-    | This option defines the default log channel that is utilized to write
-    | messages to your logs. The value provided here should match one of
-    | the channels present in the list of "channels" configured below.
+    | Opsi ini menentukan kanal log bawaan yang dipakai untuk menulis
+    | pesan ke log Anda. Nilai di sini harus cocok dengan salah satu
+    | kanal pada daftar "channels" yang dikonfigurasi di bawah.
     |
     */
 
@@ -22,12 +22,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Deprecations Log Channel
+    | Kanal Log Deprecation
     |--------------------------------------------------------------------------
     |
-    | This option controls the log channel that should be used to log warnings
-    | regarding deprecated PHP and library features. This allows you to get
-    | your application ready for upcoming major versions of dependencies.
+    | Opsi ini mengatur kanal log yang harus dipakai untuk mencatat peringatan
+    | terkait fitur PHP dan library yang usang. Ini memungkinkan Anda
+    | menyiapkan aplikasi untuk versi mayor dependensi yang akan datang.
     |
     */
 
@@ -38,14 +38,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Log Channels
+    | Kanal Log
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the log channels for your application. Laravel
-    | utilizes the Monolog PHP logging library, which includes a variety
-    | of powerful log handlers and formatters that you're free to use.
+    | Di sini Anda dapat mengonfigurasi kanal log aplikasi Anda. Laravel
+    | memakai library logging PHP Monolog, yang menyertakan berbagai
+    | handler dan formatter log canggih yang bebas Anda pakai.
     |
-    | Available drivers: "single", "daily", "monthly", "slack", "syslog",
+    | Driver yang tersedia: "single", "daily", "monthly", "slack", "syslog",
     |                    "errorlog", "monolog", "custom", "stack"
     |
     */

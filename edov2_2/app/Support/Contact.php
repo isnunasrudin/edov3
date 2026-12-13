@@ -3,20 +3,20 @@
 namespace App\Support;
 
 /**
- * Normalisasi dan pengenalan kanal kontak.
+ * Menormalisasi dan mengenali kanal kontak.
  *
- * Aturannya sama dengan `normalisasiKontak()` di
- * `resources/js/utils/kontakAnggota.js` supaya identitas login yang dibuat
- * backend identik dengan yang divalidasi frontend.
+ * Aturannya cocok dengan `normalisasiKontak()` di
+ * `resources/js/utils/kontakAnggota.js` agar identitas login yang dibuat
+ * oleh backend identik dengan yang divalidasi frontend.
  */
-final class Kontak
+final class Contact
 {
     public const EMAIL = 'email';
 
     public const WHATSAPP = 'whatsapp';
 
     /**
-     * Ubah satu isian (email atau nomor) menjadi pasangan provider + subject.
+     * Ubah satu input (email atau nomor telepon) menjadi pasangan provider + subject.
      *
      * @return array{provider: string, subject: string}|null
      */

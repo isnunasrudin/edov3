@@ -21,7 +21,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * ULID akun dipakai pada URL, API, dan integrasi; PK tetap bigint.
+     * ULID akun dipakai di URL, API, dan integrasi; PK tetap bigint.
      */
     protected static function booted(): void
     {
@@ -31,7 +31,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -54,7 +54,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Identitas penyedia luar (email/WhatsApp) milik akun.
+     * Identitas penyedia eksternal (email/WhatsApp) milik akun.
      *
      * @return HasMany<UserIdentity, $this>
      */

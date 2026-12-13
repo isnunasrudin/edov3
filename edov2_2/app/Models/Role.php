@@ -16,7 +16,7 @@ class Role extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -29,7 +29,7 @@ class Role extends Model
     }
 
     /**
-     * Jenis jabatan yang memberi role ini.
+     * Jenis jabatan yang memberikan peran ini.
      *
      * @return HasMany<PositionType, $this>
      */

@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
      * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `position_types`).
-     * Sumber prototipe adalah Data Master "Jenis Jabatan" (`seedJenisJabatan`).
+     * Sumber prototipe adalah Master Data "Jenis Jabatan" (`seedJenisJabatan`).
      */
     public function up(): void
     {
@@ -44,8 +44,8 @@ return new class extends Migration
         });
 
         if (DB::connection()->getDriverName() === 'pgsql') {
-            // Hanya jabatan bertipe Anggota yang boleh menjadi default, dan tiap
-            // banom hanya boleh punya satu. Default dipakai untuk mengisi
+            // Hanya jabatan bertipe Anggota yang boleh jadi default, dan setiap
+            // badan otonom hanya boleh punya satu. Default dipakai untuk mengisi
             // jabatan anggota otomatis pada unit PK/PR.
             DB::statement("ALTER TABLE position_types ADD CONSTRAINT position_types_default_is_member CHECK (NOT is_default OR type = 'Anggota')");
             DB::statement('CREATE UNIQUE INDEX position_types_one_default_per_organization ON position_types (organization_code) WHERE is_default');
@@ -53,7 +53,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

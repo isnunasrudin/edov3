@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\OrganizationalUnit;
+use App\Models\OrganizationalUnitUser;
+use App\Models\User;
+use Illuminate\Support\Collection;
+
+/**
+ * Menghitung kapabilitas yang dimiliki akun pada satu unit organisasi.
+ *
+ * Kapabilitas berasal dari peran **fungsional** yang ditugaskan langsung pada
+ * `organizational_unit_users` (mis. Admin Persuratan, Admin Database).
+ * Jabatan kepemimpinan (`memberships`) tidak memberi akses aplikasi.
+ *
+ * Peran yang tidak terdaftar di `config/access.php` diabaikan.
+ */
+final class Access
+{
+    /**
+     * Admin aplikasi ditentukan oleh konfigurasi deployment, bukan oleh penugasan unit.
+     */
+    public function isAdmin(User $user): bool
+    {
+        $admins = (array) config('access.admin_ulids', []);
+
+        return $admins !== [] && in_array($user->ulid, $admins, true);
+    }
+
+    /**
+     * Kode peran fungsional yang ditugaskan langsung pada unit.
+     *
+     * @return list<string>
+     */
+    public function roleCodes(User $user, OrganizationalUnit $unit): array
+    {
+        return OrganizationalUnitUser::query()
+            ->where('user_id', $user->getKey())
+            ->where('organizational_unit_id', $unit->getKey())
+            ->with('role')
+            ->get()
+            ->pluck('role.code')
+            ->filter(fn (mixed $code): bool => is_string($code) && $code !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Kapabilitas yang dimiliki akun pada satu unit.
+     *
+     * @return list<string>
+     */
+    public function capabilities(User $user, OrganizationalUnit $unit): array
+    {
+        if ($this->isAdmin($user)) {
+            return array_values((array) config('access.capabilities', []));
+        }
+
+        $matrix = (array) config('access.roles', []);
+        $capabilities = [];
+
+        foreach ($this->roleCodes($user, $unit) as $code) {
+            foreach ((array) ($matrix[$code] ?? []) as $capability) {
+                $capabilities[] = $capability;
+            }
+        }
+
+        return array_values(array_unique($capabilities));
+    }
+
+    /**
+     * Apakah akun memegang kapabilitas tertentu pada unit.
+     */
+    public function can(User $user, OrganizationalUnit $unit, string $capability): bool
+    {
+        return in_array($capability, $this->capabilities($user, $unit), true);
+    }
+
+    /**
+     * Unit tempat akun ditugaskan, beserta ringkasan peran dan kapabilitas.
+     *
+     * @return Collection<int, array{unit: OrganizationalUnit, roles: list<string>, capabilities: list<string>}>
+     */
+    public function units(User $user): Collection
+    {
+        $unitIds = OrganizationalUnitUser::query()
+            ->where('user_id', $user->getKey())
+            ->pluck('organizational_unit_id')
+            ->unique()
+            ->filter()
+            ->values();
+
+        $levelOrder = array_flip(OrganizationalUnit::LEVELS);
+
+        $units = OrganizationalUnit::query()
+            ->whereIn('id', $unitIds)
+            ->orderBy('legacy_name')
+            ->get()
+            ->sortBy(fn (OrganizationalUnit $unit): array => [
+                $levelOrder[$unit->level] ?? PHP_INT_MAX,
+                (string) $unit->legacy_name,
+            ])
+            ->values();
+
+        return $units
+            ->map(function (OrganizationalUnit $unit) use ($user): array {
+                $roles = $this->roleCodes($user, $unit);
+
+                return [
+                    'unit' => $unit,
+                    'roles' => $roles,
+                    'capabilities' => $this->capabilities($user, $unit),
+                ];
+            })
+            ->filter(fn (array $row): bool => $row['roles'] !== [])
+            ->values();
+    }
+}

@@ -7,13 +7,13 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Database Connection Name
+    | Nama Koneksi Database Bawaan
     |--------------------------------------------------------------------------
     |
-    | Here you may specify which of the database connections below you wish
-    | to use as your default connection for database operations. This is
-    | the connection which will be utilized unless another connection
-    | is explicitly specified when you execute a query / statement.
+    | Di sini Anda dapat menentukan koneksi database mana di bawah yang ingin
+    | dijadikan koneksi bawaan untuk operasi database. Ini
+    | koneksi yang akan dipakai kecuali koneksi lain
+    | ditentukan secara eksplisit saat Anda menjalankan query / statement.
     |
     */
 
@@ -21,12 +21,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Database Connections
+    | Koneksi Database
     |--------------------------------------------------------------------------
     |
-    | Below are all of the database connections defined for your application.
-    | An example configuration is provided for each database system which
-    | is supported by Laravel. You're free to add / remove connections.
+    | Berikut semua koneksi database yang ditentukan untuk aplikasi Anda.
+    | Contoh konfigurasi disediakan untuk setiap sistem database yang
+    | didukung Laravel. Anda bebas menambah / menghapus koneksi.
     |
     */
 
@@ -118,12 +118,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Migration Repository Table
+    | Tabel Repositori Migrasi
     |--------------------------------------------------------------------------
     |
-    | This table keeps track of all the migrations that have already run for
-    | your application. Using this information, we can determine which of
-    | the migrations on disk haven't actually been run on the database.
+    | Tabel ini melacak semua migrasi yang sudah dijalankan untuk
+    | aplikasi Anda. Dengan informasi ini, kami dapat menentukan
+    | migrasi mana di disk yang belum benar-benar dijalankan pada database.
     |
     */
 
@@ -134,12 +134,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Redis Databases
+    | Database Redis
     |--------------------------------------------------------------------------
     |
-    | Redis is an open source, fast, and advanced key-value store that also
-    | provides a richer body of commands than a typical key-value system
-    | such as Memcached. You may define your connection settings here.
+    | Redis adalah penyimpanan key-value open source yang cepat dan canggih yang juga
+    | menyediakan kumpulan perintah lebih kaya daripada sistem key-value biasa
+    | seperti Memcached. Anda dapat menentukan pengaturan koneksi di sini.
     |
     */
 

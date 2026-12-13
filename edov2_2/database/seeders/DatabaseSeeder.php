@@ -9,10 +9,10 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Isi database aplikasi.
      *
      * Tidak memakai `WithoutModelEvents`: hook `creating` pada model User
-     * menghasilkan ULID akun, sehingga event model harus tetap aktif.
+     * menghasilkan ULID akun, jadi event model harus tetap aktif.
      */
     public function run(): void
     {
@@ -21,21 +21,26 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Test User', 'password' => bcrypt('password')],
         );
 
-        // Akun demo butuh identitas agar bisa login: kredensial dibaca dari
+        // Akun demo butuh identitas untuk login: kredensial dibaca dari
         // `user_identities`, bukan langsung dari kolom email.
         UserIdentity::query()->firstOrCreate(
             ['provider' => 'email', 'subject' => 'test@example.com'],
             ['user_id' => $user->getKey()],
         );
 
-        // Urutan mengikuti FK: organisasi dan wilayah sebelum unit, unit sebelum
-        // jenis jabatan yang merujuk organisasi, anggota setelah wilayah.
+        // Urutannya mengikuti FK: organisasi dan wilayah sebelum unit, unit
+        // sebelum jenis jabatan yang merujuk organisasi, anggota setelah
+        // wilayah, lalu periode kepengurusan dan keanggotaan di atasnya.
         $this->call([
             OrganizationSeeder::class,
             AddressSeeder::class,
             OrganizationalUnitSeeder::class,
             PositionTypeSeeder::class,
+            RoleSeeder::class,
             MemberSeeder::class,
+            LeadershipTermSeeder::class,
+            MembershipSeeder::class,
+            OrganizationalUnitUserSeeder::class,
         ]);
     }
 }

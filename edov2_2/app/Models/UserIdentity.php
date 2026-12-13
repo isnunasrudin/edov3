@@ -16,14 +16,14 @@ class UserIdentity extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Provider identitas yang dikenal aplikasi.
+     * Penyedia identitas yang dikenali aplikasi.
      *
      * @var list<string>
      */
     public const PROVIDERS = ['email', 'whatsapp'];
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */

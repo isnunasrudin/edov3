@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\DB;
 class RegisterController extends Controller
 {
     /**
-     * Buat akun, profil anggota draft, dan identitas login dalam satu transaksi.
+     * Buat akun, profil anggota draf, dan identitas login dalam satu transaksi.
      *
-     * Persetujuan PD & PRT hanya divalidasi di form (keputusan 13 Des 2026),
-     * sehingga tidak disimpan sebagai kolom.
+     * Persetujuan PD & PRT hanya divalidasi di formulir (keputusan 13 Des 2026),
+     * jadi tidak disimpan sebagai kolom.
      */
     public function store(RegisterRequest $request): RedirectResponse
     {
@@ -52,6 +52,6 @@ class RegisterController extends Controller
 
         return redirect()
             ->intended(route('pribadi.profil'))
-            ->with('status', 'Akun berhasil dibuat. Lengkapi profil Anda.');
+            ->with('status', 'Account created. Please complete your profile.');
     }
 }

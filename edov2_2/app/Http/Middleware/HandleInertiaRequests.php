@@ -2,13 +2,17 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Support\Access;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private Access $access) {}
+
     /**
-     * The root template that's loaded on the first page visit.
+     * Templat root yang dimuat pada kunjungan halaman pertama.
      *
      * @see https://inertiajs.com/server-side-setup#root-template
      *
@@ -17,7 +21,7 @@ class HandleInertiaRequests extends Middleware
     protected $rootView = 'app';
 
     /**
-     * Determines the current asset version.
+     * Menentukan versi aset saat ini.
      *
      * @see https://inertiajs.com/asset-versioning
      */
@@ -27,7 +31,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Define the props that are shared by default.
+     * Definisikan prop yang dibagikan secara bawaan.
      *
      * @see https://inertiajs.com/shared-data
      *
@@ -37,7 +41,53 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            //
+            'auth' => [
+                'user' => fn (): ?array => $request->user() instanceof User ? [
+                    'name' => $request->user()->name,
+                    'email' => $request->user()->email,
+                    'ulid' => $request->user()->ulid,
+                ] : null,
+            ],
+            'context' => fn (): ?array => $this->context($request),
+        ];
+    }
+
+    /**
+     * Ringkasan konteks jabatan untuk klien.
+     *
+     * @return array{
+     *     admin: bool,
+     *     active_organizational_unit_id: ?string,
+     *     active_membership_id: ?string,
+     *     units: list<array<string, mixed>>
+     * }|null
+     */
+    private function context(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        $units = $this->access
+            ->units($user)
+            ->map(fn (array $row): array => [
+                'id' => $row['unit']->getKey(),
+                'name' => $row['unit']->legacy_name,
+                'level' => $row['unit']->level,
+                'organization_code' => $row['unit']->organization_code,
+                'roles' => $row['roles'],
+                'capabilities' => $row['capabilities'],
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'admin' => $this->access->isAdmin($user),
+            'active_organizational_unit_id' => $request->session()->get('active_organizational_unit_id'),
+            'active_membership_id' => $request->session()->get('active_membership_id'),
+            'units' => $units,
         ];
     }
 }

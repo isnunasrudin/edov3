@@ -34,7 +34,7 @@ class ContactVerification extends Model
     public const MAX_ATTEMPTS = 5;
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -49,7 +49,7 @@ class ContactVerification extends Model
     }
 
     /**
-     * Kontak yang diverifikasi.
+     * Kontak yang sedang diverifikasi.
      *
      * @return BelongsTo<MemberContact, $this>
      */
@@ -59,7 +59,7 @@ class ContactVerification extends Model
     }
 
     /**
-     * Tantangan masih berlaku: belum dikonsumsi, belum kedaluwarsa, dan
+     * Tantangan masih valid: belum dipakai, belum kedaluwarsa, dan
      * percobaan belum melewati batas.
      */
     public function isPending(): bool
@@ -70,7 +70,7 @@ class ContactVerification extends Model
     }
 
     /**
-     * Batasi kueri ke tantangan yang masih dapat dipakai.
+     * Batasi query ke tantangan yang masih bisa dipakai.
      */
     public function scopePending(Builder $query): Builder
     {

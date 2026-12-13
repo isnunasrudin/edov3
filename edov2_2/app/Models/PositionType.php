@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'role_id',
@@ -29,21 +30,21 @@ class PositionType extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Kelompok jabatan, mengikuti Data Master prototipe.
+     * Kategori jabatan, mengikuti Master Data prototipe.
      *
      * @var list<string>
      */
     public const CATEGORIES = ['Pengurus Harian', 'Departemen', 'Lembaga', 'Badan', 'Anggota'];
 
     /**
-     * Tipe jabatan: pengurus (kursi) atau anggota (bisa jamak).
+     * Jenis jabatan: `Pengurus` (satu kursi) atau `Anggota` (boleh jamak).
      *
      * @var list<string>
      */
     public const TYPES = ['Pengurus', 'Anggota'];
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -61,7 +62,7 @@ class PositionType extends Model
     }
 
     /**
-     * Role aplikasi yang diberikan jabatan ini, bila ada.
+     * Peran aplikasi yang diberikan jabatan ini, jika ada.
      *
      * @return BelongsTo<Role, $this>
      */
@@ -71,7 +72,7 @@ class PositionType extends Model
     }
 
     /**
-     * Banom pemilik jenis jabatan.
+     * Badan otonom pemilik jenis jabatan.
      *
      * @return BelongsTo<Organization, $this>
      */
@@ -81,7 +82,7 @@ class PositionType extends Model
     }
 
     /**
-     * Batasi kueri ke jenis jabatan yang masih dipakai.
+     * Batasi query ke jenis jabatan yang masih dipakai.
      */
     public function scopeActive(Builder $query): Builder
     {
@@ -89,11 +90,21 @@ class PositionType extends Model
     }
 
     /**
-     * Jabatan anggota default banom; dipakai untuk mengisi jabatan otomatis
-     * pada unit PK/PR dan tidak ditampilkan sebagai kursi jabatan.
+     * Jabatan anggota bawaan badan otonom; dipakai untuk mengisi
+     * jabatan pada unit PK/PR dan tidak ditampilkan sebagai kursi kepengurusan.
      */
     public function scopeDefaultMember(Builder $query): Builder
     {
         return $query->where('is_default', true);
+    }
+
+    /**
+     * Keanggotaan yang memakai jenis jabatan ini.
+     *
+     * @return HasMany<Membership, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(Membership::class);
     }
 }

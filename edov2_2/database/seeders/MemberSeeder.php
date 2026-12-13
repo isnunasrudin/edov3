@@ -9,10 +9,10 @@ use Illuminate\Database\Seeder;
 class MemberSeeder extends Seeder
 {
     /**
-     * Anggota hasil impor `seedAnggota`.
+     * Anggota yang diimpor dari `seedAnggota`.
      *
-     * Kolom: [nama, gender, tahun gabung, kode alamat]. Nilai biodata lain
-     * memakai default store prototipe supaya tampilan tetap sama.
+     * Kolom: [nama, gender, tahun gabung, kode alamat]. Nilai profil lain
+     * memakai bawaan store prototipe agar tampilan tetap sama.
      *
      * @var list<array{0: string, 1: string, 2: int, 3: string}>
      */
@@ -36,7 +36,7 @@ class MemberSeeder extends Seeder
     ];
 
     /**
-     * Run the database seeds.
+     * Jalankan seeder database.
      */
     public function run(): void
     {

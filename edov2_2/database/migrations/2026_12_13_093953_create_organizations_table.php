@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
      * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `organizations`):
      * `code` adalah kunci bisnis teks (IPNU/IPPNU), bukan ULID. Collation `C`
-     * hanya berlaku di PostgreSQL; SQLite tidak mengenal collation tersebut.
+     * hanya berlaku di PostgreSQL; SQLite tidak mengenal collation itu.
      */
     public function up(): void
     {
@@ -26,14 +26,14 @@ return new class extends Migration
             $table->timestampTz('created_at', 6)->useCurrent();
             $table->timestampTz('updated_at', 6)->useCurrent();
 
-            // Primary key dikompilasi sebagai ALTER terpisah; tabel ini tidak
-            // dirujuk FK pada migrasi yang sama sehingga urutannya aman.
+            // Primary key dikompilasi sebagai ALTER terpisah; tidak ada FK di migrasi
+            // ini yang merujuk tabel ini, jadi urutannya aman.
             $table->primary('code');
         });
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

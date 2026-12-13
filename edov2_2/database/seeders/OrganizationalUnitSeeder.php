@@ -10,11 +10,11 @@ use RuntimeException;
 class OrganizationalUnitSeeder extends Seeder
 {
     /**
-     * Unit organisasi (pimpinan) hasil impor prototipe `seedPimpinan`.
+     * Unit organisasi yang diimpor dari prototipe `seedPimpinan`.
      *
-     * Kolom: [id prototipe, organization_code, level, nama, induk, kode alamat, alamat sekretariat, kanal resmi].
-     * `induk` memakai nama unit dan `kode alamat` memakai `addresses.code`, bukan ULID.
-     * Nama unit disimpan di `legacy_name` sekaligus menjadi kunci idempoten seeder.
+     * Kolom: [id prototipe, organization_code, level, name, parent, kode alamat, alamat sekretariat, kanal resmi].
+     * `parent` memakai nama unit dan `address code` memakai `addresses.code`, bukan ULID.
+     * Nama unit disimpan di `legacy_name` dan juga menjadi kunci idempoten seeder.
      *
      * @var list<array{0: string, 1: string, 2: string, 3: string, 4: ?string, 5: ?string, 6: string, 7: array<string, string>}>
      */
@@ -61,7 +61,7 @@ class OrganizationalUnitSeeder extends Seeder
     ];
 
     /**
-     * Run the database seeds.
+     * Jalankan seeder database.
      */
     public function run(): void
     {
@@ -70,7 +70,7 @@ class OrganizationalUnitSeeder extends Seeder
 
         foreach (self::UNITS as [, $organizationCode, $level, $name, , $addressCode, $secretariat, $channels]) {
             if ($addressCode !== null && ! isset($addressIds[$addressCode])) {
-                throw new RuntimeException("Kode alamat {$addressCode} untuk unit {$name} tidak ditemukan.");
+                throw new RuntimeException("Address code {$addressCode} for unit {$name} not found.");
             }
 
             $unit = OrganizationalUnit::query()->updateOrCreate(
@@ -94,7 +94,7 @@ class OrganizationalUnitSeeder extends Seeder
             $parentKey = $organizationCode.'|'.$parentName;
 
             if (! isset($unitIds[$parentKey])) {
-                throw new RuntimeException("Unit induk {$parentName} untuk {$name} tidak ditemukan.");
+                throw new RuntimeException("Parent unit {$parentName} for {$name} not found.");
             }
 
             OrganizationalUnit::query()

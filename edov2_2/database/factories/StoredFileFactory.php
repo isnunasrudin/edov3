@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class StoredFileFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */

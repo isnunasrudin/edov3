@@ -28,14 +28,14 @@ class OrganizationalUnit extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Tingkat pimpinan yang dikenal aplikasi, dari tertinggi ke terendah.
+     * Tingkat unit organisasi yang dikenali aplikasi, dari tertinggi ke terendah.
      *
      * @var list<string>
      */
     public const LEVELS = ['pp', 'pw', 'pc', 'pci', 'pac', 'pk', 'pr'];
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -50,7 +50,7 @@ class OrganizationalUnit extends Model
     }
 
     /**
-     * Banom pemilik unit (IPNU/IPPNU).
+     * Badan otonom pemilik unit (IPNU/IPPNU).
      *
      * @return BelongsTo<Organization, $this>
      */
@@ -60,7 +60,7 @@ class OrganizationalUnit extends Model
     }
 
     /**
-     * Node wilayah unit, null untuk PP/PCI lama.
+     * Node wilayah unit; null untuk PP/PCI lama.
      *
      * @return BelongsTo<Address, $this>
      */
@@ -70,7 +70,7 @@ class OrganizationalUnit extends Model
     }
 
     /**
-     * Unit induk dalam struktur kepengurusan.
+     * Unit induk dalam struktur organisasi.
      *
      * @return BelongsTo<self, $this>
      */
@@ -80,7 +80,7 @@ class OrganizationalUnit extends Model
     }
 
     /**
-     * Unit turunan langsung.
+     * Unit anak langsung.
      *
      * @return HasMany<self, $this>
      */
@@ -100,10 +100,33 @@ class OrganizationalUnit extends Model
     }
 
     /**
-     * Batasi kueri ke unit yang belum diarsipkan.
+     * Batasi query ke unit yang tidak diarsipkan.
      */
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNull('archived_at');
+    }
+
+    /**
+     * Periode kepengurusan unit, terbaru lebih dulu.
+     *
+     * @return HasMany<LeadershipTerm, $this>
+     */
+    public function leadershipTerms(): HasMany
+    {
+        return $this->hasMany(LeadershipTerm::class)->latest('start_date');
+    }
+
+    /**
+     * Periode yang berlaku pada tanggal tertentu.
+     */
+    public function currentTerm(?string $date = null): ?LeadershipTerm
+    {
+        $date ??= now()->toDateString();
+
+        return $this->leadershipTerms()
+            ->where('start_date', '<=', $date)
+            ->where('end_date', '>=', $date)
+            ->first();
     }
 }

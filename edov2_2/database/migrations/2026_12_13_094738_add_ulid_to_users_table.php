@@ -9,10 +9,10 @@ use Illuminate\Support\Str;
 return new class extends Migration
 {
     /**
-     * Tambahkan identitas akun ber-ULID tanpa mengubah PK bigint Laravel.
+     * Tambahkan identitas akun ULID tanpa mengubah PK bigint Laravel.
      *
-     * Sesuai `DATABASE-DESIGN.md`: kolom diisi untuk akun lama sebelum
-     * constraint NOT NULL diterapkan.
+     * Menurut `DATABASE-DESIGN.md`: kolom diisi untuk akun yang sudah ada
+     * sebelum constraint NOT NULL diterapkan.
      */
     public function up(): void
     {
@@ -34,7 +34,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

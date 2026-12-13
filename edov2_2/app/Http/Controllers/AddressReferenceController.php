@@ -6,7 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 
-class AlamatReferensiController extends Controller
+class AddressReferenceController extends Controller
 {
     private const SEARCH_LIMIT = 50;
 
@@ -17,7 +17,7 @@ class AlamatReferensiController extends Controller
             'q' => ['nullable', 'string', 'max:120'],
         ]);
 
-        // Satu fixture untuk endpoint baca dan relasi prototipe di frontend.
+        // Satu fixture memasok endpoint baca sekaligus relasi prototipe frontend.
         $rows = File::json(resource_path('data/alamat.json'), JSON_THROW_ON_ERROR);
         usort($rows, fn (array $a, array $b): int => strcmp($a['kode'], $b['kode']));
 

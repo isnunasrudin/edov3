@@ -15,7 +15,7 @@ class Organization extends Model
     use HasFactory;
 
     /**
-     * Kunci bisnis berupa teks (IPNU/IPPNU), bukan bigint.
+     * Kunci bisnis teks (IPNU/IPPNU), bukan bigint.
      */
     public $incrementing = false;
 
@@ -24,7 +24,7 @@ class Organization extends Model
     protected $keyType = 'string';
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -37,7 +37,7 @@ class Organization extends Model
     }
 
     /**
-     * Unit organisasi (pimpinan) milik banom ini.
+     * Unit organisasi milik badan otonom ini.
      *
      * @return HasMany<OrganizationalUnit, $this>
      */
@@ -47,7 +47,7 @@ class Organization extends Model
     }
 
     /**
-     * Jenis jabatan milik banom ini.
+     * Jenis jabatan milik badan otonom ini.
      *
      * @return HasMany<PositionType, $this>
      */

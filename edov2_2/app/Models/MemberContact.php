@@ -17,14 +17,14 @@ class MemberContact extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Kanal kontak yang dikenal aplikasi.
+     * Kanal kontak yang dikenali aplikasi.
      *
      * @var list<string>
      */
     public const CHANNELS = ['email', 'telepon', 'whatsapp'];
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */

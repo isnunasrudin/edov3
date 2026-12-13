@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureOrganizationalContext;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,10 +15,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->append(HandleInertiaRequests::class);
+        // Keduanya butuh sesi, jadi harus berjalan di grup `web` (setelah
+        // StartSession), bukan pada stack global.
+        $middleware->web(append: [
+            EnsureOrganizationalContext::class,
+            HandleInertiaRequests::class,
+        ]);
 
-        // Di balik cloudflared, request masuk sebagai http dari 127.0.0.1
-        // dengan X-Forwarded-Proto: https. Percayai proxy hanya saat local.
+        // Di balik cloudflared, request datang sebagai http dari 127.0.0.1 dengan
+        // X-Forwarded-Proto: https. Hanya percayai proxy di local.
         if (Env::get('APP_ENV', 'production') === 'local') {
             $middleware->trustProxies(at: '*');
         }

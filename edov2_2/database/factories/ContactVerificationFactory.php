@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 class ContactVerificationFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */

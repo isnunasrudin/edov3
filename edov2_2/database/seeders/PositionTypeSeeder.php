@@ -8,12 +8,12 @@ use Illuminate\Database\Seeder;
 class PositionTypeSeeder extends Seeder
 {
     /**
-     * Jenis jabatan hasil impor Data Master prototipe (`seedJenisJabatan`).
+     * Jenis jabatan yang diimpor dari Master Data prototipe (`seedJenisJabatan`).
      *
-     * Kolom: [organization_code, code, nama, kategori, tipe, boleh jamak, hanya PR/PK, aktif, urutan, default].
-     * `boleh jamak` mengikuti `jabatanBisaJamak()`: tipe Anggota atau wakil
+     * Kolom: [organization_code, code, name, category, type, allows multiple, only PR/PK, active, order, default].
+     * `allows multiple` mengikuti `jabatanBisaJamak()`: tipe Anggota atau wakil
      * ketua/sekretaris/bendahara. `default` hanya boleh untuk tipe Anggota dan
-     * dipakai mengisi jabatan anggota otomatis di unit PK/PR.
+     * dipakai untuk mengisi jabatan anggota otomatis pada unit PK/PR.
      *
      * @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: bool, 6: bool, 7: bool, 8: int, 9: bool}>
      */
@@ -39,7 +39,7 @@ class PositionTypeSeeder extends Seeder
     ];
 
     /**
-     * Run the database seeds.
+     * Jalankan seeder database.
      */
     public function run(): void
     {

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class AddressFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */
@@ -26,7 +26,7 @@ class AddressFactory extends Factory
     }
 
     /**
-     * Wilayah turunan dari induk tertentu.
+     * Wilayah anak dari induk tertentu.
      */
     public function childOf(Address $parent): static
     {

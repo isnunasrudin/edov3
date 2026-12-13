@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 class OrganizationSeeder extends Seeder
 {
     /**
-     * Banom yang dikenal aplikasi. `code` adalah kunci bisnis, bukan ULID.
+     * Badan otonom yang dikenali aplikasi. `code` adalah kunci bisnis, bukan ULID.
      *
      * @var array<string, string>
      */
@@ -18,7 +18,7 @@ class OrganizationSeeder extends Seeder
     ];
 
     /**
-     * Run the database seeds.
+     * Jalankan seeder database.
      */
     public function run(): void
     {

@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
-     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `contact_verifications`):
-     * token verifikasi kontak (OTP) dengan masa berlaku dan batas percobaan.
+     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `contact_verifications`
+     * ): token verifikasi kontak (OTP) dengan masa berlaku dan batas percobaan.
      */
     public function up(): void
     {
@@ -31,7 +31,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

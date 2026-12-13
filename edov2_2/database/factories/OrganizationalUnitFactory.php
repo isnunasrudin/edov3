@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class OrganizationalUnitFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */
@@ -33,7 +33,7 @@ class OrganizationalUnitFactory extends Factory
     }
 
     /**
-     * Unit dengan node wilayah, tanpa nama lawas.
+     * Unit dengan node wilayah dan tanpa nama lama.
      */
     public function withAddress(Address $address, string $level = 'pac'): static
     {
@@ -45,7 +45,7 @@ class OrganizationalUnitFactory extends Factory
     }
 
     /**
-     * Unit yang berada di bawah unit lain.
+     * Unit yang ditempatkan di bawah unit lain.
      */
     public function childOf(OrganizationalUnit $parent): static
     {

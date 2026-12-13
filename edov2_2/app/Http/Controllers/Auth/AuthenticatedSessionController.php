@@ -30,7 +30,7 @@ class AuthenticatedSessionController extends Controller
             $seconds = RateLimiter::availableIn($key);
 
             throw ValidationException::withMessages([
-                'identifier' => "Terlalu banyak percobaan. Coba lagi dalam {$seconds} detik.",
+                'identifier' => "Too many attempts. Try again in {$seconds} seconds.",
             ]);
         }
 
@@ -46,7 +46,7 @@ class AuthenticatedSessionController extends Controller
             RateLimiter::hit($key);
 
             throw ValidationException::withMessages([
-                'identifier' => 'Email/WhatsApp atau kata sandi salah.',
+                'identifier' => 'Email/WhatsApp or password is incorrect.',
             ]);
         }
 

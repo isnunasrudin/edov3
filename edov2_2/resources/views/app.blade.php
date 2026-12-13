@@ -9,7 +9,7 @@
 
         <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563EB'/%3E%3Ccircle cx='32' cy='30' r='14' fill='none' stroke='white' stroke-width='7'/%3E%3Cpath d='M26 44h12l-6 12z' fill='white'/%3E%3C/svg%3E" />
 
-        {{-- Terapkan tema sebelum paint untuk menghindari flash --}}
+        {{-- Terapkan tema sebelum paint agar tidak berkedip --}}
         <script>
             (function () {
                 try {
@@ -17,7 +17,7 @@
                     var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
                     if (dark) document.documentElement.classList.add('dark');
                 } catch (e) {
-                    /* noop */
+                    /* tidak ada operasi */
                 }
             })();
         </script>

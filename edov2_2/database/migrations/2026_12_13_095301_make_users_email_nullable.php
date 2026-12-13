@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Akun boleh mendaftar dengan WhatsApp saja, sehingga `users.email`
-     * tidak wajib. Kredensial login tetap dibaca dari `user_identities`.
+     * Akun boleh mendaftar hanya dengan WhatsApp, sehingga `users.email` tidak
+     * wajib. Kredensial login tetap dibaca dari `user_identities`.
      */
     public function up(): void
     {
@@ -18,7 +18,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

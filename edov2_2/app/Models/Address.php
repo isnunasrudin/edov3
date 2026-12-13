@@ -17,13 +17,13 @@ class Address extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Level wilayah pada fixture `resources/data/alamat.json`.
-     * Komisariat memakai node instansi, bukan wilayah administratif.
+     * Tingkat wilayah pada fixture `resources/data/alamat.json`.
+     * Komisariat memakai node institusi, bukan wilayah administratif.
      */
     public const LEVELS = ['provinsi', 'kabupaten', 'kecamatan', 'desa', 'komisariat'];
 
     /**
-     * Induk wilayah.
+     * Wilayah induk.
      *
      * @return BelongsTo<Address, $this>
      */
@@ -33,7 +33,7 @@ class Address extends Model
     }
 
     /**
-     * Wilayah turunan langsung.
+     * Wilayah anak langsung.
      *
      * @return HasMany<Address, $this>
      */

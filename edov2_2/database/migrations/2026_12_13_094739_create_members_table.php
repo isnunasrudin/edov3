@@ -7,10 +7,11 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
-     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `members`). Profil anggota
-     * terpisah dari akun: `user_id` opsional dan unik bila terisi.
+     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `members`). Profil
+     * anggota terpisah dari akun: `user_id` opsional dan
+     * unik bila ada.
      */
     public function up(): void
     {
@@ -44,7 +45,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

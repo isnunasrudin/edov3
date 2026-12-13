@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class NewPasswordRequest extends FormRequest
 {
     /**
-     * Siapa pun yang memegang token boleh mengganti sandi.
+     * Siapa pun yang memegang token valid boleh mengubah kata sandi.
      */
     public function authorize(): bool
     {
@@ -15,7 +15,7 @@ class NewPasswordRequest extends FormRequest
     }
 
     /**
-     * Aturan validasi penetapan sandi baru.
+     * Aturan validasi pengaturan kata sandi baru.
      *
      * @return array<string, array<int, mixed>>
      */
@@ -29,19 +29,19 @@ class NewPasswordRequest extends FormRequest
     }
 
     /**
-     * Pesan validasi berbahasa Indonesia.
+     * Pesan validasi.
      *
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'token.required' => 'Token reset tidak ditemukan.',
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'password.required' => 'Kata sandi baru wajib diisi.',
-            'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+            'token.required' => 'Reset token not found.',
+            'email.required' => 'Email is required.',
+            'email.email' => 'Invalid email format.',
+            'password.required' => 'New password is required.',
+            'password.min' => 'Password must be at least 8 characters.',
+            'password.confirmed' => 'Password confirmation does not match.',
         ];
     }
 }

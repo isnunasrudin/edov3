@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class PositionTypeFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */
@@ -32,7 +32,7 @@ class PositionTypeFactory extends Factory
     }
 
     /**
-     * Jabatan anggota yang boleh diisi banyak orang dan hanya untuk PR/PK.
+     * Jabatan anggota yang boleh dipegang beberapa orang dan terbatas untuk PR/PK.
      */
     public function memberPosition(): static
     {

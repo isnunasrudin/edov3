@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
-     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `roles`): `code` adalah
-     * role yang dikenal kode aplikasi, bukan nama jabatan.
+     * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `roles`): `code`
+     * adalah kode peran yang dikenali aplikasi, bukan nama jabatan.
      */
     public function up(): void
     {
@@ -24,7 +24,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

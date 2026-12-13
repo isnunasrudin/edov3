@@ -36,14 +36,14 @@ class Member extends Model
     use HasFactory, HasUlids;
 
     /**
-     * Kode jenis kelamin yang dikenal aplikasi beserta labelnya.
+     * Kode gender yang dikenali aplikasi beserta labelnya.
      *
      * @var array<string, string>
      */
     public const GENDERS = ['L' => 'Laki-laki', 'P' => 'Perempuan'];
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */
@@ -59,7 +59,7 @@ class Member extends Model
     }
 
     /**
-     * Akun login yang tertaut, bila sudah ada.
+     * Akun login tertaut, jika ada.
      *
      * @return BelongsTo<User, $this>
      */
@@ -69,7 +69,7 @@ class Member extends Model
     }
 
     /**
-     * Node wilayah tempat tinggal anggota.
+     * Node wilayah tempat anggota tinggal.
      *
      * @return BelongsTo<Address, $this>
      */
@@ -99,7 +99,7 @@ class Member extends Model
     }
 
     /**
-     * Batasi kueri ke anggota yang belum diarsipkan.
+     * Batasi query ke anggota yang tidak diarsipkan.
      */
     public function scopeActive(Builder $query): Builder
     {

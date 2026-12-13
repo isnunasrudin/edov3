@@ -4,7 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Models\Member;
 use App\Models\UserIdentity;
-use App\Support\Kontak;
+use App\Support\Contact;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,12 +23,12 @@ class RegisterRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $identifier = Kontak::normalize((string) $this->input('identifier'));
+        $identifier = Contact::normalize((string) $this->input('identifier'));
 
         $this->merge([
             'provider' => $identifier['provider'] ?? null,
             'subject' => $identifier['subject'] ?? null,
-            'email' => $identifier['provider'] === Kontak::EMAIL ? $identifier['subject'] : null,
+            'email' => $identifier['provider'] === Contact::EMAIL ? $identifier['subject'] : null,
         ]);
     }
 
@@ -47,11 +47,11 @@ class RegisterRequest extends FormRequest
                 'max:254',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     if ($this->input('subject') === null) {
-                        $fail('Masukkan email atau nomor WhatsApp yang valid.');
+                        $fail('Enter a valid email or WhatsApp number.');
                     }
                 },
             ],
-            'provider' => ['required', Rule::in([Kontak::EMAIL, Kontak::WHATSAPP])],
+            'provider' => ['required', Rule::in([Contact::EMAIL, Contact::WHATSAPP])],
             'subject' => [
                 'required',
                 'string',
@@ -66,28 +66,28 @@ class RegisterRequest extends FormRequest
     }
 
     /**
-     * Pesan validasi berbahasa Indonesia.
+     * Pesan validasi.
      *
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'name.required' => 'Nama lengkap wajib diisi.',
-            'name.max' => 'Nama lengkap maksimal 100 karakter.',
-            'identifier.required' => 'Email atau nomor WhatsApp wajib diisi.',
-            'subject.unique' => 'Email atau nomor WhatsApp ini sudah terdaftar.',
-            'email.unique' => 'Email ini sudah terdaftar.',
-            'gender.required' => 'Pilih jenis kelamin.',
-            'gender.in' => 'Jenis kelamin tidak dikenali.',
-            'password.required' => 'Kata sandi wajib diisi.',
-            'password.min' => 'Kata sandi minimal 8 karakter.',
-            'agreement.accepted' => 'Anda harus menyetujui PD & PRT.',
+            'name.required' => 'Full name is required.',
+            'name.max' => 'Full name may not exceed 100 characters.',
+            'identifier.required' => 'Email or WhatsApp number is required.',
+            'subject.unique' => 'This email or WhatsApp number is already registered.',
+            'email.unique' => 'This email is already registered.',
+            'gender.required' => 'Select a gender.',
+            'gender.in' => 'Unknown gender.',
+            'password.required' => 'Password is required.',
+            'password.min' => 'Password must be at least 8 characters.',
+            'agreement.accepted' => 'You must accept the PD & PRT.',
         ];
     }
 
     /**
-     * Identitas hasil normalisasi.
+     * Identitas yang sudah dinormalisasi.
      *
      * @return array{provider: string, subject: string}
      */

@@ -4,12 +4,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Filesystem Disk
+    | Disk Filesystem Bawaan
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the default filesystem disk that should be used
-    | by the framework. The "local" disk, as well as a variety of cloud
-    | based disks are available to your application for file storage.
+    | Di sini Anda dapat menentukan disk filesystem bawaan yang harus dipakai
+    | oleh framework. Disk "local", serta berbagai disk cloud
+    | berbasis cloud tersedia untuk aplikasi Anda untuk penyimpanan berkas.
     |
     */
 
@@ -17,14 +17,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Filesystem Disks
+    | Disk Filesystem
     |--------------------------------------------------------------------------
     |
-    | Below you may configure as many filesystem disks as necessary, and you
-    | may even configure multiple disks for the same driver. Examples for
-    | most supported storage drivers are configured here for reference.
+    | Di bawah Anda dapat mengonfigurasi sebanyak disk filesystem yang perlu, dan Anda
+    | bahkan dapat mengonfigurasi beberapa disk untuk driver yang sama. Contoh untuk
+    | sebagian besar driver penyimpanan yang didukung dikonfigurasi di sini sebagai referensi.
     |
-    | Supported drivers: "local", "ftp", "sftp", "s3"
+    | Driver yang didukung: "local", "ftp", "sftp", "s3"
     |
     */
 
@@ -64,12 +64,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Symbolic Links
+    | Tautan Simbolik
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
+    | Di sini Anda dapat mengonfigurasi tautan simbolik yang akan dibuat saat
+    | perintah Artisan `storage:link` dijalankan. Kunci array harus
+    | lokasi tautan dan nilainya harus menjadi targetnya.
     |
     */
 

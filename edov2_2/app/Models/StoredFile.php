@@ -32,7 +32,7 @@ class StoredFile extends Model
     protected $table = 'files';
 
     /**
-     * Get the attributes that should be cast.
+     * Atribut yang perlu di-cast.
      *
      * @return array<string, string>
      */

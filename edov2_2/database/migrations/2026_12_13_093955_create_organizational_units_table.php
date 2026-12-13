@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
      * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `organizational_units`).
-     * Unit organisasi adalah pimpinan pada prototipe: PP/PW/PC/PCI/PAC/PK/PR.
+     * Di prototipe, unit organisasi adalah badan kepemimpinan: PP/PW/PC/PCI/PAC/PK/PR.
      */
     public function up(): void
     {
@@ -37,7 +37,7 @@ return new class extends Migration
             $table->index(['organization_code', 'address_id'], 'organizational_units_organization_address_idx');
         });
 
-        // Semua FK ditambahkan setelah primary key ada (lihat catatan pada
+        // Semua FK ditambahkan setelah primary key ada (lihat catatan di
         // migrasi `addresses`): `->primary()` pada ULID adalah ALTER terpisah.
         Schema::table('organizational_units', function (Blueprint $table) {
             $table->foreign('address_id')->references('id')->on('addresses')->restrictOnDelete();
@@ -53,7 +53,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

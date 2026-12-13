@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
      * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `user_identities`):
-     * pemetaan akun ke identitas penyedia luar seperti email atau WhatsApp.
+     * memetakan akun ke identitas penyedia eksternal seperti email atau WhatsApp.
      */
     public function up(): void
     {
@@ -27,7 +27,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

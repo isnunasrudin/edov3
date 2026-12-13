@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class MemberContactFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */
@@ -27,7 +27,7 @@ class MemberContactFactory extends Factory
     }
 
     /**
-     * Kontak yang nomornya sudah divalidasi.
+     * Kontak yang nomornya sudah terverifikasi.
      */
     public function verified(): static
     {

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
      * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `files`).
      */
@@ -29,15 +29,15 @@ return new class extends Migration
             $table->unique(['disk', 'storage_key']);
         });
 
-        // Constraint negatif tidak bisa dibuat lewat Blueprint; batasi ke Postgres
-        // karena test berjalan di SQLite.
+        // Constraint negatif tidak bisa dibuat lewat Blueprint; batasi
+        // ke Postgres karena tes berjalan di SQLite.
         if (DB::connection()->getDriverName() === 'pgsql') {
             DB::statement('ALTER TABLE files ADD CONSTRAINT files_size_bytes_check CHECK (size_bytes >= 0)');
         }
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

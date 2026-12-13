@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Support\Kontak;
+use App\Support\Contact;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PasswordResetLinkRequest extends FormRequest
@@ -17,12 +17,12 @@ class PasswordResetLinkRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $identifier = Kontak::normalize((string) $this->input('identifier'));
+        $identifier = Contact::normalize((string) $this->input('identifier'));
 
         $this->merge([
             'provider' => $identifier['provider'] ?? null,
             'subject' => $identifier['subject'] ?? null,
-            'email' => $identifier['provider'] === Kontak::EMAIL ? $identifier['subject'] : null,
+            'email' => $identifier['provider'] === Contact::EMAIL ? $identifier['subject'] : null,
         ]);
     }
 
@@ -40,7 +40,7 @@ class PasswordResetLinkRequest extends FormRequest
                 'max:254',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     if ($this->input('subject') === null) {
-                        $fail('Masukkan email atau nomor WhatsApp yang valid.');
+                        $fail('Enter a valid email or WhatsApp number.');
                     }
                 },
             ],
@@ -49,14 +49,14 @@ class PasswordResetLinkRequest extends FormRequest
     }
 
     /**
-     * Pesan validasi berbahasa Indonesia.
+     * Pesan validasi.
      *
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'identifier.required' => 'Email atau nomor WhatsApp wajib diisi.',
+            'identifier.required' => 'Email or WhatsApp number is required.',
         ];
     }
 }

@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations.
+     * Jalankan migrasi.
      *
      * Definisi mengikuti `DATABASE-SCHEMA.sql` (tabel `member_contacts`):
-     * satu baris per kanal per anggota, nilai ternormalisasi unik antar anggota.
+     * satu baris per kanal per anggota, dengan nilai ternormalisasi unik antar anggota.
      */
     public function up(): void
     {
@@ -33,7 +33,7 @@ return new class extends Migration
     }
 
     /**
-     * Reverse the migrations.
+     * Batalkan migrasi.
      */
     public function down(): void
     {

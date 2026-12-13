@@ -6,12 +6,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Default Cache Store
+    | Store Cache Bawaan
     |--------------------------------------------------------------------------
     |
-    | This option controls the default cache store that will be used by the
-    | framework. This connection is utilized if another isn't explicitly
-    | specified when running a cache operation inside the application.
+    | Opsi ini mengatur store cache bawaan yang akan dipakai
+    | framework. Koneksi ini dipakai jika tidak ada yang
+    | ditentukan saat menjalankan operasi cache di dalam aplikasi.
     |
     */
 
@@ -19,14 +19,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Cache Stores
+    | Store Cache
     |--------------------------------------------------------------------------
     |
-    | Here you may define all of the cache "stores" for your application as
-    | well as their drivers. You may even define multiple stores for the
-    | same cache driver to group types of items stored in your caches.
+    | Di sini Anda dapat menentukan semua "store" cache untuk aplikasi Anda
+    | beserta drivernya. Anda bahkan dapat menentukan beberapa store untuk
+    | driver cache yang sama untuk mengelompokkan jenis item di cache Anda.
     |
-    | Supported drivers: "array", "database", "file", "memcached",
+    | Driver yang didukung: "array", "database", "file", "memcached",
     |                    "redis", "dynamodb", "storage", "octane",
     |                    "session", "failover", "null"
     |
@@ -109,12 +109,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Cache Key Prefix
+    | Prefiks Kunci Cache
     |--------------------------------------------------------------------------
     |
-    | When utilizing the APC, database, memcached, Redis, and DynamoDB cache
-    | stores, there might be other applications using the same cache. For
-    | that reason, you may prefix every cache key to avoid collisions.
+    | Saat memakai cache APC, database, memcached, Redis, dan DynamoDB
+    | store, bisa ada aplikasi lain yang memakai cache yang sama. Untuk
+    | itu, Anda dapat memberi prefiks pada setiap kunci cache agar tidak bentrok.
     |
     */
 
@@ -122,12 +122,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Serializable Classes
+    | Kelas yang Dapat Diserialisasi
     |--------------------------------------------------------------------------
     |
-    | This value determines the classes that can be unserialized from cache
-    | storage. By default, no PHP classes will be unserialized from your
-    | cache to prevent gadget chain attacks if your APP_KEY is leaked.
+    | Nilai ini menentukan kelas yang dapat di-unserialize dari
+    | penyimpanan cache. Secara bawaan, tidak ada kelas PHP yang di-unserialize dari
+    | cache Anda untuk mencegah serangan gadget chain jika APP_KEY bocor.
     |
     */
 

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class OrganizationFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Definisikan state bawaan model.
      *
      * @return array<string, mixed>
      */
@@ -24,9 +24,9 @@ class OrganizationFactory extends Factory
     }
 
     /**
-     * Banom yang dikenal aplikasi.
+     * Badan otonom yang dikenali aplikasi.
      */
-    public function banom(): static
+    public function autonomousBody(): static
     {
         return $this->state(fn (array $attributes): array => [
             'code' => $attributes['code'] ?? 'IPNU',

@@ -28,6 +28,7 @@ const props = defineProps({
     units: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
+    drafts: { type: Array, default: () => [] },
 });
 const serverMode = computed(() => Array.isArray(props.entries));
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
@@ -82,6 +83,21 @@ const arsipOpen = ref(false);
 const arsipError = ref('');
 const drafOpen = ref(false);
 const drafError = ref('');
+const drafHapus = ref(null);
+const formatWaktuDraf = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+function hapusDrafServer() {
+    const target = drafHapus.value;
+    drafHapus.value = null;
+
+    if (!target) return;
+
+    router.delete(`/dashboard/persuratan/draf/${target.id}`, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Draf dihapus.'),
+        onError: () => showToast('Draf tidak dapat dihapus.', 'error'),
+    });
+}
 
 function bukaDrafForm() {
     drafError.value = '';
@@ -293,6 +309,35 @@ function confirmDelete() {
         </template>
     </PageHeader>
 
+    <section v-if="jenis === 'keluar'" v-reveal class="card mt-6 overflow-hidden" aria-label="Draf surat">
+        <div class="border-b border-line px-4 py-4 sm:px-5">
+            <h3 class="text-sm font-bold">Draf belum terbit</h3>
+            <p class="mt-0.5 text-xs text-muted">{{ drafts.length }} draf tersimpan di server untuk pimpinan yang Anda kelola</p>
+        </div>
+        <ul v-if="drafts.length" class="divide-y divide-line">
+            <li v-for="draf in drafts" :key="draf.id" class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div class="min-w-0">
+                    <p class="break-words text-sm font-semibold">{{ draf.subject || 'Tanpa perihal' }}</p>
+                    <p class="mt-1 text-xs text-muted">
+                        {{ draf.unit?.legacy_name ?? '—' }}
+                        <span v-if="draf.index_code?.code"> · Kode {{ draf.index_code.code }}</span>
+                        · {{ draf.is_mine ? 'Draf Anda' : `Draf ${draf.creator_name ?? 'akun lain'}` }}
+                        · Diubah {{ formatWaktuDraf.format(new Date(draf.updated_at)) }}
+                    </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <Link :href="`/dashboard/persuratan/tulis-baru?draft=${draf.id}`" class="btn-primary btn-sm min-h-10">
+                        <i class="ph-light ph-pencil-simple text-base" aria-hidden="true"></i> Lanjutkan
+                    </Link>
+                    <button type="button" class="icon-btn-sm size-10 text-danger hover:bg-danger-soft" :aria-label="`Hapus draf ${draf.subject ?? ''}`" title="Hapus draf" @click="drafHapus = draf">
+                        <i class="ph-light ph-trash text-base" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </li>
+        </ul>
+        <p v-else class="px-4 py-4 text-xs text-muted sm:px-5">Belum ada draf. Gunakan Tulis Surat Baru untuk mulai menulis.</p>
+    </section>
+
     <section v-reveal class="card mt-6 overflow-hidden" aria-label="Arsip surat">
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
             <div>
@@ -448,6 +493,8 @@ function confirmDelete() {
         </div>
     </BaseModal>
     <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" :tulis="formTulis" :pilihan-template="formTulis ? templateTerpilih : null" @close="tutupForm" @saved="onSaved" @write="bukaEditorSurat" />
+    <ConfirmModal :open="!!drafHapus" title="Hapus draf?" :message="`Draf “${drafHapus?.subject ?? 'Tanpa perihal'}” akan dihapus permanen.`"
+        confirm-label="Hapus draf" @close="drafHapus = null" @confirm="hapusDrafServer" />
     <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan ${serverMode ? 'diarsipkan' : 'dihapus dari arsip demo'}.`"
         confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
     <DrafSuratFormModal

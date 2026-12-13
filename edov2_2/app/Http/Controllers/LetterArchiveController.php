@@ -200,6 +200,7 @@ class LetterArchiveController extends Controller
         return Inertia::render('Dashboard/Persuratan', [
             'jenis' => $direction === 'OUTGOING' ? 'keluar' : 'masuk',
             'entries' => $entries,
+            'drafts' => $direction === 'OUTGOING' ? $this->drafts($request) : [],
             'units' => $units,
             'indexCodes' => LetterIndexCode::query()
                 ->where('is_active', true)
@@ -224,6 +225,51 @@ class LetterArchiveController extends Controller
                     'index_code' => $template->indexCode?->only(['id', 'code', 'name']),
                 ]),
         ]);
+    }
+
+    /**
+     * Draf milik akun pada unit yang boleh dikelola.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function drafts(Request $request): Collection
+    {
+        $access = app(Access::class);
+        $user = $request->user();
+
+        $unitIds = $access->units($user)
+            ->filter(fn (array $row): bool => in_array('letter.manage', $row['capabilities'], true))
+            ->map(fn (array $row): string => $row['unit']->getKey())
+            ->values();
+
+        if ($access->isAdmin($user)) {
+            $active = $request->session()->get('active_organizational_unit_id');
+
+            if (is_string($active) && $active !== '') {
+                $unitIds = collect([$active]);
+            }
+        }
+
+        if ($unitIds->isEmpty()) {
+            return collect();
+        }
+
+        return Letter::query()
+            ->drafts()
+            ->whereIn('draft_organizational_unit_id', $unitIds)
+            ->with(['draftUnit:id,legacy_name', 'indexCode:id,code,name', 'creator:id,name'])
+            ->orderByDesc('updated_at')
+            ->limit(20)
+            ->get()
+            ->map(fn (Letter $letter): array => [
+                'id' => $letter->getKey(),
+                'subject' => $letter->subject,
+                'unit' => $letter->draftUnit?->only(['id', 'legacy_name']),
+                'index_code' => $letter->indexCode?->only(['code', 'name']),
+                'creator_name' => $letter->creator?->name,
+                'is_mine' => (int) $letter->created_by_user_id === (int) $user->getKey(),
+                'updated_at' => $letter->updated_at?->toIso8601String(),
+            ]);
     }
 
     /**

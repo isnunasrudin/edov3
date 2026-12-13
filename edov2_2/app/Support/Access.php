@@ -99,6 +99,25 @@ final class Access
      */
     public function units(User $user): Collection
     {
+        $levelOrder = array_flip(OrganizationalUnit::LEVELS);
+
+        if ($this->isAdmin($user)) {
+            return OrganizationalUnit::query()
+                ->active()
+                ->orderBy('legacy_name')
+                ->get()
+                ->sortBy(fn (OrganizationalUnit $unit): array => [
+                    $levelOrder[$unit->level] ?? PHP_INT_MAX,
+                    (string) $unit->legacy_name,
+                ])
+                ->values()
+                ->map(fn (OrganizationalUnit $unit): array => [
+                    'unit' => $unit,
+                    'roles' => ['admin_aplikasi'],
+                    'capabilities' => array_values((array) config('access.capabilities', [])),
+                ]);
+        }
+
         $unitIds = OrganizationalUnitUser::query()
             ->where('user_id', $user->getKey())
             ->pluck('organizational_unit_id')

@@ -15,10 +15,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('position_types', function (Blueprint $table) {
+        $isPostgres = DB::connection()->getDriverName() === 'pgsql';
+
+        Schema::create('position_types', function (Blueprint $table) use ($isPostgres) {
             $table->ulid('id')->primary();
             $table->foreignUlid('role_id')->nullable();
-            $table->text('organization_code')->collation('C');
+            $isPostgres
+                ? $table->text('organization_code')->collation('C')
+                : $table->text('organization_code');
             $table->text('code');
             $table->text('name');
             $table->text('category');

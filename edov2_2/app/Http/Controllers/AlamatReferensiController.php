@@ -39,7 +39,7 @@ class AlamatReferensiController extends Controller
         }
 
         $parentId = $input['parentId'] ?? null;
-        abort_if($parentId !== null && !isset($byId[$parentId]), 404);
+        abort_if($parentId !== null && ! isset($byId[$parentId]), 404);
 
         return response()->json([
             'data' => array_values(array_filter($byId, fn (array $row): bool => $row['parentId'] === $parentId)),
@@ -62,7 +62,7 @@ class AlamatReferensiController extends Controller
             }
 
             $matches[] = $id;
-            for ($node = $row; $node !== null && !isset($paths[$node['id']]); $node = $byId[$node['parentId'] ?? ''] ?? null) {
+            for ($node = $row; $node !== null && ! isset($paths[$node['id']]); $node = $byId[$node['parentId'] ?? ''] ?? null) {
                 $paths[$node['id']] = $node;
             }
         }

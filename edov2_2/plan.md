@@ -31,6 +31,19 @@ Acuan skema: [DATABASE-DESIGN.md](DATABASE-DESIGN.md) dan [DBML per domain](data
 - [ ] Nilai `level` unit belum dibatasi constraint; hanya konstanta `OrganizationalUnit::LEVELS`.
 - [ ] Kanal resmi baru terisi untuk 2 unit PC karena sumbernya literal `SEED_CONTACTS` di store frontend; unit lain `{}`.
 
+**Sprint 2a — akun ber-ULID, anggota, kontak, identitas (selesai 13 Des 2026)**
+
+- [x] `users.ulid`: kolom char(26) unik, backfill akun lama sebelum `NOT NULL`, dibuat otomatis lewat hook `creating` pada model `User`; PK bigint tidak diubah.
+- [x] Migrasi `members` (ULID; `user_id` unik nullable → `users` RESTRICT; FK alamat & foto), `member_contacts` (ULID; unik `(member_id, channel)` dan `(channel, normalized_value)`), `user_identities` (ULID; unik `(provider, subject)`), `contact_verifications` (ULID; `token_hash`, `attempt_count`, `expires_at`, `consumed_at`; hanya `created_at`).
+- [x] Model `Member` (cast tanggal, relasi user/address/photo/contacts, scope `active`, konstanta gender), `MemberContact` (kanal email/telepon/WhatsApp), `UserIdentity` (provider email/WhatsApp), `ContactVerification` (`isPending()`, scope `pending()`, batas 5 percobaan), plus factory dengan state `forUser`/`verified`/`expired`.
+- [x] `MemberSeeder`: 16 anggota dari `seedAnggota`, alamat dipetakan ke `addresses.code`, biodata default mengikuti store prototipe (Trenggalek, RT 01, RW 02, belum menikah).
+- [x] `DatabaseSeeder` tidak lagi memakai `WithoutModelEvents` karena mematikan hook ULID; urutan seed mengikuti FK.
+- [x] Constraint diuji: `user_id` ganda, kanal ganda per anggota, nilai kanal ganda antar anggota, identitas ganda, FK restrict kontak → anggota dan anggota → akun.
+- [x] Migrasi tetap jalan di SQLite (collation `C` dijaga khusus Postgres); siklus rollback → migrate → seed pulih dengan 1 akun / 16 anggota / 23 unit / 18 jenis jabatan.
+- [ ] Auth manual belum ada: controller, request, throttle, sesi, reset, dan verifikasi kontak belum dibuat (Sprint 2b).
+- [ ] `member_contacts` dan `user_identities` masih kosong; terisi saat alur verifikasi kontak dibangun.
+- [ ] NIK (`national_id_ciphertext`/`national_id_lookup_hash`) belum diisi: butuh keputusan enkripsi dan normalisasi sebelum dipakai.
+
 - [ ] Pertahankan akun dan sesi yang sudah ada. Tambahkan ULID akun, lalu siapkan tabel `files` sebelum tabel organisasi atau anggota yang merujuk berkas.
 - [ ] Bangun referensi wilayah dan organisasi, pimpinan, periode, profil anggota, jenis jabatan, dan keanggotaan.
 - [ ] Hubungkan role ke jenis jabatan dan penugasan langsung per pimpinan melalui `organizational_unit_users`. Satu akun dapat memegang beberapa role di pimpinan yang sama. Tetapkan kemampuan role dan Admin Aplikasi di konfigurasi serta kode aplikasi.

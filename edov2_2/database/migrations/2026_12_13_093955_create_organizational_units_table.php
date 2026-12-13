@@ -15,11 +15,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('organizational_units', function (Blueprint $table) {
+        $isPostgres = DB::connection()->getDriverName() === 'pgsql';
+
+        Schema::create('organizational_units', function (Blueprint $table) use ($isPostgres) {
             $table->ulid('id')->primary();
             $table->foreignUlid('address_id')->nullable();
             $table->foreignUlid('parent_id')->nullable();
-            $table->text('organization_code')->collation('C');
+            $isPostgres
+                ? $table->text('organization_code')->collation('C')
+                : $table->text('organization_code');
             $table->text('level');
             $table->text('legacy_name')->nullable();
             $table->text('secretariat_address')->nullable();

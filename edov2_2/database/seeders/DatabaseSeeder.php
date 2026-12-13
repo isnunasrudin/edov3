@@ -3,15 +3,15 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database.
+     *
+     * Tidak memakai `WithoutModelEvents`: hook `creating` pada model User
+     * menghasilkan ULID akun, sehingga event model harus tetap aktif.
      */
     public function run(): void
     {
@@ -21,12 +21,13 @@ class DatabaseSeeder extends Seeder
         );
 
         // Urutan mengikuti FK: organisasi dan wilayah sebelum unit, unit sebelum
-        // jenis jabatan yang merujuk organisasi.
+        // jenis jabatan yang merujuk organisasi, anggota setelah wilayah.
         $this->call([
             OrganizationSeeder::class,
             AddressSeeder::class,
             OrganizationalUnitSeeder::class,
             PositionTypeSeeder::class,
+            MemberSeeder::class,
         ]);
     }
 }

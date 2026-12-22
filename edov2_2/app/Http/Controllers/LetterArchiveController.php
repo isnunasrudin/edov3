@@ -10,6 +10,7 @@ use App\Models\LetterTemplate;
 use App\Models\OrganizationalUnit;
 use App\Models\RegisteredLetterNumber;
 use App\Support\Access;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -155,9 +156,7 @@ class LetterArchiveController extends Controller
                 'letter.parties:id,letter_id,party_role,name_snapshot,organizational_unit_id',
                 'letter.attachments.file:id,original_name',
                 'organizationalUnit:id,legacy_name,level',
-            ])
-            ->orderByDesc('sent_or_received_date')
-            ->orderByDesc('id');
+            ]);
 
         if ($direction !== null) {
             $query->where('direction', $direction);
@@ -172,8 +171,10 @@ class LetterArchiveController extends Controller
         }
 
         $statusFilter = trim((string) $request->query('status', ''));
-        if ($statusFilter !== '') {
-            $query->where('status', $statusFilter);
+        if ($statusFilter === 'DRAFT') {
+            $query->whereRaw('1 = 0');
+        } elseif ($statusFilter !== '') {
+            $query->where('status', $statusFilter === 'Selesai' ? 'ISSUED' : $statusFilter);
         }
 
         $kodeFilter = trim((string) $request->query('kode', ''));
@@ -181,7 +182,82 @@ class LetterArchiveController extends Controller
             $query->whereHas('letter.indexCode', fn ($code) => $code->where('code', $kodeFilter));
         }
 
-        $entries = $query->paginate(8)->withQueryString()->through(fn (LetterArchiveEntry $entry): array => [
+        if ($direction === 'OUTGOING' && in_array($statusFilter, ['', 'DRAFT'], true)) {
+            $drafts = $this->draftQuery($request);
+
+            if ($q !== '') {
+                $drafts->where(fn (Builder $letter) => $letter
+                    ->where('subject', 'ilike', '%'.$q.'%')
+                    ->orWhereHas('draftUnit', fn (Builder $unit) => $unit->where('legacy_name', 'ilike', '%'.$q.'%')));
+            }
+
+            if ($kodeFilter !== '') {
+                $drafts->whereHas('indexCode', fn (Builder $code) => $code->where('code', $kodeFilter));
+            }
+
+            // Page the visible archive entries and editable drafts together before loading their details.
+            $keys = (clone $query)->selectRaw('id, 0 AS is_draft, COALESCE(sent_or_received_date, created_at) AS listed_at')->toBase()
+                ->unionAll((clone $drafts)->selectRaw('id, 1 AS is_draft, updated_at AS listed_at')->toBase());
+            $entries = DB::query()->fromSub($keys, 'outgoing_items')
+                ->orderByDesc('listed_at')->orderByDesc('id')->orderByDesc('is_draft')
+                ->paginate(8)->withQueryString();
+            $archiveRows = $query->whereKey($entries->getCollection()->filter(fn ($row) => ! $row->is_draft)->pluck('id')->all())->get()->keyBy('id');
+            $draftRows = $drafts->whereKey($entries->getCollection()->filter(fn ($row) => $row->is_draft)->pluck('id')->all())
+                ->with(['draftUnit:id,legacy_name', 'indexCode:id,code,name', 'creator:id,name'])->get()->keyBy('id');
+
+            $entries->setCollection($entries->getCollection()->map(function ($row) use ($archiveRows, $draftRows, $request): ?array {
+                if ($row->is_draft) {
+                    $draft = $draftRows->get($row->id);
+
+                    return $draft ? $this->draftRow($draft, $request) : null;
+                }
+
+                $entry = $archiveRows->get($row->id);
+
+                return $entry ? $this->archiveRow($entry) : null;
+            })->filter()->values());
+        } else {
+            $entries = $query->orderByDesc('sent_or_received_date')->orderByDesc('id')
+                ->paginate(8)->withQueryString()->through($this->archiveRow(...));
+        }
+
+        return Inertia::render('Dashboard/Persuratan', [
+            'jenis' => $direction === 'OUTGOING' ? 'keluar' : 'masuk',
+            'entries' => $entries,
+            'filters' => [
+                'q' => $q,
+                'status' => $statusFilter,
+                'kode' => $kodeFilter,
+            ],
+            'units' => $units,
+            'indexCodes' => LetterIndexCode::query()
+                ->where('is_active', true)
+                ->orderBy('scope')
+                ->orderBy('code')
+                ->get(['id', 'scope', 'code', 'name']),
+            'templates' => LetterTemplate::query()
+                ->active()
+                ->where(function ($query) use ($request): void {
+                    $query->where('scope', 'ADMIN')
+                        ->orWhere(function ($private) use ($request): void {
+                            $private->where('scope', 'PRIVATE')->where('owner_user_id', $request->user()->getKey());
+                        });
+                })
+                ->with('indexCode:id,code,name,scope,category')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (LetterTemplate $template): array => [
+                    'id' => $template->getKey(),
+                    'name' => $template->name,
+                    'scope' => $template->scope,
+                    'index_code' => $template->indexCode?->only(['id', 'code', 'name']),
+                ]),
+        ]);
+    }
+
+    private function archiveRow(LetterArchiveEntry $entry): array
+    {
+        return [
             'id' => $entry->getKey(),
             'direction' => $entry->direction,
             'status' => $entry->status,
@@ -212,49 +288,11 @@ class LetterArchiveController extends Controller
                 'recipient_name' => $entry->letter?->parties
                     ->firstWhere('party_role', 'RECIPIENT')?->name_snapshot,
             ],
-        ]);
-
-        return Inertia::render('Dashboard/Persuratan', [
-            'jenis' => $direction === 'OUTGOING' ? 'keluar' : 'masuk',
-            'entries' => $entries,
-            'filters' => [
-                'q' => $q,
-                'status' => $statusFilter,
-                'kode' => $kodeFilter,
-            ],
-            'drafts' => $direction === 'OUTGOING' ? $this->drafts($request) : [],
-            'units' => $units,
-            'indexCodes' => LetterIndexCode::query()
-                ->where('is_active', true)
-                ->orderBy('scope')
-                ->orderBy('code')
-                ->get(['id', 'scope', 'code', 'name']),
-            'templates' => LetterTemplate::query()
-                ->active()
-                ->where(function ($query) use ($request): void {
-                    $query->where('scope', 'ADMIN')
-                        ->orWhere(function ($private) use ($request): void {
-                            $private->where('scope', 'PRIVATE')->where('owner_user_id', $request->user()->getKey());
-                        });
-                })
-                ->with('indexCode:id,code,name,scope,category')
-                ->orderBy('name')
-                ->get()
-                ->map(fn (LetterTemplate $template): array => [
-                    'id' => $template->getKey(),
-                    'name' => $template->name,
-                    'scope' => $template->scope,
-                    'index_code' => $template->indexCode?->only(['id', 'code', 'name']),
-                ]),
-        ]);
+        ];
     }
 
-    /**
-     * Draf milik akun pada unit yang boleh dikelola.
-     *
-     * @return Collection<int, array<string, mixed>>
-     */
-    private function drafts(Request $request): Collection
+    /** @return Builder<Letter> */
+    private function draftQuery(Request $request): Builder
     {
         $access = app(Access::class);
         $user = $request->user();
@@ -272,26 +310,26 @@ class LetterArchiveController extends Controller
             }
         }
 
-        if ($unitIds->isEmpty()) {
-            return collect();
-        }
+        return Letter::query()->drafts()->whereIn('draft_organizational_unit_id', $unitIds);
+    }
 
-        return Letter::query()
-            ->drafts()
-            ->whereIn('draft_organizational_unit_id', $unitIds)
-            ->with(['draftUnit:id,legacy_name', 'indexCode:id,code,name', 'creator:id,name'])
-            ->orderByDesc('updated_at')
-            ->limit(20)
-            ->get()
-            ->map(fn (Letter $letter): array => [
-                'id' => $letter->getKey(),
+    private function draftRow(Letter $letter, Request $request): array
+    {
+        return [
+            'id' => $letter->getKey(),
+            'direction' => 'OUTGOING',
+            'status' => 'DRAFT',
+            'date' => null,
+            'unit' => ['name' => $letter->draftUnit?->legacy_name],
+            'letter' => [
                 'subject' => $letter->subject,
-                'unit' => $letter->draftUnit?->only(['id', 'legacy_name']),
+                'letter_date' => $letter->letter_date?->toDateString(),
                 'index_code' => $letter->indexCode?->only(['code', 'name']),
-                'creator_name' => $letter->creator?->name,
-                'is_mine' => (int) $letter->created_by_user_id === (int) $user->getKey(),
-                'updated_at' => $letter->updated_at?->toIso8601String(),
-            ]);
+            ],
+            'creator_name' => $letter->creator?->name,
+            'is_mine' => (int) $letter->created_by_user_id === (int) $request->user()->getKey(),
+            'updated_at' => $letter->updated_at?->toIso8601String(),
+        ];
     }
 
     /**

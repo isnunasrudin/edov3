@@ -6,6 +6,7 @@ const props = defineProps({
     open: { type: Boolean, default: false },
     indexCodes: { type: Array, default: () => [] },
     canManageAdmin: { type: Boolean, default: false },
+    initialScope: { type: String, default: 'PRIVATE' },
     error: { type: String, default: '' },
 });
 
@@ -16,7 +17,7 @@ const form = reactive({ name: '', scope: 'PRIVATE', index_code_id: '' });
 watch(() => props.open, (open) => {
     if (!open) return;
     form.name = '';
-    form.scope = props.canManageAdmin ? 'ADMIN' : 'PRIVATE';
+    form.scope = props.canManageAdmin && props.initialScope === 'ADMIN' ? 'ADMIN' : 'PRIVATE';
     form.index_code_id = props.indexCodes[0]?.id ?? '';
 });
 

@@ -28,8 +28,7 @@ const tabs = [
 const totalAdmin = computed(() => props.templates.filter((template) => template.scope === 'ADMIN').length);
 const totalPrivate = computed(() => props.templates.filter((template) => template.scope === 'PRIVATE').length);
 
-function bukaForm(jenis) {
-    jenisAktif.value = jenis;
+function bukaForm() {
     modalError.value = '';
     modalOpen.value = true;
 }
@@ -40,6 +39,7 @@ function simpan(payload) {
     router.post('/dashboard/persuratan/template-surat', payload, {
         preserveScroll: true,
         onSuccess: () => {
+            jenisAktif.value = payload.scope === 'ADMIN' ? 'admin' : 'saya';
             modalOpen.value = false;
             showToast('Template disimpan.');
         },
@@ -58,11 +58,8 @@ function simpan(payload) {
             <Link :href="TEMPLATE_SURAT_PUBLIK_PATH" class="btn-secondary btn-sm min-h-11">
                 <i class="ph-light ph-globe text-base" aria-hidden="true"></i> Katalog Publik
             </Link>
-            <button v-if="canManageAdmin" type="button" class="btn-primary btn-sm min-h-11" @click="bukaForm('admin')">
-                <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Buat Template Admin
-            </button>
-            <button type="button" class="btn-secondary btn-sm min-h-11" @click="bukaForm('saya')">
-                <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Buat Template Saya
+            <button type="button" class="btn-primary btn-sm min-h-11" @click="bukaForm">
+                <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Buat Template
             </button>
         </template>
     </PageHeader>
@@ -85,6 +82,7 @@ function simpan(payload) {
         :open="modalOpen"
         :index-codes="indexCodes"
         :can-manage-admin="canManageAdmin"
+        :initial-scope="jenisAktif === 'admin' ? 'ADMIN' : 'PRIVATE'"
         :error="modalError"
         @close="modalOpen = false"
         @submit="simpan"

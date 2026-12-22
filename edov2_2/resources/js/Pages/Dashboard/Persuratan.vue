@@ -29,10 +29,13 @@ const props = defineProps({
     units: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
-    drafts: { type: Array, default: () => [] },
 });
 const serverMode = computed(() => props.entries !== null && typeof props.entries === 'object' && !Array.isArray(props.entries));
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
+const judulDaftar = computed(() => props.jenis === 'keluar' ? 'Daftar surat keluar' : 'Arsip surat masuk');
+const pilihanStatus = computed(() => serverMode.value
+    ? (props.jenis === 'keluar' ? [{ value: 'DRAFT', label: 'Draf' }, { value: 'ISSUED', label: 'Selesai' }] : [{ value: 'ISSUED', label: 'Selesai' }])
+    : STATUS_SURAT.map((item) => ({ value: item, label: item })));
 const page = usePage();
 const query = ref(props.filters.q || readQuery(page.url));
 const status = ref(props.filters.status ?? '');
@@ -40,8 +43,7 @@ const kode = ref(props.filters.kode ?? '');
 let filterTimer = null;
 
 function visitFilter(pageNumber = 1) {
-    router.get('/dashboard/persuratan', {
-        jenis: props.jenis === 'keluar' ? 'keluar' : undefined,
+    router.get(jenisArsip.value.href, {
         q: query.value || undefined,
         status: status.value || undefined,
         kode: kode.value || undefined,
@@ -52,15 +54,18 @@ function visitFilter(pageNumber = 1) {
 watch(query, () => {
     if (!serverMode.value) return;
     clearTimeout(filterTimer);
-    filterTimer = setTimeout(() => visitFilter(1), 300);
+    if (query.value !== props.filters.q) filterTimer = setTimeout(() => visitFilter(1), 300);
 });
 
 watch([status, kode], () => {
-    if (serverMode.value) visitFilter(1);
+    if (serverMode.value && (status.value !== props.filters.status || kode.value !== props.filters.kode)) visitFilter(1);
 });
 
-watch(() => props.jenis, () => {
-    if (serverMode.value) visitFilter(1);
+watch(() => props.filters, (filters) => {
+    if (!serverMode.value) return;
+    query.value = filters.q ?? '';
+    status.value = filters.status ?? '';
+    kode.value = filters.kode ?? '';
 });
 const currentPage = ref(1);
 const pageSize = 8;
@@ -108,6 +113,7 @@ const selectedSurat = ref(null);
 const arsipOpen = ref(false);
 const arsipError = ref('');
 const drafOpen = ref(false);
+const templateDrafAwal = ref('');
 const drafError = ref('');
 const drafHapus = ref(null);
 const formatWaktuDraf = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
@@ -125,7 +131,8 @@ function hapusDrafServer() {
     });
 }
 
-function bukaDrafForm() {
+function bukaDrafForm(templateId = '') {
+    templateDrafAwal.value = templateId;
     drafError.value = '';
     drafOpen.value = true;
 }
@@ -134,7 +141,7 @@ function simpanDraf(payload) {
     drafError.value = '';
     router.post('/dashboard/persuratan/draf', payload, {
         onError: (errors) => {
-            drafError.value = errors.organizational_unit_id ?? errors.index_code_id
+            drafError.value = errors.organizational_unit_id ?? errors.template_id ?? errors.index_code_id
                 ?? errors.subject ?? errors.letter_date ?? 'Draf gagal dibuat.';
         },
     });
@@ -162,6 +169,7 @@ function simpanArsip(payload) {
 }
 
 const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
+    const isDraft = entry.status === 'DRAFT';
     const counterpart = entry.direction === 'INCOMING'
         ? (entry.letter.sender_name ?? '—')
         : (entry.letter.recipient_name ?? '—');
@@ -171,14 +179,17 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
         id: entry.id,
         jenis: entry.direction === 'OUTGOING' ? 'keluar' : 'masuk',
         nomor: entry.letter.number ?? '—',
-        perihal: entry.letter.subject ?? '—',
+        perihal: entry.letter.subject || (isDraft ? 'Tanpa perihal' : '—'),
         tanggalSurat: entry.letter.letter_date ?? '',
         tanggalArsip: entry.date ?? '',
-        status: 'Selesai',
+        status: isDraft ? 'Draf' : 'Selesai',
+        isDraft,
+        draftOwner: entry.is_mine ? 'Draf Anda' : `Draf ${entry.creator_name ?? 'akun lain'}`,
+        updatedAt: entry.updated_at ?? null,
         kop: '',
         keterangan: '',
         berkas: entry.berkas ? { name: entry.berkas.name, url: entry.berkas.url } : null,
-        indeks: entry.letter.index_code ?? null,
+        indeks: entry.letter.index_code ? { kode: entry.letter.index_code.code, nama: entry.letter.index_code.name } : null,
         klasifikasi: entry.letter.index_code?.code ?? '',
         pengirim: entry.direction === 'INCOMING'
             ? { jenis: 'manual', nama: counterpart }
@@ -194,7 +205,10 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
 const arsip = computed(() => serverMode.value
     ? serverRows.value.filter((row) => row.jenis === props.jenis)
     : persuratan.arsip.filter((row) => row.jenis === props.jenis));
-const pilihanKode = computed(() => [...new Set(arsip.value.map(kodeArsipSurat).filter(Boolean))].sort());
+const pilihanKode = computed(() => [...new Set([
+    ...(serverMode.value ? [...props.indexCodes.map((item) => item.code), props.filters.kode] : []),
+    ...arsip.value.map(kodeArsipSurat),
+].filter(Boolean))].sort());
 const filtered = computed(() => (serverMode.value ? arsip.value : arsip.value
     .filter((row) => (!status.value || row.status === status.value) && (!kode.value || kodeArsipSurat(row) === kode.value))
     .filter((row) => persuratan.cocokArsip(row, query.value))
@@ -203,7 +217,7 @@ const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageS
 const offset = computed(() => (currentPage.value - 1) * pageSize);
 const rows = computed(() => (serverMode.value ? filtered.value : filtered.value.slice(offset.value, offset.value + pageSize)));
 
-watch(() => page.url, (url) => { query.value = readQuery(url); });
+watch(() => page.url, (url) => { if (!serverMode.value) query.value = readQuery(url); });
 watch([query, status, kode, () => props.jenis], () => { currentPage.value = 1; });
 watch(pilihanKode, (list) => { if (kode.value && !list.includes(kode.value)) kode.value = ''; });
 watch(pages, (count) => { currentPage.value = Math.min(currentPage.value, count); });
@@ -242,8 +256,8 @@ function exportSurat() {
         surat.nomor, kodeArsipSurat(surat), surat.perihal, persuratan.namaPihak(surat.pengirim), persuratan.namaPihak(surat.penerima),
         surat.tanggalSurat, surat.tanggalArsip, surat.status, surat.kop, surat.keterangan,
     ].map((value) => /^\s*[=+\-@]/.test(value) ? `'${value}` : value));
-    downloadCSV(`arsip-surat-${props.jenis}.csv`, [headings, ...data]);
-    showToast('Arsip surat diekspor sebagai CSV.');
+    downloadCSV(`surat-${props.jenis}.csv`, [headings, ...data]);
+    showToast('Daftar surat diekspor sebagai CSV.');
 }
 
 function unduhSurat(surat) {
@@ -269,6 +283,12 @@ function bukaForm(surat = null, tulis = false) {
 
 watch(() => props.jenis === 'keluar' ? readQuery(page.url, 'template') : '', (id) => {
     if (!id) return;
+    if (serverMode.value) {
+        if (props.templates.some((template) => template.id === id)) bukaDrafForm(id);
+        else showToast('Template tidak tersedia untuk akun ini.', 'error');
+        return;
+    }
+
     const sumber = [...templateSurat.daftar('saya'), ...templateSurat.daftar('admin')].find((row) => row.id === id);
     if (sumber) pilihSumberSurat(sumber);
     else showToast('Template tidak tersedia untuk akun ini.', 'error');
@@ -325,7 +345,7 @@ function confirmDelete() {
         :icon="jenisArsip.icon"
     >
         <template #actions>
-            <button v-if="serverMode && jenis === 'keluar'" type="button" class="btn-secondary min-h-11" @click="bukaDrafForm">
+            <button v-if="serverMode && jenis === 'keluar'" type="button" class="btn-secondary min-h-11" @click="bukaDrafForm()">
                 <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Tulis Surat Baru
             </button>
             <button type="button" class="btn-primary group min-h-11" @click="serverMode ? bukaArsipForm() : (jenis === 'keluar' ? bukaPilihanSurat() : bukaForm())">
@@ -335,40 +355,11 @@ function confirmDelete() {
         </template>
     </PageHeader>
 
-    <section v-if="jenis === 'keluar'" v-reveal class="card mt-6 overflow-hidden" aria-label="Draf surat">
-        <div class="border-b border-line px-4 py-4 sm:px-5">
-            <h3 class="text-sm font-bold">Draf belum terbit</h3>
-            <p class="mt-0.5 text-xs text-muted">{{ drafts.length }} draf tersimpan di server untuk pimpinan yang Anda kelola</p>
-        </div>
-        <ul v-if="drafts.length" class="divide-y divide-line">
-            <li v-for="draf in drafts" :key="draf.id" class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div class="min-w-0">
-                    <p class="break-words text-sm font-semibold">{{ draf.subject || 'Tanpa perihal' }}</p>
-                    <p class="mt-1 text-xs text-muted">
-                        {{ draf.unit?.legacy_name ?? '—' }}
-                        <span v-if="draf.index_code?.code"> · Kode {{ draf.index_code.code }}</span>
-                        · {{ draf.is_mine ? 'Draf Anda' : `Draf ${draf.creator_name ?? 'akun lain'}` }}
-                        · Diubah {{ formatWaktuDraf.format(new Date(draf.updated_at)) }}
-                    </p>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                    <Link :href="`/dashboard/persuratan/tulis-baru?draft=${draf.id}`" class="btn-primary btn-sm min-h-10">
-                        <i class="ph-light ph-pencil-simple text-base" aria-hidden="true"></i> Lanjutkan
-                    </Link>
-                    <button type="button" class="icon-btn-sm size-10 text-danger hover:bg-danger-soft" :aria-label="`Hapus draf ${draf.subject ?? ''}`" title="Hapus draf" @click="drafHapus = draf">
-                        <i class="ph-light ph-trash text-base" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </li>
-        </ul>
-        <p v-else class="px-4 py-4 text-xs text-muted sm:px-5">Belum ada draf. Gunakan Tulis Surat Baru untuk mulai menulis.</p>
-    </section>
-
-    <section v-reveal class="card mt-6 overflow-hidden" aria-label="Arsip surat">
+    <section v-reveal class="card mt-6 overflow-hidden" :aria-label="judulDaftar">
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-4 py-4 sm:px-5">
             <div>
-                <h3 class="text-sm font-bold">Arsip {{ jenisArsip.label.toLowerCase() }}</h3>
-                <p class="mt-0.5 text-xs text-muted">{{ arsip.length }} surat tercatat{{ serverMode ? '' : ' di sesi demo' }}</p>
+                <h2 class="text-sm font-bold">{{ judulDaftar }}</h2>
+                <p class="mt-0.5 text-xs text-muted">{{ serverMode ? entries.total : arsip.length }} surat{{ serverMode ? '' : ' di sesi demo' }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <template v-if="!serverMode">
@@ -384,7 +375,7 @@ function confirmDelete() {
 
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
             <div class="relative w-full sm:max-w-xs">
-                <label for="filter-surat-q" class="sr-only">Cari arsip surat</label>
+                <label for="filter-surat-q" class="sr-only">Cari surat</label>
                 <i class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted" aria-hidden="true"></i>
                 <input id="filter-surat-q" v-model="query" type="search" class="input pl-9" placeholder="Cari nomor, perihal, atau pihak…" autocomplete="off" />
             </div>
@@ -393,10 +384,10 @@ function confirmDelete() {
                 <option value="">Semua kode</option>
                 <option v-for="value in pilihanKode" :key="value" :value="value">{{ value }}</option>
             </select>
-            <label for="filter-surat-status" class="sr-only">Filter status arsip</label>
+            <label for="filter-surat-status" class="sr-only">Filter status surat</label>
             <select id="filter-surat-status" v-model="status" class="select w-full sm:w-36">
                 <option value="">Semua status</option>
-                <option v-for="item in STATUS_SURAT" :key="item" :value="item">{{ item }}</option>
+                <option v-for="item in pilihanStatus" :key="item.value" :value="item.value">{{ item.label }}</option>
             </select>
             <button type="button" class="btn-ghost btn-sm min-h-10 sm:ml-auto" @click="resetFilters">
                 <i class="ph-light ph-arrow-counter-clockwise text-base" aria-hidden="true"></i> Reset
@@ -405,7 +396,7 @@ function confirmDelete() {
 
         <div v-if="rows.length" class="overflow-x-auto" role="region" :aria-label="`Tabel ${jenisArsip.label}`" tabindex="0">
             <table class="tbl w-full min-w-[940px]">
-                <caption class="sr-only">Arsip {{ jenisArsip.label }}</caption>
+                <caption class="sr-only">{{ judulDaftar }}</caption>
                 <thead class="bg-elevated/70">
                     <tr>
                         <th scope="col" class="th">Nomor &amp; kode</th>
@@ -418,24 +409,33 @@ function confirmDelete() {
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
-                    <tr v-for="surat in rows" :key="surat.id" class="hover:bg-elevated/60">
+                    <tr v-for="surat in rows" :key="`${surat.isDraft ? 'draf' : 'arsip'}-${surat.id}`" class="hover:bg-elevated/60">
                         <td class="td max-w-56">
                             <p class="break-all font-mono text-xs font-semibold">{{ surat.nomor }}</p>
                             <span v-if="kodeArsipSurat(surat)" class="badge mt-1 whitespace-normal bg-elevated text-muted">{{ labelKodeSurat(surat) }}</span>
                         </td>
                         <td class="td max-w-60">
-                            <button type="button" class="min-h-9 cursor-pointer break-words text-left text-sm font-semibold hover:text-brand hover:underline" @click="selectedSurat = surat">{{ surat.perihal }}</button>
+                            <span v-if="surat.isDraft" class="break-words text-sm font-semibold">{{ surat.perihal }}</span>
+                            <button v-else type="button" class="min-h-9 cursor-pointer break-words text-left text-sm font-semibold hover:text-brand hover:underline" @click="selectedSurat = surat">{{ surat.perihal }}</button>
+                            <p v-if="surat.isDraft" class="mt-1 text-xs text-muted">{{ surat.draftOwner }}</p>
                         </td>
                         <td v-for="pihak in ['pengirim', 'penerima']" :key="pihak" class="td max-w-48">
                             <p :title="persuratan.namaPihak(surat[pihak])" class="line-clamp-3 break-words text-xs text-muted">{{ persuratan.namaPihak(surat[pihak]) }}</p>
                         </td>
                         <td class="td whitespace-nowrap">
-                            <span class="text-xs font-medium">{{ formatDate(surat.tanggalArsip) }}</span>
-                            <p v-if="surat.tanggalSurat" class="mt-1 text-[11px] text-muted">Surat: {{ formatDate(surat.tanggalSurat) }}</p>
+                            <span class="text-xs font-medium">{{ surat.tanggalArsip ? formatDate(surat.tanggalArsip) : '—' }}</span>
+                            <p v-if="surat.updatedAt" class="mt-1 text-[11px] text-muted">Diubah: {{ formatWaktuDraf.format(new Date(surat.updatedAt)) }}</p>
+                            <p v-else-if="surat.tanggalSurat" class="mt-1 text-[11px] text-muted">Surat: {{ formatDate(surat.tanggalSurat) }}</p>
                         </td>
                         <td class="td"><StatusBadge :status="surat.status" /></td>
                         <td class="td">
-                            <div class="flex justify-end gap-1">
+                            <div v-if="surat.isDraft" class="flex items-center justify-end gap-1">
+                                <Link :href="`/dashboard/persuratan/tulis-baru?draft=${surat.id}`" class="btn-secondary btn-sm min-h-10" :aria-label="`Lanjutkan draf ${surat.perihal}`">Lanjutkan</Link>
+                                <button type="button" class="icon-btn-sm size-10 hover:text-danger" :aria-label="`Hapus draf ${surat.perihal}`" title="Hapus draf" @click="drafHapus = surat">
+                                    <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div v-else class="flex justify-end gap-1">
                                 <button v-if="surat.berkas" type="button" class="icon-btn-sm" :aria-label="`Unduh PDF ${surat.nomor}`" title="Unduh PDF" @click="unduhSurat(surat)">
                                     <i class="ph-light ph-download-simple" aria-hidden="true"></i>
                                 </button>
@@ -451,8 +451,8 @@ function confirmDelete() {
                 </tbody>
             </table>
         </div>
-        <EmptyState v-else :icon="jenisArsip.icon" :title="arsip.length ? 'Surat tidak ditemukan' : 'Belum ada surat tercatat'"
-            :description="arsip.length ? 'Coba ubah kata kunci atau filter.' : serverMode ? (jenis === 'keluar' ? 'Gunakan Catat Surat Keluar untuk menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.') : (jenis === 'keluar' ? 'Gunakan Tulis Surat Baru untuk membuat surat atau menambahkan arsip.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.')" />
+        <EmptyState v-else :icon="jenisArsip.icon" :title="query || status || kode ? 'Surat tidak ditemukan' : 'Belum ada surat'"
+            :description="query || status || kode ? 'Coba ubah kata kunci atau filter.' : (jenis === 'keluar' ? 'Tulis surat baru atau catat surat yang sudah dikirim.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.')" />
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
             <p class="text-xs text-muted" aria-live="polite">
                 <template v-if="serverMode">{{ entries.total ? `Menampilkan ${entries.from}–${entries.to} dari ${entries.total} surat` : '0 surat' }}</template>
@@ -523,7 +523,7 @@ function confirmDelete() {
         </div>
     </BaseModal>
     <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" :tulis="formTulis" :pilihan-template="formTulis ? templateTerpilih : null" @close="tutupForm" @saved="onSaved" @write="bukaEditorSurat" />
-    <ConfirmModal :open="!!drafHapus" title="Hapus draf?" :message="`Draf “${drafHapus?.subject ?? 'Tanpa perihal'}” akan dihapus permanen.`"
+    <ConfirmModal :open="!!drafHapus" title="Hapus draf?" :message="`Draf “${drafHapus?.perihal ?? 'Tanpa perihal'}” akan dihapus permanen.`"
         confirm-label="Hapus draf" @close="drafHapus = null" @confirm="hapusDrafServer" />
     <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan ${serverMode ? 'diarsipkan' : 'dihapus dari arsip demo'}.`"
         confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
@@ -532,6 +532,7 @@ function confirmDelete() {
         :units="units"
         :index-codes="indexCodes"
         :templates="templates"
+        :initial-template-id="templateDrafAwal"
         :error="drafError"
         @close="drafOpen = false"
         @submit="simpanDraf"

@@ -44,7 +44,7 @@ const filteredPacs = computed(() => {
 
 const statusCounts = computed(() =>
     Object.fromEntries(
-        publicStatuses.map((status) => [
+        publicStatuses.value.map((status) => [
             status.key,
             pacStats.value.filter((row) => row.status === status.key).length,
         ]),

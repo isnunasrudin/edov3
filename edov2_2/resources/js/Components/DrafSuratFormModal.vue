@@ -7,6 +7,7 @@ const props = defineProps({
     units: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
+    initialTemplateId: { type: String, default: '' },
     error: { type: String, default: '' },
 });
 
@@ -20,21 +21,17 @@ const form = reactive({
     index_code_id: '',
 });
 
-watch(() => props.open, (open) => {
-    if (!open) return;
-    form.organizational_unit_id = props.units[0]?.id ?? '';
-    form.template_id = '';
-    form.subject = '';
-    form.letter_date = new Date().toISOString().slice(0, 10);
-    form.index_code_id = '';
-});
-
 function pilihTemplate() {
     const template = props.templates.find((row) => row.id === form.template_id);
+    const kode = props.indexCodes.find((row) => row.id === template?.index_code?.id);
+    const unit = props.units.find((row) => row.id === form.organizational_unit_id);
 
-    if (template?.index_code?.id) {
-        form.index_code_id = template.index_code.id;
+    if (kode && kode.scope !== 'JOINT' && kode.scope !== unit?.organization_code) {
+        const penerbit = props.units.find((row) => row.organization_code === kode.scope);
+        if (penerbit) form.organizational_unit_id = penerbit.id;
     }
+
+    form.index_code_id = kodeUntukUnit.value.some((row) => row.id === kode?.id) ? kode.id : '';
 }
 
 const kodeUntukUnit = computed(() => {
@@ -42,6 +39,19 @@ const kodeUntukUnit = computed(() => {
     const scope = unit?.organization_code;
 
     return props.indexCodes.filter((code) => !scope || code.scope === scope || code.scope === 'JOINT');
+});
+
+watch([() => props.open, () => props.initialTemplateId], ([open, templateId]) => {
+    if (!open) return;
+    form.organizational_unit_id = props.units[0]?.id ?? '';
+    form.template_id = props.templates.some((row) => row.id === templateId) ? templateId : '';
+    form.subject = '';
+    form.letter_date = new Date().toISOString().slice(0, 10);
+    pilihTemplate();
+}, { immediate: true });
+
+watch(kodeUntukUnit, (codes) => {
+    if (!codes.some((row) => row.id === form.index_code_id)) form.index_code_id = '';
 });
 
 function submit() {

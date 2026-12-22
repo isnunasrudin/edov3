@@ -144,6 +144,7 @@ const membershipEditing = ref(null);
 const membershipError = ref('');
 
 const requestOpen = ref(false);
+const requestEditing = ref(null);
 const requestError = ref('');
 const requestWithdrawal = ref(null);
 
@@ -159,17 +160,30 @@ function tarikPengajuan() {
     });
 }
 
-function openRequest() {
+function openRequest(row = null) {
+    requestEditing.value = row;
     requestError.value = '';
     requestOpen.value = true;
 }
 
 function saveRequest(payload) {
-    router.post('/me/keanggotaan', payload, {
+    const editing = requestEditing.value;
+    const url = editing ? `/me/keanggotaan/${editing.id}` : '/me/keanggotaan';
+    const options = {
         preserveScroll: true,
-        onSuccess: () => { requestOpen.value = false; showToast('Pengajuan keanggotaan dikirim.'); },
-        onError: (errors) => { requestError.value = errors.leadership_term_id ?? errors.position_type_id ?? 'Pengajuan gagal dikirim.'; },
-    });
+        onSuccess: () => {
+            requestOpen.value = false;
+            showToast(editing ? 'Pengajuan keanggotaan diperbarui.' : 'Pengajuan keanggotaan dikirim.');
+        },
+        onError: (errors) => {
+            requestError.value = errors.membership
+                ?? errors.leadership_term_id
+                ?? errors.position_type_id
+                ?? 'Pengajuan gagal disimpan.';
+        },
+    };
+
+    editing ? router.patch(url, payload, options) : router.post(url, payload, options);
 }
 
 function openMembership(row = null) {
@@ -322,7 +336,10 @@ function issueCard() {
                                     <td class="td text-xs">{{ row.start_date ? `${formatDate(row.start_date)} – ${formatDate(row.end_date)}` : '—' }}</td>
                                     <td class="td"><StatusBadge :status="row.status === 'OK' ? 'Aktif' : (row.status === 'ALUMNI' ? 'Alumni' : 'Menunggu')" /></td>
                                     <td v-if="personal" class="td text-right">
-                                        <button v-if="row.status === 'SUBMITTED'" type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="requestWithdrawal = row">Tarik Pengajuan</button>
+                                        <div v-if="row.status === 'SUBMITTED'" class="flex justify-end gap-1">
+                                            <button type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap" @click="openRequest(row)">Ubah</button>
+                                            <button type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="requestWithdrawal = row">Tarik Pengajuan</button>
+                                        </div>
                                         <span v-else class="text-xs text-muted">—</span>
                                     </td>
                                     <td v-else-if="profile.can_manage" class="td">
@@ -377,8 +394,8 @@ function issueCard() {
             <PendidikanFormFields v-if="educationOpen" :row="educationEditing" :error="educationError" @submit="saveEducation" @cancel="educationOpen = false" />
         </BaseModal>
 
-        <BaseModal :open="requestOpen" title="Ajukan Keanggotaan" subtitle="Pengajuan akan diperiksa pengelola keanggotaan." @close="requestOpen = false">
-            <KeanggotaanRequestFormFields v-if="requestOpen" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
+        <BaseModal :open="requestOpen" :title="requestEditing ? 'Ubah Pengajuan Keanggotaan' : 'Ajukan Keanggotaan'" subtitle="Pengajuan akan diperiksa pengelola keanggotaan." @close="requestOpen = false">
+            <KeanggotaanRequestFormFields v-if="requestOpen" :row="requestEditing" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
         </BaseModal>
 
         <BaseModal :open="membershipOpen" :title="membershipEditing ? 'Ubah Keanggotaan' : 'Tambah Keanggotaan'" @close="membershipOpen = false">

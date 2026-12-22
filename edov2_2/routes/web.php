@@ -141,6 +141,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/pendidikan/{education}', [MemberProfileController::class, 'updateOwnEducation'])->name('pendidikan.update');
         Route::delete('/pendidikan/{education}', [MemberProfileController::class, 'destroyOwnEducation'])->name('pendidikan.destroy');
         Route::post('/keanggotaan', [MemberProfileController::class, 'storeOwnMembershipRequest'])->name('keanggotaan.store');
+        Route::patch('/keanggotaan/{membership}', [MemberProfileController::class, 'updateOwnMembershipRequest'])->name('keanggotaan.update');
         Route::delete('/keanggotaan/{membership}', [MemberProfileController::class, 'destroyOwnMembershipRequest'])->name('keanggotaan.destroy');
         Route::post('/foto', [MemberProfileController::class, 'updateOwnPhoto'])->name('foto.update');
     });

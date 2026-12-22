@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\LeadershipTerm;
 use App\Models\Member;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\OrganizationalUnit;
 use App\Models\PositionType;
@@ -54,6 +55,61 @@ class MembershipBanomTest extends TestCase
             'leadership_term_id' => $ipnu['term']->id,
             'position_type_id' => $ipnu['position']->id,
             'status' => 'SUBMITTED',
+        ]);
+    }
+
+    public function test_own_membership_request_can_be_updated_while_pending(): void
+    {
+        $ipnu = $this->createBanom('IPNU', 'Ketua');
+        $ippnu = $this->createBanom('IPPNU', 'Ketua');
+        $secretary = PositionType::factory()->create([
+            'organization_code' => 'IPNU',
+            'code' => 'ipnu.Sekretaris',
+            'name' => 'Sekretaris',
+        ]);
+        $user = User::factory()->create();
+        $member = Member::factory()->forUser($user)->create(['gender' => 'L']);
+        $pending = Membership::factory()->create([
+            'member_id' => $member->getKey(),
+            'leadership_term_id' => $ipnu['term']->getKey(),
+            'position_type_id' => $ipnu['position']->getKey(),
+            'status' => 'SUBMITTED',
+        ]);
+        $active = Membership::factory()->create(['member_id' => $member->getKey(), 'status' => 'OK']);
+        $other = Membership::factory()->create(['status' => 'SUBMITTED']);
+
+        $this->actingAs($user);
+
+        $this->patch(route('pribadi.keanggotaan.update', $other), [
+            'leadership_term_id' => $ipnu['term']->getKey(),
+            'position_type_id' => $ipnu['position']->getKey(),
+        ])->assertNotFound();
+
+        $this->patch(route('pribadi.keanggotaan.update', $active), [
+            'leadership_term_id' => $ipnu['term']->getKey(),
+            'position_type_id' => $secretary->getKey(),
+        ])->assertSessionHasErrors('membership');
+
+        $this->patch(route('pribadi.keanggotaan.update', $pending), [
+            'leadership_term_id' => $ipnu['term']->getKey(),
+            'position_type_id' => $secretary->getKey(),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('memberships', [
+            'id' => $pending->getKey(),
+            'position_type_id' => $secretary->getKey(),
+            'status' => 'SUBMITTED',
+        ]);
+
+        $this->patch(route('pribadi.keanggotaan.update', $pending), [
+            'leadership_term_id' => $ippnu['term']->getKey(),
+            'position_type_id' => $ippnu['position']->getKey(),
+        ])->assertSessionHasErrors('leadership_term_id');
+
+        $this->assertDatabaseHas('memberships', [
+            'id' => $pending->getKey(),
+            'leadership_term_id' => $ipnu['term']->getKey(),
+            'position_type_id' => $secretary->getKey(),
         ]);
     }
 

@@ -3,6 +3,7 @@ import { computed, reactive, watch } from 'vue';
 import SearchSelect from './SearchSelect.vue';
 
 const props = defineProps({
+    row: { type: Object, default: null },
     terms: { type: Array, required: true },
     positions: { type: Array, required: true },
     error: { type: String, default: '' },
@@ -49,11 +50,17 @@ const positionOptions = computed(() => positionsFor(selectedTerm.value)
     .map((position) => ({ value: position.id, label: position.name, description: position.organization_code ?? '' })));
 
 function init() {
-    const firstTerm = activeTerms.value[0] ?? null;
+    const currentTerm = props.row
+        ? activeTerms.value.find((term) => term.id === props.row.leadership_term_id) ?? null
+        : null;
+    const term = currentTerm ?? activeTerms.value[0] ?? null;
+    const positions = positionsFor(term);
 
-    form.pimpinanId = firstTerm?.organizational_unit_id ?? '';
-    form.leadership_term_id = firstTerm?.id ?? '';
-    form.position_type_id = positionsFor(firstTerm)[0]?.id ?? '';
+    form.pimpinanId = term?.organizational_unit_id ?? '';
+    form.leadership_term_id = term?.id ?? '';
+    form.position_type_id = positions.find((position) => position.id === props.row?.position_type_id)?.id
+        ?? positions[0]?.id
+        ?? '';
 }
 
 init();
@@ -115,7 +122,7 @@ function kirim() {
         <p v-if="!activeTerms.length" class="text-xs text-muted">Belum ada periode aktif yang bisa diajukan.</p>
         <div class="flex justify-end gap-2 border-t border-line pt-4">
             <button type="button" class="btn-secondary min-h-11" @click="$emit('cancel')">Batal</button>
-            <button type="submit" class="btn-primary min-h-11" :disabled="!activeTerms.length || !form.leadership_term_id || !form.position_type_id">Kirim Pengajuan</button>
+            <button type="submit" class="btn-primary min-h-11" :disabled="!activeTerms.length || !form.leadership_term_id || !form.position_type_id">{{ row ? 'Simpan Perubahan' : 'Kirim Pengajuan' }}</button>
         </div>
     </form>
 </template>

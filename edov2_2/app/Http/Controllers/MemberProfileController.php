@@ -87,44 +87,37 @@ class MemberProfileController extends Controller
     public function storeOwnMembershipRequest(Request $request): RedirectResponse
     {
         $member = $this->ownMember($request);
-
-        $data = $request->validate([
-            'leadership_term_id' => ['required', 'string', 'max:26', 'exists:leadership_terms,id'],
-            'position_type_id' => ['required', 'string', 'max:26', 'exists:position_types,id'],
-        ]);
-
-        $term = LeadershipTerm::query()
-            ->with('organizationalUnit:id,organization_code')
-            ->find($data['leadership_term_id']);
-
-        $position = PositionType::query()
-            ->where('is_active', true)
-            ->find($data['position_type_id']);
-
-        if ($term === null || ! $term->is_active || $position === null) {
-            throw ValidationException::withMessages([
-                'leadership_term_id' => 'Periode atau jabatan yang dipilih tidak tersedia.',
-            ]);
-        }
-
-        $this->assertMembershipBanom($member, $term, $position);
-
-        $exists = Membership::query()
-            ->where('leadership_term_id', $term->getKey())
-            ->where('member_id', $member->getKey())
-            ->exists();
-
-        if ($exists) {
-            throw ValidationException::withMessages([
-                'leadership_term_id' => 'Anda sudah memiliki rekam keanggotaan pada periode ini.',
-            ]);
-        }
+        $data = $this->validatedOwnMembershipRequest($request, $member);
 
         Membership::query()->create([
-            'leadership_term_id' => $term->getKey(),
+            'leadership_term_id' => $data['leadership_term_id'],
             'member_id' => $member->getKey(),
-            'position_type_id' => $position->getKey(),
+            'position_type_id' => $data['position_type_id'],
             'status' => 'SUBMITTED',
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Ubah pengajuan keanggotaan milik akun yang masih menunggu.
+     */
+    public function updateOwnMembershipRequest(Request $request, Membership $membership): RedirectResponse
+    {
+        $member = $this->ownMember($request);
+        abort_unless($membership->member_id === $member->getKey(), 404);
+
+        if ($membership->status !== 'SUBMITTED') {
+            throw ValidationException::withMessages([
+                'membership' => 'Hanya pengajuan keanggotaan yang masih menunggu yang dapat diubah.',
+            ]);
+        }
+
+        $data = $this->validatedOwnMembershipRequest($request, $member, $membership);
+
+        $membership->update([
+            'leadership_term_id' => $data['leadership_term_id'],
+            'position_type_id' => $data['position_type_id'],
         ]);
 
         return back();
@@ -429,6 +422,49 @@ class MemberProfileController extends Controller
         $isSelf = $member->user_id !== null && $member->user_id === $request->user()->getKey();
 
         abort_unless($isSelf || app(Access::class)->canManageMember($request->user(), $member), 403);
+    }
+
+    /**
+     * Validate an own membership request payload.
+     *
+     * @return array{leadership_term_id: string, position_type_id: string}
+     */
+    private function validatedOwnMembershipRequest(Request $request, Member $member, ?Membership $membership = null): array
+    {
+        $data = $request->validate([
+            'leadership_term_id' => ['required', 'string', 'max:26', 'exists:leadership_terms,id'],
+            'position_type_id' => ['required', 'string', 'max:26', 'exists:position_types,id'],
+        ]);
+
+        $term = LeadershipTerm::query()
+            ->with('organizationalUnit:id,organization_code')
+            ->find($data['leadership_term_id']);
+
+        $position = PositionType::query()
+            ->where('is_active', true)
+            ->find($data['position_type_id']);
+
+        if ($term === null || ! $term->is_active || $position === null) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => 'Periode atau jabatan yang dipilih tidak tersedia.',
+            ]);
+        }
+
+        $this->assertMembershipBanom($member, $term, $position);
+
+        $exists = Membership::query()
+            ->where('leadership_term_id', $term->getKey())
+            ->where('member_id', $member->getKey())
+            ->when($membership !== null, fn ($query) => $query->where('id', '<>', $membership->getKey()))
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => 'Anda sudah memiliki rekam keanggotaan pada periode ini.',
+            ]);
+        }
+
+        return $data;
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\TrainingMaterial;
 use App\Models\TrainingMaterialAssignment;
 use App\Models\TrainingType;
 use App\Support\Access;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -153,7 +154,7 @@ class KaderisasiSettingsController extends Controller
         $rows = [];
 
         foreach ((array) ($data['items'] ?? []) as $index => $item) {
-            $name = trim((string) $item['item_name']);
+            $name = TextNormalizer::pascal((string) $item['item_name']) ?? '';
 
             if (isset($names[$name])) {
                 throw ValidationException::withMessages(['items' => 'Nama item checklist tidak boleh duplikat untuk jenis yang sama.']);
@@ -255,12 +256,14 @@ class KaderisasiSettingsController extends Controller
             ]);
         }
 
+        $name = TextNormalizer::pascal($data['name']) ?? '';
+
         return [
             'code' => $data['code'],
-            'name' => $data['name'],
+            'name' => $name,
             'names_by_gender' => [
-                'L' => trim((string) ($data['names_by_gender']['L'] ?? $data['name'])),
-                'P' => trim((string) ($data['names_by_gender']['P'] ?? $data['name'])),
+                'L' => TextNormalizer::pascal((string) ($data['names_by_gender']['L'] ?? $name)) ?? '',
+                'P' => TextNormalizer::pascal((string) ($data['names_by_gender']['P'] ?? $name)) ?? '',
             ],
             'is_active' => (bool) ($data['is_active'] ?? true),
             'training_type_codes' => $codes,
@@ -296,7 +299,7 @@ class KaderisasiSettingsController extends Controller
 
         foreach ($input as $row) {
             $key = trim((string) ($row['key'] ?? ''));
-            $label = trim((string) ($row['label'] ?? ''));
+            $label = TextNormalizer::pascal((string) ($row['label'] ?? '')) ?? '';
             $weight = round((float) ($row['weight'] ?? 0), 2);
             $maxScore = round((float) ($row['maxScore'] ?? 0), 2);
 
@@ -332,7 +335,7 @@ class KaderisasiSettingsController extends Controller
         foreach ($input as $row) {
             $minimum = round((float) ($row['minimum_score'] ?? -1), 2);
             $maximum = round((float) ($row['maximum_score'] ?? -1), 2);
-            $name = trim((string) ($row['name'] ?? ''));
+            $name = TextNormalizer::pascal((string) ($row['name'] ?? '')) ?? '';
 
             if ($name === '' || $minimum < 0 || $maximum > 100 || $minimum > $maximum) {
                 throw ValidationException::withMessages(['bands' => 'Isi nama dan rentang predikat yang valid antara 0 dan 100.']);

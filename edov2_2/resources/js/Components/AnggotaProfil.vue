@@ -86,7 +86,9 @@ function saveProfile(payload) {
     router.patch(personal.value ? '/me/profil' : `/sh3d0w/anggota/${props.profile.id}/biodata`, payload, {
         preserveScroll: true,
         onSuccess: () => { profileOpen.value = false; showToast('Biodata disimpan.'); },
-        onError: (errors) => { profileError.value = errors.name ?? errors.gender ?? 'Biodata gagal disimpan.'; },
+        onError: (errors) => { profileError.value = errors.name ?? errors.gender ?? errors.national_id ?? errors.birth_place
+            ?? errors.neighborhood_unit_code ?? errors.community_unit_code ?? errors.hamlet ?? errors.occupation ?? errors.hobbies
+            ?? 'Biodata gagal disimpan.'; },
     });
 }
 

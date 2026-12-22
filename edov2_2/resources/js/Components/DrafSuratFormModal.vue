@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -58,7 +59,7 @@ function submit() {
     emit('submit', {
         organizational_unit_id: form.organizational_unit_id,
         template_id: form.template_id || null,
-        subject: form.subject.trim() || null,
+        subject: pascalCase(form.subject) || null,
         letter_date: form.letter_date || null,
         index_code_id: form.index_code_id || null,
     });
@@ -95,7 +96,7 @@ function submit() {
             </div>
             <div>
                 <label for="draf-perihal" class="label">Perihal</label>
-                <input id="draf-perihal" v-model="form.subject" class="input" maxlength="255" placeholder="Opsional, bisa diisi di editor" />
+                <input id="draf-perihal" v-model="form.subject" class="input" maxlength="255" placeholder="Opsional, bisa diisi di editor" @blur="form.subject = pascalCase(form.subject)" />
             </div>
             <div>
                 <label for="draf-kode" class="label">Kode indeks</label>

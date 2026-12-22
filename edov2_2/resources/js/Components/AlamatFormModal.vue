@@ -2,6 +2,7 @@
 import { computed, reactive, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import { ADDRESS_LEVELS } from '@/data/reference';
+import { pascalCase } from '@/utils/normalize';
 import {
     addAlamat,
     alamatById,
@@ -96,7 +97,7 @@ function submit() {
         parentId: props.item ? props.item.parentId : parent.value?.id ?? null,
         kode: form.kode.trim(),
         tingkat: currentLevel.value,
-        nama: form.nama.trim(),
+        nama: pascalCase(form.nama),
     };
 
     if (props.server) {
@@ -140,6 +141,7 @@ function submit() {
                     class="input"
                     :placeholder="currentLevel === 'provinsi' ? 'Contoh: Jawa Timur' : 'Nama wilayah'"
                     required
+                    @blur="form.nama = pascalCase(form.nama)"
                 />
                 <p v-if="errors.nama" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nama }}</p>
             </div>

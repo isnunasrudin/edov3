@@ -4,6 +4,7 @@ import ImageCropDialog from './ImageCropDialog.vue';
 import { simpanInformasiPimpinan } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 import { IMAGE_TYPES, imageMime } from '@/utils/imageCrop';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({ item: { type: Object, required: true } });
 
@@ -51,6 +52,8 @@ function removePhoto() {
 }
 
 function submit() {
+    form.sekretariat = pascalCase(form.sekretariat);
+    form.facebook = pascalCase(form.facebook);
     const next = {};
     if (form.website.trim() && !/^https?:\/\/\S+$/i.test(form.website.trim())) next.website = 'Gunakan URL lengkap, misalnya https://…';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Format email tidak valid.';
@@ -80,7 +83,7 @@ function submit() {
             <section class="space-y-4">
                 <div>
                     <label for="pimpinan-sekretariat" class="label">Alamat sekretariat</label>
-                    <textarea id="pimpinan-sekretariat" v-model="form.sekretariat" class="input min-h-24 py-2.5" aria-describedby="pimpinan-sekretariat-hint" />
+                    <textarea id="pimpinan-sekretariat" v-model="form.sekretariat" class="input min-h-24 py-2.5" aria-describedby="pimpinan-sekretariat-hint" @blur="form.sekretariat = pascalCase(form.sekretariat)" />
                     <p id="pimpinan-sekretariat-hint" class="mt-1 text-xs text-muted">Alamat surat-menyurat, bukan wilayah pembentuk pimpinan.</p>
                 </div>
                 <div class="rounded-xl border border-line bg-elevated/40 p-4">
@@ -102,7 +105,7 @@ function submit() {
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div v-for="field in channels" :key="field.key">
                         <label :for="`pimpinan-info-${field.key}`" class="label">{{ field.label }}</label>
-                        <input :id="`pimpinan-info-${field.key}`" v-model="form[field.key]" :inputmode="field.inputmode" class="input min-h-11" :aria-invalid="!!errors[field.key]" :aria-describedby="errors[field.key] ? `pimpinan-info-${field.key}-error` : undefined" />
+                        <input :id="`pimpinan-info-${field.key}`" v-model="form[field.key]" :inputmode="field.inputmode" class="input min-h-11" :aria-invalid="!!errors[field.key]" :aria-describedby="errors[field.key] ? `pimpinan-info-${field.key}-error` : undefined" @blur="field.key === 'facebook' && (form.facebook = pascalCase(form.facebook))" />
                         <p v-if="errors[field.key]" :id="`pimpinan-info-${field.key}-error`" class="mt-1 text-xs text-danger">{{ errors[field.key] }}</p>
                     </div>
                 </div>

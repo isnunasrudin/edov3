@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { showToast } from '@/composables/useToast';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     trainingTypes: { type: Array, default: () => [] },
@@ -42,7 +43,7 @@ function saveComponents() {
     router.put(`/sh3d0w/kaderisasi/pengaturan/skema/${selectedCode.value}`, {
         components: components.value.map((row) => ({
             key: row.key.trim(),
-            label: row.label.trim(),
+            label: pascalCase(row.label),
             weight: Number(row.weight),
             maxScore: Number(row.maxScore),
         })),
@@ -67,7 +68,7 @@ function saveBands() {
         bands: bands.value.map((row) => ({
             minimum_score: Number(row.minimum_score),
             maximum_score: Number(row.maximum_score),
-            name: row.name.trim(),
+            name: pascalCase(row.name),
         })),
     }, {
         preserveScroll: true,

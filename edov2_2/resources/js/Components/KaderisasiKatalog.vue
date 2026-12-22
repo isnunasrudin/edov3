@@ -5,6 +5,7 @@ import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import EmptyState from './EmptyState.vue';
 import { showToast } from '@/composables/useToast';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     materials: { type: Array, default: () => [] },
@@ -40,8 +41,8 @@ function submit() {
     error.value = '';
     const payload = {
         code: form.code.trim(),
-        name: form.name.trim(),
-        names_by_gender: { L: form.names_by_gender.L.trim(), P: form.names_by_gender.P.trim() },
+        name: pascalCase(form.name),
+        names_by_gender: { L: pascalCase(form.names_by_gender.L), P: pascalCase(form.names_by_gender.P) },
         is_active: form.is_active,
         training_type_codes: form.training_type_codes,
     };
@@ -132,15 +133,15 @@ function confirmDelete() {
                     </div>
                     <div class="sm:col-span-2">
                         <label for="katalog-nama" class="label">Nama materi <span class="text-danger">*</span></label>
-                        <input id="katalog-nama" v-model="form.name" class="input min-h-11" maxlength="255" required />
+                        <input id="katalog-nama" v-model="form.name" class="input min-h-11" maxlength="255" required @blur="form.name = pascalCase(form.name)" />
                     </div>
                     <div>
                         <label for="katalog-l" class="label">Nama (putra)</label>
-                        <input id="katalog-l" v-model="form.names_by_gender.L" class="input min-h-11" maxlength="255" />
+                        <input id="katalog-l" v-model="form.names_by_gender.L" class="input min-h-11" maxlength="255" @blur="form.names_by_gender.L = pascalCase(form.names_by_gender.L)" />
                     </div>
                     <div>
                         <label for="katalog-p" class="label">Nama (putri)</label>
-                        <input id="katalog-p" v-model="form.names_by_gender.P" class="input min-h-11" maxlength="255" />
+                        <input id="katalog-p" v-model="form.names_by_gender.P" class="input min-h-11" maxlength="255" @blur="form.names_by_gender.P = pascalCase(form.names_by_gender.P)" />
                     </div>
                     <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-xs">
                         <input v-model="form.is_active" type="checkbox" class="h-4 w-4 rounded border-line text-brand" />

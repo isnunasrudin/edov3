@@ -9,6 +9,7 @@ import { formatLongDate, todayISO } from '@/utils/format';
 import { ARSIP_SURAT, BATAS_PDF_SURAT_MB, STATUS_SURAT, siapkanDokumenSurat, validasiBerkasSurat } from '@/utils/persuratan';
 
 import { templateSurat } from '@/stores/templateSurat';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     pilihanTemplate: { type: Object, default: null },
@@ -99,8 +100,17 @@ function pilihBerkas(event) {
     form.berkas = file;
 }
 
+function rapikanForm() {
+    form.perihal = pascalCase(form.perihal);
+    form.kop = pascalCase(form.kop);
+    for (const side of ['pengirim', 'penerima']) {
+        if (form[side].jenis === 'manual') form[side].nama = pascalCase(form[side].nama);
+    }
+}
+
 function siapkanSurat() {
-    const perihal = form.perihal.trim();
+    rapikanForm();
+    const perihal = form.perihal;
     const hasil = pratinjau.value;
     const template = props.pilihanTemplate ? templateSurat.bukaDokumen(props.pilihanTemplate.id) : null;
     const masalah = {};
@@ -128,6 +138,7 @@ function siapkanSurat() {
 }
 
 async function submit() {
+    rapikanForm();
     if (props.tulis) {
         siapkanSurat();
         return;
@@ -169,7 +180,7 @@ async function submit() {
                 <div class="sm:col-span-2">
                     <label :for="field('perihal')" class="label">Perihal <span class="text-danger">*</span></label>
                     <input :id="field('perihal')" v-model="form.perihal" class="input" required maxlength="255" data-autofocus
-                        :aria-invalid="!!errors.perihal" :aria-describedby="errors.perihal ? field('perihal-error') : undefined" />
+                        :aria-invalid="!!errors.perihal" :aria-describedby="errors.perihal ? field('perihal-error') : undefined" @blur="form.perihal = pascalCase(form.perihal)" />
                     <p v-if="errors.perihal" :id="field('perihal-error')" class="mt-1 text-xs text-danger">{{ errors.perihal }}</p>
                 </div>
                 <div>
@@ -246,7 +257,7 @@ async function submit() {
                 <div class="space-y-3">
                     <div>
                         <label :for="field('kop')" class="label">Kop surat / panitia <span class="font-normal text-muted">(opsional)</span></label>
-                        <input :id="field('kop')" v-model="form.kop" class="input" maxlength="255" />
+                        <input :id="field('kop')" v-model="form.kop" class="input" maxlength="255" @blur="form.kop = pascalCase(form.kop)" />
                     </div>
                     <div v-if="!tulis">
                         <label :for="field('keterangan')" class="label">Keterangan <span class="font-normal text-muted">(opsional)</span></label>

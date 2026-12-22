@@ -9,6 +9,7 @@ import { usePageQuery } from '@/composables/usePageQuery';
 import { AGGREGATES } from '@/data/aggregates';
 import { formatLongDate, formatNumber } from '@/utils/format';
 import { GENDER_OPTIONS } from '@/utils/anggota';
+import { pascalCase } from '@/utils/normalize';
 import { judulKegiatan, registrationLabel } from '@/utils/kaderisasi';
 
 defineOptions({ layout: AuthLayout, inheritAttrs: false });
@@ -112,7 +113,7 @@ async function submit() {
     loading.value = true;
 
     router.post('/register', {
-        name: form.name,
+        name: pascalCase(form.name),
         identifier: form.identifier,
         gender: form.gender,
         password: form.password,
@@ -228,6 +229,7 @@ onMounted(() => nameInput.value?.focus());
                                 :aria-invalid="!!errors.name"
                                 :aria-describedby="errors.name ? 'register-name-error' : undefined"
                                 :class="errors.name ? 'border-danger focus:border-danger focus:ring-danger/20' : ''"
+                                @blur="form.name = pascalCase(form.name)"
                             />
                             <p v-if="errors.name" id="register-name-error" class="mt-1 text-[11px] font-medium text-danger">
                                 {{ errors.name }}

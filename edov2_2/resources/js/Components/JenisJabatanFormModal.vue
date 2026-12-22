@@ -3,6 +3,7 @@ import { computed, reactive, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import { JENIS_JABATAN_GROUPS, JENIS_JABATAN_TIPE } from '@/data/reference';
 import { addJenisJabatan, dashboard, jenisJabatanDipakai, updateJenisJabatan } from '@/stores/dashboard';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -102,7 +103,7 @@ function submit() {
     const payload = {
         org: form.org,
         kode: code,
-        nama: form.nama.trim(),
+        nama: pascalCase(form.nama),
         grup: form.grup,
         tipe: form.tipe,
         hanyaPrPk: form.tipe === 'Anggota' ? true : form.hanyaPrPk,

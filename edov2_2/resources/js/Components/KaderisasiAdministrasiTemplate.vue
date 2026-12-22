@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { showToast } from '@/composables/useToast';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     trainingTypes: { type: Array, default: () => [] },
@@ -46,7 +47,7 @@ function simpan() {
     router.put(`/sh3d0w/kaderisasi/pengaturan/administrasi/${selectedCode.value}`, {
         items: rows.value.map((row) => ({
             attachment_type: row.attachment_type,
-            item_name: row.item_name.trim(),
+            item_name: pascalCase(row.item_name),
             is_required: row.is_required,
         })),
     }, {

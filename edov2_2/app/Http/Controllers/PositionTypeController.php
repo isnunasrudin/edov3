@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PositionType;
 use App\Support\Access;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -154,7 +155,7 @@ class PositionTypeController extends Controller
         return [
             'organization_code' => $data['organization_code'],
             'code' => $data['code'],
-            'name' => $data['name'],
+            'name' => TextNormalizer::pascal($data['name']) ?? '',
             'category' => $data['category'],
             'type' => $data['type'],
             'allows_multiple_holders' => (bool) ($data['allows_multiple_holders'] ?? false),

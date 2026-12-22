@@ -22,6 +22,7 @@ use App\Models\TrainingType;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\CertificateNumbering;
+use App\Support\TextNormalizer;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -1135,6 +1136,12 @@ class TrainingEventController extends Controller
             ]);
         }
 
+        foreach (['name', 'location', 'external_organizer_name'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = TextNormalizer::pascal($data[$field]);
+            }
+        }
+
         if (empty($data['is_external']) && empty($data['organizer_ids'])) {
             throw ValidationException::withMessages([
                 'organizer_ids' => 'Pilih minimal satu pimpinan penyelenggara.',
@@ -1215,7 +1222,7 @@ class TrainingEventController extends Controller
         return [
             'minimum_score' => (float) $data['minimum_score'],
             'maximum_score' => (float) $data['maximum_score'],
-            'name' => $data['name'],
+            'name' => TextNormalizer::pascal($data['name']) ?? '',
         ];
     }
 

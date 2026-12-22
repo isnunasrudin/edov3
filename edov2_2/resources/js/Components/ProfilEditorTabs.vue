@@ -47,6 +47,12 @@ function simpan(payload) {
             error.value = errors.name
                 ?? errors.gender
                 ?? errors.national_id
+                ?? errors.birth_place
+                ?? errors.neighborhood_unit_code
+                ?? errors.community_unit_code
+                ?? errors.hamlet
+                ?? errors.occupation
+                ?? errors.hobbies
                 ?? errors.email
                 ?? errors.whatsapp
                 ?? 'Data gagal disimpan.';

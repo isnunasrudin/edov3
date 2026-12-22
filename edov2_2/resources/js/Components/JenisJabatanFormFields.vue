@@ -1,5 +1,6 @@
 <script setup>
 import { reactive } from 'vue';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     row: { type: Object, default: null },
@@ -24,6 +25,7 @@ const form = reactive({
 });
 
 function kirim() {
+    form.name = pascalCase(form.name);
     emit('submit', { ...form });
 }
 </script>
@@ -34,7 +36,7 @@ function kirim() {
         <div class="grid gap-3 sm:grid-cols-2">
             <div><label for="jabatan-org" class="label">Banom</label><select id="jabatan-org" v-model="form.organization_code" class="select min-h-11"><option value="IPNU">IPNU</option><option value="IPPNU">IPPNU</option></select></div>
             <div><label for="jabatan-code" class="label">Kode <span class="text-danger">*</span></label><input id="jabatan-code" v-model="form.code" class="input min-h-11 font-mono" maxlength="100" required /></div>
-            <div><label for="jabatan-name" class="label">Nama <span class="text-danger">*</span></label><input id="jabatan-name" v-model="form.name" class="input min-h-11" maxlength="100" required /></div>
+            <div><label for="jabatan-name" class="label">Nama <span class="text-danger">*</span></label><input id="jabatan-name" v-model="form.name" class="input min-h-11" maxlength="100" required @blur="form.name = pascalCase(form.name)" /></div>
             <div><label for="jabatan-category" class="label">Kategori</label><select id="jabatan-category" v-model="form.category" class="select min-h-11"><option v-for="item in categories" :key="item" :value="item">{{ item }}</option></select></div>
             <div><label for="jabatan-type" class="label">Tipe</label><select id="jabatan-type" v-model="form.type" class="select min-h-11"><option v-for="item in types" :key="item" :value="item">{{ item }}</option></select></div>
             <div><label for="jabatan-order" class="label">Urutan</label><input id="jabatan-order" v-model="form.sort_order" type="number" min="1" max="999" class="input min-h-11 font-mono" /></div>

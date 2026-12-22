@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -29,7 +30,7 @@ const groups = computed(() => props.indexCodes.reduce((acc, code) => {
 
 function submit() {
     emit('submit', {
-        name: form.name.trim(),
+        name: pascalCase(form.name),
         scope: form.scope,
         index_code_id: form.index_code_id,
     });
@@ -42,7 +43,7 @@ function submit() {
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <div>
                 <label for="template-nama" class="label">Nama template <span class="text-danger">*</span></label>
-                <input id="template-nama" v-model="form.name" class="input" maxlength="100" required data-autofocus />
+                <input id="template-nama" v-model="form.name" class="input" maxlength="100" required data-autofocus @blur="form.name = pascalCase(form.name)" />
             </div>
             <div v-if="canManageAdmin">
                 <label for="template-scope" class="label">Lingkup</label>

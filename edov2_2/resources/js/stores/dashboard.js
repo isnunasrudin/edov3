@@ -11,6 +11,7 @@ import { banomFromGender, biodataAnggota, PERNIKAHAN_OPTIONS } from '@/utils/ang
 import { TINGKAT_PENDIDIKAN, tingkatKampus } from '@/utils/pendidikan';
 import { todayISO } from '@/utils/format';
 import { BANOM_PIMPINAN, bisaAnggotaBiasa, identitasPimpinan, jabatanBisaJamak, labelPeriode, romawiKepengurusan } from '@/utils/pimpinan';
+import { pascalCase } from '@/utils/normalize';
 
 const CONTACT_DEFAULTS = {
     sekretariat: '',
@@ -179,7 +180,7 @@ export function jenisJabatanById(id) {
 }
 
 export function addJenisJabatan(payload) {
-    return insert(dashboard.jenisJabatan, { ...payload, id: structureId('jj') }, 'jj');
+    return insert(dashboard.jenisJabatan, { ...payload, nama: pascalCase(payload.nama), id: structureId('jj') }, 'jj');
 }
 
 export function jenisJabatanDipakai(id) {
@@ -190,10 +191,12 @@ export function updateJenisJabatan(id, payload) {
     const previous = jenisJabatanById(id);
     if (!previous) return null;
 
-    if (previous.default && (payload.nama !== previous.nama || !payload.aktif)) return null;
-    if ((previous.default || jenisJabatanDipakai(id)) && ['org', 'kode', 'tipe', 'hanyaPrPk'].some((key) => payload[key] !== previous[key])) return null;
+    const normalized = { ...payload, nama: pascalCase(payload.nama) };
 
-    return update(dashboard.jenisJabatan, id, payload);
+    if (previous.default && (normalized.nama !== previous.nama || !normalized.aktif)) return null;
+    if ((previous.default || jenisJabatanDipakai(id)) && ['org', 'kode', 'tipe', 'hanyaPrPk'].some((key) => normalized[key] !== previous[key])) return null;
+
+    return update(dashboard.jenisJabatan, id, normalized);
 }
 
 export function deleteJenisJabatan(id) {
@@ -229,11 +232,11 @@ export function alamatPath(id) {
 }
 
 export function addAlamat(payload) {
-    return insert(dashboard.alamat, payload, 'addr');
+    return insert(dashboard.alamat, { ...payload, nama: pascalCase(payload.nama) }, 'addr');
 }
 
 export function updateAlamat(id, payload) {
-    return update(dashboard.alamat, id, { nama: payload.nama, kode: payload.kode });
+    return update(dashboard.alamat, id, { nama: pascalCase(payload.nama), kode: payload.kode });
 }
 
 export function alamatDipakai(id) {
@@ -300,7 +303,7 @@ export function simpanBiodataAnggota(input, id = null) {
     }
 
     for (const key of ['rt', 'rw']) {
-        if (payload[key] && !/^\d{1,3}$/.test(payload[key])) errors[key] = 'Isi 1–3 digit angka.';
+        if (payload[key] && !/^\d{1,2}$/.test(payload[key])) errors[key] = 'Isi 1–2 digit angka.';
     }
     if (payload.pernikahan && !PERNIKAHAN_OPTIONS.some((option) => option.value === payload.pernikahan)) {
         errors.pernikahan = 'Pilih status pernikahan yang tersedia.';
@@ -353,8 +356,8 @@ export function simpanPendidikan(anggotaId, input, id = null) {
     const legacyLevel = !knownLevel && previous?.tingkat === tingkat && !!tingkat;
     const payload = {
         anggotaId, tingkat,
-        nama: String(input.nama ?? '').trim(),
-        jurusan: tingkatKampus(tingkat) || tingkat === 'SLTA' || legacyLevel ? String(input.jurusan ?? '').trim() : '',
+        nama: pascalCase(input.nama),
+        jurusan: tingkatKampus(tingkat) || tingkat === 'SLTA' || legacyLevel ? pascalCase(input.jurusan) : '',
         tahunMulai: Number(input.tahunMulai),
         tahunSelesai: Number(input.tahunSelesai),
     };
@@ -381,7 +384,7 @@ export function hapusPendidikan(anggotaId, id) {
 export function buatPimpinan({ addressId, isKomisariat, komisariatName, banoms }) {
     const parent = alamatById(addressId);
     const organisations = Array.isArray(banoms) ? [...new Set(banoms)] : [];
-    const instansi = (komisariatName ?? '').trim();
+    const instansi = pascalCase(komisariatName);
     const errors = {};
 
     if (!identitasPimpinan(parent, 'IPNU') || parent.tingkat === 'komisariat') errors.addressId = 'Pilih wilayah dari master alamat.';
@@ -414,6 +417,8 @@ export function buatPimpinan({ addressId, isKomisariat, komisariatName, banoms }
 
 export function simpanInformasiPimpinan(id, input) {
     const payload = Object.fromEntries(Object.keys(CONTACT_DEFAULTS).map((key) => [key, String(input[key] ?? '').trim()]));
+    payload.sekretariat = pascalCase(payload.sekretariat);
+    payload.facebook = pascalCase(payload.facebook);
     const saved = update(pimpinanRecords, id, payload);
     return saved ? pimpinanById(id) : null;
 }

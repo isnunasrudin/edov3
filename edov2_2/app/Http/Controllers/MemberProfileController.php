@@ -14,6 +14,7 @@ use App\Support\Access;
 use App\Support\Contact;
 use App\Support\MemberProfile;
 use App\Support\NationalId;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -229,13 +230,26 @@ class MemberProfileController extends Controller
             'birth_date' => ['nullable', 'date_format:Y-m-d'],
             'joined_year' => ['nullable', 'integer', 'min:1954', 'max:'.now()->year],
             'address_id' => ['nullable', 'string', 'max:26', 'exists:addresses,id'],
-            'neighborhood_unit_code' => ['nullable', 'string', 'max:10'],
-            'community_unit_code' => ['nullable', 'string', 'max:10'],
+            'neighborhood_unit_code' => ['nullable', 'string', 'max:2', 'regex:/^\d{1,2}$/'],
+            'community_unit_code' => ['nullable', 'string', 'max:2', 'regex:/^\d{1,2}$/'],
             'hamlet' => ['nullable', 'string', 'max:100'],
             'occupation' => ['nullable', 'string', 'max:100'],
             'hobbies' => ['nullable', 'string', 'max:150'],
             'marital_status' => ['nullable', 'string', 'max:30'],
         ]);
+
+        $data['name'] = TextNormalizer::pascal($data['name']) ?? '';
+        foreach (['birth_place', 'hamlet', 'occupation', 'hobbies'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = TextNormalizer::pascal($data[$field]);
+            }
+        }
+        if (array_key_exists('neighborhood_unit_code', $data)) {
+            $data['neighborhood_unit_code'] = TextNormalizer::rtRw($data['neighborhood_unit_code']);
+        }
+        if (array_key_exists('community_unit_code', $data)) {
+            $data['community_unit_code'] = TextNormalizer::rtRw($data['community_unit_code']);
+        }
 
         $addressId = $data['address_id'] ?? null;
 
@@ -422,7 +436,7 @@ class MemberProfileController extends Controller
      */
     private function validatedEducation(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'level' => ['required', 'string', 'max:30'],
             'institution_name' => ['required', 'string', 'max:150'],
             'field_of_study' => ['nullable', 'string', 'max:100'],
@@ -430,6 +444,16 @@ class MemberProfileController extends Controller
             'end_year' => ['nullable', 'integer', 'min:1950', 'max:'.(now()->year + 10)],
             'status' => ['nullable', 'string', 'max:30'],
         ]);
+
+        $data['institution_name'] = TextNormalizer::pascal($data['institution_name']) ?? '';
+        if (array_key_exists('field_of_study', $data)) {
+            $data['field_of_study'] = TextNormalizer::pascal($data['field_of_study']);
+        }
+        if (array_key_exists('status', $data)) {
+            $data['status'] = TextNormalizer::pascal($data['status']);
+        }
+
+        return $data;
     }
 
     /**

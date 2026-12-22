@@ -6,6 +6,7 @@ use App\Models\LetterIndexCode;
 use App\Models\LetterTemplate;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -108,6 +109,10 @@ class LetterTemplateController extends Controller
         $data = $request->validate([
             'document' => ['required', 'array'],
         ]);
+
+        if (isset($data['document']['title']) && is_string($data['document']['title'])) {
+            $data['document']['title'] = TextNormalizer::pascal($data['document']['title']);
+        }
 
         $template->update(['document' => $data['document']]);
 
@@ -241,7 +246,7 @@ class LetterTemplateController extends Controller
         ]);
 
         if (isset($data['name'])) {
-            $data['name'] = trim((string) $data['name']);
+            $data['name'] = TextNormalizer::pascal((string) $data['name']) ?? '';
 
             if ($data['name'] === '') {
                 throw ValidationException::withMessages(['name' => 'Template name is required.']);

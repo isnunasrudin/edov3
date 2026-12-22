@@ -9,6 +9,7 @@ use App\Models\TrainingEnrollment;
 use App\Models\TrainingEvent;
 use App\Models\User;
 use App\Models\UserIdentity;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -65,7 +66,7 @@ class RegisterController extends Controller
         $trainingEventId = $request->input('training_event_id');
 
         $user = DB::transaction(function () use ($request, $trainingEventId): User {
-            $name = trim((string) $request->input('name'));
+            $name = TextNormalizer::pascal((string) $request->input('name')) ?? '';
 
             $event = is_string($trainingEventId) && $trainingEventId !== ''
                 ? TrainingEvent::query()->find($trainingEventId)

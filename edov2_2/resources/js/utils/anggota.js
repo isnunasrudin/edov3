@@ -1,3 +1,5 @@
+import { normalizeRtRw, pascalCase } from './normalize';
+
 export const GENDER_OPTIONS = [
     { value: 'L', label: 'Laki-laki', banom: 'IPNU' },
     { value: 'P', label: 'Perempuan', banom: 'IPPNU' },
@@ -17,19 +19,19 @@ export function biodataAnggota(input = {}) {
     const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
     return {
-        nama: text(input.nama),
+        nama: pascalCase(input.nama),
         nik: text(input.nik),
         gender: text(input.gender),
         joined: input.joined == null || input.joined === '' ? null : Number(input.joined),
         addressId: input.addressId || null,
-        rt: text(input.rt),
-        rw: text(input.rw),
-        dusun: text(input.dusun),
-        tempatLahir: text(input.tempatLahir),
+        rt: normalizeRtRw(input.rt),
+        rw: normalizeRtRw(input.rw),
+        dusun: pascalCase(input.dusun),
+        tempatLahir: pascalCase(input.tempatLahir),
         tanggalLahir: text(input.tanggalLahir),
-        hobi: text(input.hobi),
+        hobi: pascalCase(input.hobi),
         pernikahan: text(input.pernikahan),
-        pekerjaan: text(input.pekerjaan),
+        pekerjaan: pascalCase(input.pekerjaan),
         picture: text(input.picture),
     };
 }

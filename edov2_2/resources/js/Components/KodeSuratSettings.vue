@@ -7,6 +7,7 @@ import EmptyState from './EmptyState.vue';
 import { persuratan } from '@/stores/dashboard';
 import { showToast } from '@/composables/useToast';
 import { KELOMPOK_KODE, LINGKUP_KODE } from '@/utils/nomorSurat';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     banom: { type: String, required: true },
@@ -72,13 +73,14 @@ function openForm(item = null) {
 
 function submit() {
     error.value = '';
+    form.nama = pascalCase(form.nama);
 
     if (serverMode.value) {
         const payload = {
             scope: SCOPE_OF[props.banom],
             category: CATEGORY_OF[form.kelompok],
             code: form.kode.trim(),
-            name: form.nama.trim(),
+            name: form.nama,
             is_active: Boolean(form.aktif),
         };
         const options = {
@@ -193,7 +195,7 @@ function hapus() {
             <p v-if="terkunci" class="text-xs text-muted">Kode dan kelompok terkunci karena sudah dipakai.</p>
             <div>
                 <label for="aturan-nama-kode" class="label">Nama kode <span class="text-danger">*</span></label>
-                <input id="aturan-nama-kode" v-model="form.nama" class="input" maxlength="100" required :data-autofocus="terkunci ? '' : undefined" />
+                <input id="aturan-nama-kode" v-model="form.nama" class="input" maxlength="100" required :data-autofocus="terkunci ? '' : undefined" @blur="form.nama = pascalCase(form.nama)" />
             </div>
             <label class="flex items-center gap-2 text-sm"><input v-model="form.aktif" type="checkbox" class="h-4 w-4 accent-[rgb(var(--brand))]" /> Tersedia untuk surat baru</label>
             <div class="flex justify-end gap-2 border-t border-line pt-4">

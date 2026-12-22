@@ -7,6 +7,7 @@ import { ADDRESS_LEVELS } from '@/data/reference';
 import { alamatChildren, alamatRantai, alasanGenderTerkunci, simpanBiodataAnggota } from '@/stores/dashboard';
 import { banomFromGender, biodataAnggota, GENDER_OPTIONS, PERNIKAHAN_OPTIONS } from '@/utils/anggota';
 import { initials, todayISO } from '@/utils/format';
+import { normalizeRtRw, pascalCase } from '@/utils/normalize';
 import { IMAGE_TYPES, imageMime } from '@/utils/imageCrop';
 import { showToast } from '@/composables/useToast';
 
@@ -63,6 +64,14 @@ watch(() => props.item?.id, () => populate(props.item), { immediate: true });
 function selectAddress(id) {
     form.addressId = id;
     delete errors.value.addressId;
+}
+
+function rapikan(key) {
+    if (['nama', 'tempatLahir', 'pekerjaan', 'hobi', 'dusun'].includes(key)) {
+        form[key] = pascalCase(form[key]);
+    } else if (['rt', 'rw'].includes(key)) {
+        form[key] = normalizeRtRw(form[key]);
+    }
 }
 
 async function submit() {
@@ -149,6 +158,7 @@ function removePhoto() {
                         :aria-invalid="!!errors.nama"
                         :aria-describedby="errors.nama ? fieldId('nama-error') : undefined"
                         required
+                        @blur="rapikan('nama')"
                     />
                     <p v-if="errors.nama" :id="fieldId('nama-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nama }}</p>
                 </div>
@@ -235,7 +245,7 @@ function removePhoto() {
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                         <label :for="fieldId('tempat-lahir')" class="label">Tempat lahir</label>
-                        <input :id="fieldId('tempat-lahir')" v-model="form.tempatLahir" class="input min-h-11" maxlength="20" />
+                        <input :id="fieldId('tempat-lahir')" v-model="form.tempatLahir" class="input min-h-11" maxlength="20" @blur="rapikan('tempatLahir')" />
                     </div>
                     <div>
                         <label :for="fieldId('tanggal-lahir')" class="label">Tanggal lahir</label>
@@ -254,13 +264,13 @@ function removePhoto() {
                     </div>
                     <div>
                         <label :for="fieldId('pekerjaan')" class="label">Pekerjaan</label>
-                        <input :id="fieldId('pekerjaan')" v-model="form.pekerjaan" class="input min-h-11" />
+                        <input :id="fieldId('pekerjaan')" v-model="form.pekerjaan" class="input min-h-11" @blur="rapikan('pekerjaan')" />
                     </div>
                 </div>
 
                 <div>
                     <label :for="fieldId('hobi')" class="label">Hobi / keterampilan</label>
-                    <input :id="fieldId('hobi')" v-model="form.hobi" class="input min-h-11" />
+                    <input :id="fieldId('hobi')" v-model="form.hobi" class="input min-h-11" @blur="rapikan('hobi')" />
                 </div>
             </section>
 
@@ -303,15 +313,16 @@ function removePhoto() {
                             v-model="form[key]"
                             class="input min-h-11 font-mono"
                             inputmode="numeric"
-                            maxlength="3"
+                            maxlength="2"
                             :aria-invalid="!!errors[key]"
                             :aria-describedby="errors[key] ? fieldId(`${key}-error`) : undefined"
+                            @blur="rapikan(key)"
                         />
                         <p v-if="errors[key]" :id="fieldId(`${key}-error`)" class="mt-1 text-[11px] font-medium text-danger">{{ errors[key] }}</p>
                     </div>
                     <div class="col-span-2 sm:col-span-1">
                         <label :for="fieldId('dusun')" class="label">Dusun</label>
-                        <input :id="fieldId('dusun')" v-model="form.dusun" class="input min-h-11" maxlength="20" />
+                        <input :id="fieldId('dusun')" v-model="form.dusun" class="input min-h-11" maxlength="20" @blur="rapikan('dusun')" />
                     </div>
                 </div>
 

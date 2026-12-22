@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Address;
 use App\Models\Member;
 use App\Models\OrganizationalUnit;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -99,9 +100,11 @@ class AddressController extends Controller
 
         $parentId = $data['parentId'] ?? null;
 
+        $name = TextNormalizer::pascal($data['nama']) ?? '';
+
         $duplicate = Address::query()
             ->where('parent_id', $parentId)
-            ->whereRaw('lower(name) = ?', [mb_strtolower(trim($data['nama']))])
+            ->whereRaw('lower(name) = ?', [mb_strtolower($name)])
             ->when($address !== null, fn ($query) => $query->whereKeyNot($address->getKey()))
             ->exists();
 
@@ -112,7 +115,7 @@ class AddressController extends Controller
         return [
             'parent_id' => $parentId,
             'code' => trim($data['kode']),
-            'name' => trim($data['nama']),
+            'name' => $name,
             'level' => $data['tingkat'],
         ];
     }

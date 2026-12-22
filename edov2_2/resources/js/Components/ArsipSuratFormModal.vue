@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import SearchSelect from './SearchSelect.vue';
 import { todayISO } from '@/utils/format';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -111,14 +112,14 @@ function submit() {
     if (!ready.value || props.processing) return;
     const serialize = (rows) => rows.map((party) => party.kind === 'unit'
         ? { organizational_unit_id: party.unitId }
-        : { name: party.name.trim() });
+        : { name: pascalCase(party.name) });
 
     emit('submit', {
         direction: direction.value,
         organizational_unit_id: form.organizational_unit_id,
         senders: serialize(form.senders),
         recipients: serialize(form.recipients),
-        subject: form.subject.trim(),
+        subject: pascalCase(form.subject),
         letter_date: form.letter_date,
         sent_or_received_date: form.sent_or_received_date,
         number: automatic.value ? suggestedNumber.value : form.number.trim(),
@@ -147,7 +148,7 @@ function submit() {
             </div>
             <div>
                 <label for="arsip-perihal" class="label">Perihal <span class="text-danger">*</span></label>
-                <input id="arsip-perihal" v-model="form.subject" class="input" maxlength="255" required />
+                <input id="arsip-perihal" v-model="form.subject" class="input" maxlength="255" required @blur="form.subject = pascalCase(form.subject)" />
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>

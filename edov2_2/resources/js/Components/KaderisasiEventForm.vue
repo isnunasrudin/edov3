@@ -5,6 +5,7 @@ import DateRangePicker from './DateRangePicker.vue';
 import { FORMAL_PENGKADERAN } from '@/data/reference';
 import { todayISO } from '@/utils/format';
 import { tipeEvent } from '@/utils/kaderisasi';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     item: { type: Object, default: null },
@@ -81,6 +82,9 @@ function removeOrganizer(id) {
 }
 
 async function submit() {
+    if (form.type === 'nonformal') form.nama = pascalCase(form.nama);
+    form.lokasi = pascalCase(form.lokasi);
+    if (form.isExternal) form.externalPelaksana = pascalCase(form.externalPelaksana);
     const invalidNumber = ['durasi', 'kuotaInternal', 'kuotaExternal']
         .find((key) => document.getElementById(field(key))?.validity.badInput);
 
@@ -151,7 +155,7 @@ async function submit() {
                     </template>
                     <template v-else>
                         <label :for="field('nama')" class="label">Nama kegiatan <span class="text-danger">*</span></label>
-                        <input :id="field('nama')" v-model="form.nama" class="input min-h-11" placeholder="Sekolah Kader Digital" required :aria-invalid="!!errors.nama" :aria-describedby="errors.nama ? field('nama-error') : undefined" />
+        <input :id="field('nama')" v-model="form.nama" class="input min-h-11" placeholder="Sekolah Kader Digital" required :aria-invalid="!!errors.nama" :aria-describedby="errors.nama ? field('nama-error') : undefined" @blur="form.nama = pascalCase(form.nama)" />
                     </template>
                     <p v-if="errors.nama" :id="field('nama-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nama }}</p>
                 </div>
@@ -177,7 +181,7 @@ async function submit() {
 
                 <div>
                     <label :for="field('lokasi')" class="label">Tempat pelaksanaan</label>
-                    <input :id="field('lokasi')" v-model="form.lokasi" class="input min-h-11" placeholder="SMKN 1 Trenggalek" />
+                    <input :id="field('lokasi')" v-model="form.lokasi" class="input min-h-11" placeholder="SMKN 1 Trenggalek" @blur="form.lokasi = pascalCase(form.lokasi)" />
                 </div>
             </section>
 
@@ -200,7 +204,7 @@ async function submit() {
 
                     <div v-if="form.isExternal" class="mt-3">
                         <label :for="field('externalPelaksana')" class="label">Nama penyelenggara <span class="text-danger">*</span></label>
-                        <input :id="field('externalPelaksana')" v-model="form.externalPelaksana" class="input min-h-11" placeholder="PW IPNU Jawa Timur" required :aria-invalid="!!errors.externalPelaksana" :aria-describedby="errors.externalPelaksana ? field('pelaksana-error') : undefined" />
+                        <input :id="field('externalPelaksana')" v-model="form.externalPelaksana" class="input min-h-11" placeholder="PW IPNU Jawa Timur" required :aria-invalid="!!errors.externalPelaksana" :aria-describedby="errors.externalPelaksana ? field('pelaksana-error') : undefined" @blur="form.externalPelaksana = pascalCase(form.externalPelaksana)" />
                         <p v-if="errors.externalPelaksana" :id="field('pelaksana-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.externalPelaksana }}</p>
                     </div>
                     <div v-else class="mt-3">

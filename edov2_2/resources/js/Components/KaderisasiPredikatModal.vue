@@ -3,6 +3,7 @@ import { reactive, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import BaseModal from './BaseModal.vue';
 import { showToast } from '@/composables/useToast';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -42,7 +43,7 @@ function simpan(row) {
     router.patch(`/sh3d0w/kaderisasi/${props.eventId}/predikat/${row.id}`, {
         minimum_score: Number(row.minimum_score),
         maximum_score: Number(row.maximum_score),
-        name: row.name,
+        name: pascalCase(row.name),
     }, {
         preserveScroll: true,
         onSuccess: () => showToast('Rentang predikat diperbarui.'),
@@ -68,7 +69,7 @@ function tambah() {
     router.post(`/sh3d0w/kaderisasi/${props.eventId}/predikat`, {
         minimum_score: Number(draft.minimum_score),
         maximum_score: Number(draft.maximum_score),
-        name: draft.name,
+        name: pascalCase(draft.name),
     }, {
         preserveScroll: true,
         onSuccess: () => {

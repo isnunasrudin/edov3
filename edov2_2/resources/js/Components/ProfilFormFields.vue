@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import AlamatPicker from './AlamatPicker.vue';
 import BaseModal from './BaseModal.vue';
 import { GENDER_OPTIONS } from '@/utils/anggota';
+import { normalizeRtRw, pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
     type: { type: String, required: true },
@@ -60,7 +61,21 @@ const contact = reactive({
 });
 
 function kirim() {
+    for (const key of ['name', 'birth_place', 'hamlet', 'occupation', 'hobbies']) {
+        biodata[key] = pascalCase(biodata[key]);
+    }
+    for (const key of ['neighborhood_unit_code', 'community_unit_code']) {
+        biodata[key] = normalizeRtRw(biodata[key]);
+    }
     emit('submit', props.type === 'biodata' ? { ...biodata } : { ...contact });
+}
+
+function rapikan(key) {
+    if (['name', 'birth_place', 'hamlet', 'occupation', 'hobbies'].includes(key)) {
+        biodata[key] = pascalCase(biodata[key]);
+    } else if (['neighborhood_unit_code', 'community_unit_code'].includes(key)) {
+        biodata[key] = normalizeRtRw(biodata[key]);
+    }
 }
 </script>
 
@@ -70,10 +85,10 @@ function kirim() {
 
         <template v-if="type === 'biodata'">
             <div class="grid gap-3 sm:grid-cols-2">
-                <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="biodata.name" class="input min-h-11" maxlength="100" required /></div>
+                <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="biodata.name" class="input min-h-11" maxlength="100" required @blur="rapikan('name')" /></div>
                 <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked"><option v-for="option in GENDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option></select><p v-if="genderLocked" class="mt-1 text-[10px] text-muted">Tidak dapat diubah setelah memiliki NIA/keanggotaan.</p></div>
                 <div class="sm:col-span-2"><label for="biodata-nik" class="label">NIK</label><input id="biodata-nik" v-model="biodata.national_id" inputmode="numeric" maxlength="16" autocomplete="off" class="input min-h-11 font-mono" :placeholder="nationalIdPlaceholder" /><p class="mt-1 text-[10px] text-muted">Kosongkan jika tidak ingin mengubah NIK. NIK disimpan terenkripsi.</p></div>
-                <div><label for="biodata-lahir" class="label">Tempat lahir</label><input id="biodata-lahir" v-model="biodata.birth_place" class="input min-h-11" maxlength="100" /></div>
+                <div><label for="biodata-lahir" class="label">Tempat lahir</label><input id="biodata-lahir" v-model="biodata.birth_place" class="input min-h-11" maxlength="100" @blur="rapikan('birth_place')" /></div>
                 <div><label for="biodata-tanggal" class="label">Tanggal lahir</label><input id="biodata-tanggal" v-model="biodata.birth_date" type="date" class="input min-h-11" /></div>
                 <div class="sm:col-span-2">
                     <label v-if="domisiliPopup" for="biodata-domisili" class="label">Domisili</label>
@@ -96,12 +111,12 @@ function kirim() {
                         </div>
                     </BaseModal>
                 </div>
-                <div><label for="biodata-rt" class="label">RT</label><input id="biodata-rt" v-model="biodata.neighborhood_unit_code" class="input min-h-11" maxlength="10" /></div>
-                <div><label for="biodata-rw" class="label">RW</label><input id="biodata-rw" v-model="biodata.community_unit_code" class="input min-h-11" maxlength="10" /></div>
-                <div class="sm:col-span-2"><label for="biodata-dusun" class="label">Dusun</label><input id="biodata-dusun" v-model="biodata.hamlet" class="input min-h-11" maxlength="100" /></div>
+                <div><label for="biodata-rt" class="label">RT</label><input id="biodata-rt" v-model="biodata.neighborhood_unit_code" class="input min-h-11" inputmode="numeric" maxlength="2" @blur="rapikan('neighborhood_unit_code')" /></div>
+                <div><label for="biodata-rw" class="label">RW</label><input id="biodata-rw" v-model="biodata.community_unit_code" class="input min-h-11" inputmode="numeric" maxlength="2" @blur="rapikan('community_unit_code')" /></div>
+                <div class="sm:col-span-2"><label for="biodata-dusun" class="label">Dusun</label><input id="biodata-dusun" v-model="biodata.hamlet" class="input min-h-11" maxlength="100" @blur="rapikan('hamlet')" /></div>
                 <div><label for="biodata-tahun" class="label">Tahun masuk</label><input id="biodata-tahun" v-model="biodata.joined_year" type="number" min="1954" :max="currentYear" class="input min-h-11" /></div>
-                <div><label for="biodata-pekerjaan" class="label">Pekerjaan</label><input id="biodata-pekerjaan" v-model="biodata.occupation" class="input min-h-11" maxlength="100" /></div>
-                <div><label for="biodata-hobi" class="label">Hobi</label><input id="biodata-hobi" v-model="biodata.hobbies" class="input min-h-11" maxlength="150" /></div>
+                <div><label for="biodata-pekerjaan" class="label">Pekerjaan</label><input id="biodata-pekerjaan" v-model="biodata.occupation" class="input min-h-11" maxlength="100" @blur="rapikan('occupation')" /></div>
+                <div><label for="biodata-hobi" class="label">Hobi</label><input id="biodata-hobi" v-model="biodata.hobbies" class="input min-h-11" maxlength="150" @blur="rapikan('hobbies')" /></div>
                 <div><label for="biodata-nikah" class="label">Status pernikahan</label><select id="biodata-nikah" v-model="biodata.marital_status" class="select min-h-11"><option value="">—</option><option value="belum_menikah">Belum menikah</option><option value="menikah">Menikah</option></select></div>
             </div>
         </template>

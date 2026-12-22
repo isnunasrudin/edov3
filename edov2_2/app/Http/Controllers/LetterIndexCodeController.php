@@ -6,6 +6,7 @@ use App\Models\Letter;
 use App\Models\LetterIndexCode;
 use App\Models\LetterNumberingRule;
 use App\Models\LetterTemplate;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -103,7 +104,7 @@ class LetterIndexCodeController extends Controller
         ]);
 
         $data['code'] = trim((string) $data['code']);
-        $data['name'] = trim((string) $data['name']);
+        $data['name'] = TextNormalizer::pascal((string) $data['name']) ?? '';
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
 
         if (($data['scope'] === 'JOINT') !== ($data['category'] === 'JOINT')) {

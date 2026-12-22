@@ -11,6 +11,7 @@ use App\Models\RegisteredLetterNumber;
 use App\Models\StoredFile;
 use App\Support\Access;
 use App\Support\LetterNumbering;
+use App\Support\TextNormalizer;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -127,6 +128,7 @@ class LetterArchiveController extends Controller
         abort_unless($access->can($user, $unit, 'letter.manage'), 403);
 
         $direction = $data['direction'];
+        $data['subject'] = TextNormalizer::pascal($data['subject']) ?? '';
         $ownerRole = $direction === 'OUTGOING' ? 'SENDER' : 'RECIPIENT';
         $parties = $this->archiveParties($data, $unit, $ownerRole);
         $indexCode = isset($data['letter_index_code_id']) ? LetterIndexCode::find($data['letter_index_code_id']) : null;
@@ -253,7 +255,7 @@ class LetterArchiveController extends Controller
                     throw ValidationException::withMessages(["$field.$index.organizational_unit_id" => 'Pilih pimpinan terdaftar yang masih aktif.']);
                 }
 
-                $name = $unit ? $this->unitName($unit) : $party['name'];
+                $name = $unit ? $this->unitName($unit) : (TextNormalizer::pascal($party['name']) ?? '');
                 $key = $id === null ? 'name:'.Str::of($name)->lower()->squish()->value() : 'unit:'.$id;
                 if (isset($seen[$key])) {
                     throw ValidationException::withMessages(["$field.$index" => 'Pihak ini sudah tercantum pada sisi yang sama.']);

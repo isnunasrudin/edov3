@@ -5,6 +5,7 @@ import SearchSelect from './SearchSelect.vue';
 import { alamatById, alamatPath, buatPimpinan, dashboard } from '@/stores/dashboard';
 import { BANOM_PIMPINAN, identitasPimpinan } from '@/utils/pimpinan';
 import { showToast } from '@/composables/useToast';
+import { pascalCase } from '@/utils/normalize';
 
 const props = defineProps({ open: { type: Boolean, default: false } });
 const emit = defineEmits(['close', 'saved']);
@@ -22,7 +23,7 @@ const wilayahOptions = computed(() => dashboard.alamat
 const preview = computed(() => {
     const wilayah = alamatById(form.addressId);
     if (!wilayah || (form.isKomisariat && !form.komisariatName.trim())) return [];
-    const address = form.isKomisariat ? { nama: form.komisariatName.trim(), tingkat: 'komisariat' } : wilayah;
+    const address = form.isKomisariat ? { nama: pascalCase(form.komisariatName), tingkat: 'komisariat' } : wilayah;
     return form.banoms.map((org) => identitasPimpinan(address, org)?.nama).filter(Boolean);
 });
 
@@ -33,6 +34,7 @@ watch(() => props.open, (open) => {
 });
 
 function submit() {
+    if (form.isKomisariat) form.komisariatName = pascalCase(form.komisariatName);
     const result = buatPimpinan(form);
     errors.value = result.errors ?? {};
     if (!result.pimpinans) return;
@@ -67,7 +69,7 @@ function submit() {
 
             <div v-if="form.isKomisariat">
                 <label for="pimpinan-instansi" class="label">Nama instansi <span class="text-danger">*</span></label>
-                <input id="pimpinan-instansi" v-model="form.komisariatName" class="input min-h-11" maxlength="120" :aria-invalid="!!errors.komisariatName" :aria-describedby="errors.komisariatName ? 'pimpinan-instansi-error' : undefined" required />
+                <input id="pimpinan-instansi" v-model="form.komisariatName" class="input min-h-11" maxlength="120" :aria-invalid="!!errors.komisariatName" :aria-describedby="errors.komisariatName ? 'pimpinan-instansi-error' : undefined" required @blur="form.komisariatName = pascalCase(form.komisariatName)" />
                 <p v-if="errors.komisariatName" id="pimpinan-instansi-error" class="mt-1 text-xs text-danger">{{ errors.komisariatName }}</p>
             </div>
 

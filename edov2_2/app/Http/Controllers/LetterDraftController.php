@@ -7,6 +7,7 @@ use App\Models\LetterIndexCode;
 use App\Models\LetterTemplate;
 use App\Models\OrganizationalUnit;
 use App\Support\Access;
+use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -45,6 +46,10 @@ class LetterDraftController extends Controller
             'subject' => ['nullable', 'string', 'max:255'],
             'letter_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
+
+        if (array_key_exists('subject', $data)) {
+            $data['subject'] = TextNormalizer::pascal($data['subject']);
+        }
 
         $user = $request->user();
         $unit = OrganizationalUnit::query()->active()->findOrFail($data['organizational_unit_id']);
@@ -112,6 +117,10 @@ class LetterDraftController extends Controller
             'index_code_id' => ['nullable', 'string', 'max:26', 'exists:letter_index_codes,id'],
             'updated_at' => ['nullable', 'string', 'max:40'],
         ]);
+
+        if (array_key_exists('subject', $data)) {
+            $data['subject'] = TextNormalizer::pascal($data['subject']);
+        }
 
         if (isset($data['updated_at']) && $data['updated_at'] !== $letter->updated_at?->toIso8601String()) {
             throw ValidationException::withMessages([

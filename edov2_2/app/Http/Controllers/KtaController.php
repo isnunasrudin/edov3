@@ -155,6 +155,31 @@ class KtaController extends Controller
     }
 
     /**
+     * Batalkan pengajuan KTA milik akun yang masih menunggu.
+     */
+    public function destroyRequest(Request $request, MembershipCardRequest $membershipCardRequest): RedirectResponse
+    {
+        $member = $request->user()->member;
+
+        abort_if($member === null, 404, 'This account has no member profile.');
+        abort_unless($membershipCardRequest->member_id === $member->getKey(), 404);
+
+        $deleted = MembershipCardRequest::query()
+            ->whereKey($membershipCardRequest->getKey())
+            ->where('member_id', $member->getKey())
+            ->where('status', MembershipCardRequest::STATUS_SUBMITTED)
+            ->delete();
+
+        if ($deleted === 0) {
+            throw ValidationException::withMessages([
+                'request' => 'Hanya pengajuan KTA yang masih menunggu yang dapat dibatalkan.',
+            ]);
+        }
+
+        return back();
+    }
+
+    /**
      * Setujui atau tolak pengajuan KTA.
      */
     public function processRequest(Request $request, MembershipCardRequest $membershipCardRequest): RedirectResponse

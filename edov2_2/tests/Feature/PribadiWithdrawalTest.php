@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CertificateNumber;
 use App\Models\Member;
 use App\Models\Membership;
+use App\Models\MembershipCardRequest;
 use App\Models\Organization;
 use App\Models\TrainingEnrollment;
 use App\Models\User;
@@ -65,6 +66,31 @@ class PribadiWithdrawalTest extends TestCase
 
         $this->assertModelMissing($pending);
         $this->assertModelExists($active);
+        $this->assertModelExists($other);
+    }
+
+    public function test_member_can_withdraw_only_their_own_pending_card_request(): void
+    {
+        $user = User::factory()->create();
+        $member = Member::factory()->forUser($user)->create();
+        $pending = MembershipCardRequest::factory()->create(['member_id' => $member->id]);
+        $processed = MembershipCardRequest::factory()->create([
+            'member_id' => $member->id,
+            'status' => MembershipCardRequest::STATUS_REJECTED,
+            'processed_at' => now(),
+        ]);
+        $other = MembershipCardRequest::factory()->create();
+
+        $this->actingAs($user)->withoutVite();
+
+        $this->get(route('pribadi.kta'))->assertInertia(fn (Assert $page) => $page
+            ->where('profile.card_request.id', $pending->id));
+        $this->delete(route('pribadi.kta.pengajuan.destroy', $other))->assertNotFound();
+        $this->delete(route('pribadi.kta.pengajuan.destroy', $processed))->assertSessionHasErrors('request');
+        $this->delete(route('pribadi.kta.pengajuan.destroy', $pending))->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertModelMissing($pending);
+        $this->assertModelExists($processed);
         $this->assertModelExists($other);
     }
 }

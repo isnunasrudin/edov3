@@ -134,6 +134,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/keanggotaan', [PribadiController::class, 'keanggotaan'])->name('keanggotaan');
         Route::get('/kta', [PribadiController::class, 'kta'])->name('kta');
         Route::post('/kta/pengajuan', [KtaController::class, 'storeRequest'])->name('kta.pengajuan.store');
+        Route::delete('/kta/pengajuan/{membershipCardRequest}', [KtaController::class, 'destroyRequest'])->name('kta.pengajuan.destroy');
 
         Route::patch('/profil', [MemberProfileController::class, 'updateOwnBiodata'])->name('profil.update');
         Route::patch('/kontak', [MemberProfileController::class, 'updateOwnContacts'])->name('kontak.update');

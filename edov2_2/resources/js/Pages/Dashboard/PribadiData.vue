@@ -69,6 +69,20 @@ function ajukanKta() {
         onError: (errors) => showToast(errors.request ?? 'Pengajuan gagal dikirim.', 'error'),
     });
 }
+
+const ktaWithdrawal = ref(null);
+
+function batalkanPengajuanKta() {
+    const row = ktaWithdrawal.value;
+    if (!row) return;
+    ktaWithdrawal.value = null;
+
+    router.delete(`/me/kta/pengajuan/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Pengajuan KTA dibatalkan.'),
+        onError: (errors) => showToast(errors.request ?? 'Pengajuan KTA gagal dibatalkan.', 'error'),
+    });
+}
 </script>
 
 <template>
@@ -114,6 +128,9 @@ function ajukanKta() {
                 <div v-else-if="profile.card_request" class="mt-4 rounded-xl bg-accent-soft/60 p-3">
                     <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Pengajuan KTA</p>
                     <p class="mt-1 text-xs font-semibold">Menunggu konfirmasi pengurus.</p>
+                    <button type="button" class="btn-ghost btn-sm mt-2 min-h-10 w-full justify-center text-danger" @click="ktaWithdrawal = profile.card_request">
+                        Batalkan Pengajuan
+                    </button>
                 </div>
                 <button v-else-if="profile.nia" type="button" class="btn-primary mt-4 min-h-10 w-full" @click="ajukanKta">
                     <i class="ph-light ph-paper-plane-tilt" aria-hidden="true"></i> Ajukan KTA
@@ -202,4 +219,8 @@ function ajukanKta() {
         subtitle="Pendaftaran akan ditarik dari daftar peserta."
         :message="`Batalkan pendaftaran untuk ${pendaftaranBatal?.event_name ?? pendaftaranBatal?.event ?? 'kegiatan ini'}?`"
         confirm-label="Batalkan Pendaftaran" @close="pendaftaranBatal = null" @confirm="batalkanPendaftaran" />
+    <ConfirmModal v-if="bagian === 'kta'" :open="!!ktaWithdrawal" title="Batalkan pengajuan KTA?"
+        subtitle="Pengajuan akan ditarik dari antrean pengurus."
+        message="Batalkan pengajuan KTA ini?"
+        confirm-label="Batalkan Pengajuan" @close="ktaWithdrawal = null" @confirm="batalkanPengajuanKta" />
 </template>

@@ -137,7 +137,7 @@ const nilaiRows = computed(() => {
 function simpanEvent(payload) {
     eventError.value = '';
 
-    router.patch(`/dashboard/kaderisasi/${id.value}`, payload, {
+    router.patch(`/sh3d0w/kaderisasi/${id.value}`, payload, {
         preserveScroll: true,
         onSuccess: () => showToast('Data event diperbarui.', 'success'),
         onError: (errors) => {
@@ -150,7 +150,7 @@ function simpanEvent(payload) {
 }
 
 function hitungUlang() {
-    router.put(`/dashboard/kaderisasi/${id.value}/predikat`, {}, {
+    router.put(`/sh3d0w/kaderisasi/${id.value}/predikat`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Predikat event dihitung ulang.', 'success'),
         onError: () => showToast('Predikat gagal dihitung ulang.', 'error'),
@@ -177,7 +177,7 @@ function saveNilai() {
         Object.fromEntries(Object.entries(components).map(([key, value]) => [key, value === '' ? '' : Number(value)])),
     ]));
 
-    router.put(`/dashboard/kaderisasi/${id.value}/nilai/${nilaiEditing.value.id}`, { scores }, {
+    router.put(`/sh3d0w/kaderisasi/${id.value}/nilai/${nilaiEditing.value.id}`, { scores }, {
         preserveScroll: true,
         onSuccess: () => {
             nilaiEditing.value = null;
@@ -190,11 +190,11 @@ function saveNilai() {
 }
 
 function confirmDelete() {
-    router.delete(`/dashboard/kaderisasi/${id.value}`, {
+    router.delete(`/sh3d0w/kaderisasi/${id.value}`, {
         onSuccess: () => {
             deleting.value = false;
             showToast('Event pengkaderan berhasil dihapus.', 'success');
-            router.visit('/dashboard/kaderisasi');
+            router.visit('/sh3d0w/kaderisasi');
         },
         onError: () => {
             deleting.value = false;
@@ -209,7 +209,7 @@ function confirmDelete() {
 
     <div>
         <div class="flex flex-wrap items-center gap-2">
-            <Link href="/dashboard/kaderisasi" class="btn-ghost btn-sm min-h-11">
+            <Link href="/sh3d0w/kaderisasi" class="btn-ghost btn-sm min-h-11">
                 <i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i>
                 Kembali
             </Link>

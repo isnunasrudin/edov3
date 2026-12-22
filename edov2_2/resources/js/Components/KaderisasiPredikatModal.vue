@@ -39,7 +39,7 @@ function fail(errors) {
 function simpan(row) {
     error.value = '';
 
-    router.patch(`/dashboard/kaderisasi/${props.eventId}/predikat/${row.id}`, {
+    router.patch(`/sh3d0w/kaderisasi/${props.eventId}/predikat/${row.id}`, {
         minimum_score: Number(row.minimum_score),
         maximum_score: Number(row.maximum_score),
         name: row.name,
@@ -53,7 +53,7 @@ function simpan(row) {
 function hapus(row) {
     error.value = '';
 
-    router.delete(`/dashboard/kaderisasi/${props.eventId}/predikat/${row.id}`, {
+    router.delete(`/sh3d0w/kaderisasi/${props.eventId}/predikat/${row.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Rentang predikat dihapus.'),
         onError: () => {
@@ -65,7 +65,7 @@ function hapus(row) {
 function tambah() {
     error.value = '';
 
-    router.post(`/dashboard/kaderisasi/${props.eventId}/predikat`, {
+    router.post(`/sh3d0w/kaderisasi/${props.eventId}/predikat`, {
         minimum_score: Number(draft.minimum_score),
         maximum_score: Number(draft.maximum_score),
         name: draft.name,

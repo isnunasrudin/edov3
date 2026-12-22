@@ -28,7 +28,7 @@ const kembali = computed(() => ({
 function simpan(payload) {
     submitError.value = '';
 
-    router.put(`/dashboard/persuratan/nomor-sertifikat/pengaturan/${banom.value}`, payload, {
+    router.put(`/sh3d0w/persuratan/nomor-sertifikat/pengaturan/${banom.value}`, payload, {
         preserveScroll: true,
         onSuccess: () => showToast(`Aturan penomoran ${banom.value} disimpan.`),
         onError: (errors) => {

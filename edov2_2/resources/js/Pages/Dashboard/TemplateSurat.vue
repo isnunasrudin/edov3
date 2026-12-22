@@ -36,7 +36,7 @@ function bukaForm() {
 function simpan(payload) {
     modalError.value = '';
 
-    router.post('/dashboard/persuratan/template-surat', payload, {
+    router.post('/sh3d0w/persuratan/template-surat', payload, {
         preserveScroll: true,
         onSuccess: () => {
             jenisAktif.value = payload.scope === 'ADMIN' ? 'admin' : 'saya';

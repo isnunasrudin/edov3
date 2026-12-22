@@ -37,7 +37,7 @@ function pilih(unit) {
 
     mulaiSplashRuang('ORGANIZATION');
 
-    router.post('/dashboard/konteks', {
+    router.post('/sh3d0w/konteks', {
         organizational_unit_id: unit.id,
         membership_id: unit.memberships?.[0]?.id ?? null,
     }, {
@@ -52,7 +52,7 @@ function pilih(unit) {
 function keluar() {
     mulaiSplashRuang('PERSONAL');
 
-    router.delete('/dashboard/konteks', {
+    router.delete('/sh3d0w/konteks', {
         preserveScroll: true,
         showProgress: false,
         onError: () => batalkanSplashAktif(),

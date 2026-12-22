@@ -94,8 +94,8 @@ function submit() {
             },
         };
 
-        if (editing.value) router.patch(`/dashboard/jenis-surat/${editing.value.id}`, payload, options);
-        else router.post('/dashboard/jenis-surat', payload, options);
+        if (editing.value) router.patch(`/sh3d0w/jenis-surat/${editing.value.id}`, payload, options);
+        else router.post('/sh3d0w/jenis-surat', payload, options);
 
         return;
     }
@@ -115,7 +115,7 @@ function hapus() {
     deleting.value = null;
 
     if (serverMode.value) {
-        router.delete(`/dashboard/jenis-surat/${item.id}`, {
+        router.delete(`/sh3d0w/jenis-surat/${item.id}`, {
             preserveScroll: true,
             onSuccess: () => showToast('Kode indeks dihapus.'),
             onError: (errors) => showToast(errors.code ?? 'Kode tidak dapat dihapus.', 'error'),

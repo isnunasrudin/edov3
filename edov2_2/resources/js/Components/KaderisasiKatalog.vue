@@ -56,13 +56,13 @@ function submit() {
         },
     };
 
-    if (editing.value) router.patch(`/dashboard/kaderisasi/pengaturan/materi/${editing.value.id}`, payload, options);
-    else router.post('/dashboard/kaderisasi/pengaturan/materi', payload, options);
+    if (editing.value) router.patch(`/sh3d0w/kaderisasi/pengaturan/materi/${editing.value.id}`, payload, options);
+    else router.post('/sh3d0w/kaderisasi/pengaturan/materi', payload, options);
 }
 
 function confirmDelete() {
     if (!deleting.value) return;
-    router.delete(`/dashboard/kaderisasi/pengaturan/materi/${deleting.value.id}`, {
+    router.delete(`/sh3d0w/kaderisasi/pengaturan/materi/${deleting.value.id}`, {
         preserveScroll: true,
         onSuccess: () => { deleting.value = null; showToast('Materi katalog dihapus.'); },
         onError: () => { deleting.value = null; showToast('Materi tidak dapat dihapus.', 'error'); },

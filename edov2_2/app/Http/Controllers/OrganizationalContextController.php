@@ -54,7 +54,7 @@ class OrganizationalContextController extends Controller
             'dashboard_mode' => 'ORGANIZATION',
         ]);
 
-        return back()->with('status', 'Organizational context updated.');
+        return redirect()->route('dashboard')->with('status', 'Organizational context updated.');
     }
 
     /**
@@ -65,6 +65,6 @@ class OrganizationalContextController extends Controller
         $request->session()->forget(['active_organizational_unit_id', 'active_membership_id']);
         $request->session()->put('dashboard_mode', 'PERSONAL');
 
-        return back()->with('status', 'Organizational context cleared.');
+        return redirect()->route('pribadi.beranda')->with('status', 'Organizational context cleared.');
     }
 }

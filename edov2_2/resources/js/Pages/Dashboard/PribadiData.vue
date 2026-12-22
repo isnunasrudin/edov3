@@ -41,7 +41,7 @@ const member = computed(() => (props.profile === null ? null : {
 }));
 
 function daftarKegiatan(event) {
-    router.post(`/dashboard/pribadi/pengkaderan/${event.id}/daftar`, {}, {
+    router.post(`/me/pengkaderan/${event.id}/daftar`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Pendaftaran kegiatan dikirim.'),
         onError: (errors) => showToast(errors.event ?? 'Pendaftaran gagal dikirim.', 'error'),
@@ -55,7 +55,7 @@ function batalkanPendaftaran() {
     if (!row) return;
     pendaftaranBatal.value = null;
 
-    router.delete(`/dashboard/pribadi/pengkaderan/pendaftaran/${row.id}`, {
+    router.delete(`/me/pengkaderan/pendaftaran/${row.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Pendaftaran dibatalkan.'),
         onError: (errors) => showToast(errors.event ?? 'Pendaftaran gagal dibatalkan.', 'error'),
@@ -63,7 +63,7 @@ function batalkanPendaftaran() {
 }
 
 function ajukanKta() {
-    router.post('/dashboard/pribadi/kta/pengajuan', {}, {
+    router.post('/me/kta/pengajuan', {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Pengajuan KTA dikirim.'),
         onError: (errors) => showToast(errors.request ?? 'Pengajuan gagal dikirim.', 'error'),
@@ -75,7 +75,7 @@ function ajukanKta() {
     <Head :title="`${judulHalaman} · EDO v2`" />
     <PageHeader eyebrow="Pribadi" :title="judulHalaman" :description="deskripsiHalaman" :icon="halaman.icon">
         <template #actions>
-            <Link v-if="bagian !== 'beranda'" href="/dashboard" class="btn-secondary btn-sm min-h-10">
+            <Link v-if="bagian !== 'beranda'" href="/me" class="btn-secondary btn-sm min-h-10">
                 <i class="ph-light ph-arrow-left" aria-hidden="true"></i> Beranda Pribadi
             </Link>
         </template>

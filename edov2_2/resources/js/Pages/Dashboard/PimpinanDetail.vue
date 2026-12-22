@@ -17,6 +17,6 @@ defineProps({
     <PimpinanProfil v-if="unit" :unit="unit" />
     <div v-else class="card p-10 text-center">
         <EmptyState icon="ph-buildings" title="Pimpinan tidak ditemukan" description="Data pimpinan mungkin sudah dihapus atau bukan ID server." />
-        <Link href="/dashboard/pimpinan" class="btn-primary mt-5">Kembali ke daftar pimpinan</Link>
+        <Link href="/sh3d0w/pimpinan" class="btn-primary mt-5">Kembali ke daftar pimpinan</Link>
     </div>
 </template>

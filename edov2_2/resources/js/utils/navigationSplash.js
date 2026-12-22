@@ -79,7 +79,7 @@ function batalkanSplash(ticket) {
 }
 
 export function mulaiSplashRuang(mode) {
-    const ticket = mulaiSplash(profilRuang(mode), '/dashboard');
+    const ticket = mulaiSplash(profilRuang(mode), mode === 'PERSONAL' ? '/me' : '/sh3d0w');
 
     if (ticket) ticket.berangkat = true;
 

@@ -52,7 +52,7 @@ function hapusTemplate() {
     if (!target || !bolehKelola(target)) return;
 
     if (serverMode.value) {
-        router.delete(`/dashboard/persuratan/template-surat/${target.id}`, {
+        router.delete(`/sh3d0w/persuratan/template-surat/${target.id}`, {
             preserveScroll: true,
             onSuccess: () => showToast('Template diarsipkan.'),
             onError: () => showToast('Template tidak dapat dihapus.', 'error'),

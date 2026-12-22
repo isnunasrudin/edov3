@@ -40,7 +40,7 @@ function simpan() {
     error.value = '';
     saving.value = true;
 
-    router.put(`/dashboard/kaderisasi/${props.eventId}/tim`, {
+    router.put(`/sh3d0w/kaderisasi/${props.eventId}/tim`, {
         trainer_ids: [...trainerIds.value],
         responsible_id: responsibleId.value,
     }, {

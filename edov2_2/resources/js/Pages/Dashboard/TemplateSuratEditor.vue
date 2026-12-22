@@ -84,7 +84,7 @@ function simpan(dokumen) {
             return;
         }
 
-        router.patch(`/dashboard/persuratan/template-surat/${props.templateData.id}/dokumen`, { document: dokumen }, {
+        router.patch(`/sh3d0w/persuratan/template-surat/${props.templateData.id}/dokumen`, { document: dokumen }, {
             preserveScroll: true,
             onSuccess: () => showToast('Template disimpan.'),
             onError: () => showToast('Template gagal disimpan.', 'error'),

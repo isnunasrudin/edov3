@@ -19,39 +19,40 @@ defineEmits(['toggle-sidebar']);
 const page = usePage();
 
 const titles = {
-    '/dashboard': 'Ringkasan Organisasi',
+    '/sh3d0w': 'Ringkasan Organisasi',
     [ARSIP_SURAT.masuk.href]: ARSIP_SURAT.masuk.label,
     [ARSIP_SURAT.keluar.href]: ARSIP_SURAT.keluar.label,
     [TEMPLATE_SURAT_PATH]: 'Template Surat',
     [NOMOR_SERTIFIKAT_PATH]: 'Nomor Sertifikat',
     [PENGATURAN_SERTIFIKAT_PATH]: 'Pengaturan Nomor Sertifikat',
     [PENGATURAN_PERSURATAN_PATH]: 'Pengaturan Persuratan',
-    '/dashboard/persuratan/tulis': 'Tulis Surat',
-    '/dashboard/anggota': 'Data Anggota',
+    '/sh3d0w/persuratan/tulis': 'Tulis Surat',
+    '/sh3d0w/anggota': 'Data Anggota',
     ...Object.fromEntries(Object.values(BAGIAN_PRIBADI).map(({ href, label }) => [href, label])),
-    '/dashboard/pimpinan': 'Manajemen Pimpinan',
-    '/dashboard/kaderisasi': 'Kaderisasi',
-    '/dashboard/kaderisasi/pengaturan': 'Pengaturan Pengkaderan',
-    '/dashboard/sinkronisasi': 'Sinkronisasi SISTA & Sirekan',
-    '/dashboard/kta': 'Kartu Tanda Anggota',
-    '/dashboard/jenis-jabatan': 'Jenis Jabatan',
+    '/sh3d0w/pimpinan': 'Manajemen Pimpinan',
+    '/sh3d0w/kaderisasi': 'Kaderisasi',
+    '/sh3d0w/kaderisasi/pengaturan': 'Pengaturan Pengkaderan',
+    '/sh3d0w/sinkronisasi': 'Sinkronisasi SISTA & Sirekan',
+    '/sh3d0w/kta': 'Kartu Tanda Anggota',
+    '/sh3d0w/jenis-jabatan': 'Jenis Jabatan',
     [JENIS_SURAT_PATH]: 'Jenis Surat',
-    '/dashboard/alamat': 'Alamat',
+    '/sh3d0w/alamat': 'Alamat',
 };
 
 const currentPath = computed(() => (page.url || '/').split(/[?#]/, 1)[0]);
 const hasContext = computed(() => Boolean(page.props.context?.active_organizational_unit_id));
 const pageTitle = computed(() => {
-    if (currentPath.value === '/dashboard') {
-        if (!props.pribadi) return hasContext.value ? 'Ringkasan Organisasi' : 'Pilih Pimpinan';
-
+    if (currentPath.value === '/sh3d0w') {
+        return hasContext.value ? 'Ringkasan Organisasi' : 'Pilih Pimpinan';
+    }
+    if (currentPath.value === '/me') {
         return page.props.hasMemberProfile ? 'Beranda Pribadi' : 'Pilih Pimpinan';
     }
     if (currentPath.value === PERSURATAN_PATH) return (ARSIP_SURAT[page.props.jenis] ?? ARSIP_SURAT.masuk).label;
     if (titles[currentPath.value]) return titles[currentPath.value];
-    if (currentPath.value.startsWith('/dashboard/pimpinan/')) return 'Detail Pimpinan';
-    if (currentPath.value.startsWith('/dashboard/anggota/')) return 'Detail Anggota';
-    if (currentPath.value.startsWith('/dashboard/kaderisasi/')) return 'Detail Kaderisasi';
+    if (currentPath.value.startsWith('/sh3d0w/pimpinan/')) return 'Detail Pimpinan';
+    if (currentPath.value.startsWith('/sh3d0w/anggota/')) return 'Detail Anggota';
+    if (currentPath.value.startsWith('/sh3d0w/kaderisasi/')) return 'Detail Kaderisasi';
 
     return 'EDO v2';
 });

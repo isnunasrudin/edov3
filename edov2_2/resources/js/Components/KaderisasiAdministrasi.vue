@@ -90,7 +90,7 @@ function submit() {
     error.value = '';
     submitting.value = true;
 
-    router.post(`/dashboard/kaderisasi/${props.eventId}/berkas`, {
+    router.post(`/sh3d0w/kaderisasi/${props.eventId}/berkas`, {
         attachment_type: uploadType.value,
         session_key: single(uploadType.value) ? '' : sessionName.value,
         file: selectedFile.value,
@@ -112,7 +112,7 @@ function submit() {
 function confirmDelete() {
     if (!deleting.value) return;
 
-    router.delete(`/dashboard/kaderisasi/${props.eventId}/berkas/${deleting.value.id}`, {
+    router.delete(`/sh3d0w/kaderisasi/${props.eventId}/berkas/${deleting.value.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             deleting.value = null;

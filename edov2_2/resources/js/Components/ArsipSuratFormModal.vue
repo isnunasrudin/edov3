@@ -77,7 +77,7 @@ const previewUrl = computed(() => {
         letter_date: form.letter_date,
     });
     if (selectedPartner.value) params.set('joint_partner_id', selectedPartner.value.id);
-    return `/dashboard/persuratan/arsip/pratinjau-nomor?${params}`;
+    return `/sh3d0w/persuratan/arsip/pratinjau-nomor?${params}`;
 });
 
 watch([previewUrl, revision], async ([url, attempt], _, onCleanup) => {

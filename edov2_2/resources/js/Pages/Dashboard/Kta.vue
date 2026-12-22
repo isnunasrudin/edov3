@@ -43,7 +43,7 @@ const selected = computed(() => (params.value.has('anggota')
     : filtered.value.find((item) => item.nia) ?? filtered.value[0] ?? null));
 
 function issueNia(row) {
-    router.post(`/dashboard/anggota/${row.id}/nia`, {}, {
+    router.post(`/sh3d0w/anggota/${row.id}/nia`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('NIA diterbitkan.'),
         onError: (errors) => showToast(errors.number ?? 'NIA gagal diterbitkan.', 'error'),
@@ -51,7 +51,7 @@ function issueNia(row) {
 }
 
 function revokeNia(row) {
-    router.delete(`/dashboard/anggota/${row.id}/nia`, {
+    router.delete(`/sh3d0w/anggota/${row.id}/nia`, {
         preserveScroll: true,
         onSuccess: () => showToast('NIA dicabut. Nomor lama tetap tersimpan sebagai riwayat.'),
         onError: (errors) => showToast(errors.number ?? 'NIA gagal dicabut.', 'error'),
@@ -59,7 +59,7 @@ function revokeNia(row) {
 }
 
 function terbitkanKartu(row) {
-    router.post(`/dashboard/kta/${row.id}/kartu`, {}, {
+    router.post(`/sh3d0w/kta/${row.id}/kartu`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Kartu anggota diterbitkan.'),
         onError: (errors) => showToast(errors.card ?? 'Kartu gagal diterbitkan.', 'error'),
@@ -67,7 +67,7 @@ function terbitkanKartu(row) {
 }
 
 function ajukanKta() {
-    router.post('/dashboard/kta/pengajuan', {}, {
+    router.post('/sh3d0w/kta/pengajuan', {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Pengajuan KTA dikirim.'),
         onError: (errors) => showToast(errors.request ?? 'Pengajuan gagal dikirim.', 'error'),
@@ -75,7 +75,7 @@ function ajukanKta() {
 }
 
 function prosesPengajuan(row, status) {
-    router.patch(`/dashboard/kta/pengajuan/${row.id}`, { status }, {
+    router.patch(`/sh3d0w/kta/pengajuan/${row.id}`, { status }, {
         preserveScroll: true,
         onSuccess: () => showToast(status === 'APPROVED' ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.'),
         onError: (errors) => showToast(errors.status ?? 'Pengajuan gagal diproses.', 'error'),
@@ -83,7 +83,7 @@ function prosesPengajuan(row, status) {
 }
 
 function buatBatch() {
-    router.post('/dashboard/kta/batch', {}, {
+    router.post('/sh3d0w/kta/batch', {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Batch cetak dibuat.'),
         onError: (errors) => showToast(errors.batch ?? 'Batch gagal dibuat.', 'error'),
@@ -97,7 +97,7 @@ function tambahKeBatch(batch) {
         return;
     }
 
-    router.post(`/dashboard/kta/batch/${batch.id}/kartu`, { membership_card_id: selected.value.card.id }, {
+    router.post(`/sh3d0w/kta/batch/${batch.id}/kartu`, { membership_card_id: selected.value.card.id }, {
         preserveScroll: true,
         onSuccess: () => showToast('Kartu ditambahkan ke batch.'),
         onError: (errors) => showToast(errors.membership_card_id ?? errors.batch ?? 'Kartu gagal ditambahkan.', 'error'),
@@ -105,7 +105,7 @@ function tambahKeBatch(batch) {
 }
 
 function cetakBatch(batch) {
-    router.patch(`/dashboard/kta/batch/${batch.id}/cetak`, {}, {
+    router.patch(`/sh3d0w/kta/batch/${batch.id}/cetak`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Batch ditandai tercetak.'),
         onError: (errors) => showToast(errors.batch ?? 'Batch gagal ditandai.', 'error'),

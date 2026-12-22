@@ -1,4 +1,4 @@
-export const PERSURATAN_PATH = '/dashboard/persuratan';
+export const PERSURATAN_PATH = '/sh3d0w/persuratan';
 export const EDITOR_SURAT_PATH = `${PERSURATAN_PATH}/tulis`;
 export const EDITOR_SURAT_BARU_PATH = `${PERSURATAN_PATH}/tulis-baru`;
 export const TEMPLATE_SURAT_PATH = `${PERSURATAN_PATH}/template-surat`;
@@ -6,7 +6,7 @@ export const EDITOR_TEMPLATE_SURAT_PATH = `${TEMPLATE_SURAT_PATH}/editor`;
 export const TULIS_DARI_TEMPLATE_PATH = `${TEMPLATE_SURAT_PATH}/tulis`;
 export const TEMPLATE_SURAT_PUBLIK_PATH = '/template-surat';
 export const TULIS_TEMPLATE_PUBLIK_PATH = `${TEMPLATE_SURAT_PUBLIK_PATH}/tulis`;
-export const JENIS_SURAT_PATH = '/dashboard/jenis-surat';
+export const JENIS_SURAT_PATH = '/sh3d0w/jenis-surat';
 export const NOMOR_SERTIFIKAT_PATH = `${PERSURATAN_PATH}/nomor-sertifikat`;
 export const PENGATURAN_SERTIFIKAT_PATH = `${NOMOR_SERTIFIKAT_PATH}/pengaturan`;
 export const PENGATURAN_PERSURATAN_PATH = `${PERSURATAN_PATH}/pengaturan`;

@@ -39,7 +39,7 @@ function removeComponent(index) {
 
 function saveComponents() {
     componentError.value = '';
-    router.put(`/dashboard/kaderisasi/pengaturan/skema/${selectedCode.value}`, {
+    router.put(`/sh3d0w/kaderisasi/pengaturan/skema/${selectedCode.value}`, {
         components: components.value.map((row) => ({
             key: row.key.trim(),
             label: row.label.trim(),
@@ -63,7 +63,7 @@ function removeBand(index) {
 
 function saveBands() {
     bandError.value = '';
-    router.put(`/dashboard/kaderisasi/pengaturan/predikat/${selectedCode.value}`, {
+    router.put(`/sh3d0w/kaderisasi/pengaturan/predikat/${selectedCode.value}`, {
         bands: bands.value.map((row) => ({
             minimum_score: Number(row.minimum_score),
             maximum_score: Number(row.maximum_score),

@@ -39,7 +39,7 @@ function run(action) {
     if (action.mode) {
         mulaiSplashRuang(action.mode);
 
-        router.post('/dashboard/mode', { mode: action.mode }, {
+        router.post('/sh3d0w/mode', { mode: action.mode }, {
             showProgress: false,
             onError: () => batalkanSplashAktif(),
             onHttpException: () => batalkanSplashAktif(),

@@ -51,7 +51,7 @@ class SearchController extends Controller
 
         $items = [
             ...$members->map(fn (Member $member): array => [
-                'route' => '/dashboard/anggota',
+                'route' => '/sh3d0w/anggota',
                 'params' => ['q' => $member->name],
                 'icon' => 'ph-user',
                 'type' => 'Anggota · '.(Member::banomForGender($member->gender) ?? 'IPNU'),
@@ -59,7 +59,7 @@ class SearchController extends Controller
                 'meta' => 'Buka profil anggota',
             ])->all(),
             ...$letters->map(fn (Letter $letter): array => [
-                'route' => '/dashboard/persuratan',
+                'route' => '/sh3d0w/persuratan',
                 'params' => ['q' => $letter->full_number ?? $letter->subject],
                 'icon' => $letter->status === 'ISSUED' ? 'ph-file-text' : 'ph-pencil-simple',
                 'type' => $letter->status === 'ISSUED' ? 'Surat terbit' : 'Draf surat',
@@ -67,7 +67,7 @@ class SearchController extends Controller
                 'meta' => $letter->full_number ?? 'Belum bernomor',
             ])->all(),
             ...$units->map(fn (OrganizationalUnit $unit): array => [
-                'route' => '/dashboard/pimpinan',
+                'route' => '/sh3d0w/pimpinan',
                 'params' => ['q' => $unit->legacy_name],
                 'icon' => 'ph-buildings',
                 'type' => 'Pimpinan · '.$unit->organization_code,

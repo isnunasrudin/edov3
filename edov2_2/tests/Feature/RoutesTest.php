@@ -20,19 +20,19 @@ class RoutesTest extends TestCase
             '/login',
             '/register',
             '/reset-pass',
-            '/dashboard',
-            '/dashboard/persuratan',
-            '/dashboard/anggota',
-            '/dashboard/anggota/a1',
-            '/dashboard/pimpinan',
-            '/dashboard/pimpinan/pim-07',
-            '/dashboard/kaderisasi',
-            '/dashboard/kaderisasi/p1',
-            '/dashboard/impersonate',
-            '/dashboard/sinkronisasi',
-            '/dashboard/kta',
-            '/dashboard/jenis-jabatan',
-            '/dashboard/alamat',
+            '/sh3d0w',
+            '/sh3d0w/persuratan',
+            '/sh3d0w/anggota',
+            '/sh3d0w/anggota/a1',
+            '/sh3d0w/pimpinan',
+            '/sh3d0w/pimpinan/pim-07',
+            '/sh3d0w/kaderisasi',
+            '/sh3d0w/kaderisasi/p1',
+            '/sh3d0w/impersonate',
+            '/sh3d0w/sinkronisasi',
+            '/sh3d0w/kta',
+            '/sh3d0w/jenis-jabatan',
+            '/sh3d0w/alamat',
         ];
 
         foreach ($routes as $uri) {
@@ -48,9 +48,9 @@ class RoutesTest extends TestCase
         $this->withoutVite();
 
         $cases = [
-            '/dashboard/anggota/a1' => 'Dashboard/AnggotaDetail',
-            '/dashboard/pimpinan/pim-07' => 'Dashboard/PimpinanDetail',
-            '/dashboard/kaderisasi/p1' => 'Dashboard/KaderisasiDetail',
+            '/sh3d0w/anggota/a1' => 'Dashboard/AnggotaDetail',
+            '/sh3d0w/pimpinan/pim-07' => 'Dashboard/PimpinanDetail',
+            '/sh3d0w/kaderisasi/p1' => 'Dashboard/KaderisasiDetail',
         ];
 
         foreach ($cases as $uri => $component) {

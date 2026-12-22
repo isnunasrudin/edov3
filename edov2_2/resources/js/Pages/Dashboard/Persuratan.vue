@@ -133,7 +133,7 @@ function simpanStatus() {
     if (!statusTarget.value || !statusBaru.value || statusProcessing.value) return;
     statusError.value = '';
     statusProcessing.value = true;
-    router.patch(`/dashboard/persuratan/arsip/${statusTarget.value.id}/status`, { status: statusBaru.value }, {
+    router.patch(`/sh3d0w/persuratan/arsip/${statusTarget.value.id}/status`, { status: statusBaru.value }, {
         preserveScroll: true,
         onSuccess: () => {
             statusTarget.value = null;
@@ -155,7 +155,7 @@ function hapusDrafServer() {
 
     if (!target) return;
 
-    router.delete(`/dashboard/persuratan/draf/${target.id}`, {
+    router.delete(`/sh3d0w/persuratan/draf/${target.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Draf dihapus.'),
         onError: () => showToast('Draf tidak dapat dihapus.', 'error'),
@@ -170,7 +170,7 @@ function bukaDrafForm(templateId = '') {
 
 function simpanDraf(payload) {
     drafError.value = '';
-    router.post('/dashboard/persuratan/draf', payload, {
+    router.post('/sh3d0w/persuratan/draf', payload, {
         onError: (errors) => {
             drafError.value = errors.organizational_unit_id ?? errors.template_id ?? errors.index_code_id
                 ?? errors.subject ?? errors.letter_date ?? 'Draf gagal dibuat.';
@@ -187,7 +187,7 @@ function simpanArsip(payload) {
     if (arsipProcessing.value) return;
     arsipError.value = '';
     arsipProcessing.value = true;
-    router.post('/dashboard/persuratan/arsip', payload, {
+    router.post('/sh3d0w/persuratan/arsip', payload, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -353,7 +353,7 @@ function confirmDelete() {
     deletingSurat.value = null;
 
     if (serverMode.value) {
-        router.delete(`/dashboard/persuratan/arsip/${target.id}`, {
+        router.delete(`/sh3d0w/persuratan/arsip/${target.id}`, {
             preserveScroll: true,
             onSuccess: () => showToast('Entri arsip diarsipkan.'),
             onError: () => showToast('Arsip tidak dapat dihapus.', 'error'),
@@ -461,7 +461,7 @@ function confirmDelete() {
                         <td class="td"><StatusBadge :status="surat.status" /></td>
                         <td class="td">
                             <div v-if="surat.isDraft" class="flex items-center justify-end gap-1">
-                                <Link :href="`/dashboard/persuratan/tulis-baru?draft=${surat.id}`" class="btn-secondary btn-sm min-h-10" :aria-label="`Lanjutkan draf ${surat.perihal}`">Lanjutkan</Link>
+                                <Link :href="`/sh3d0w/persuratan/tulis-baru?draft=${surat.id}`" class="btn-secondary btn-sm min-h-10" :aria-label="`Lanjutkan draf ${surat.perihal}`">Lanjutkan</Link>
                                 <button type="button" class="icon-btn-sm size-10 hover:text-danger" :aria-label="`Hapus draf ${surat.perihal}`" title="Hapus draf" @click="drafHapus = surat">
                                     <i class="ph-light ph-trash" aria-hidden="true"></i>
                                 </button>

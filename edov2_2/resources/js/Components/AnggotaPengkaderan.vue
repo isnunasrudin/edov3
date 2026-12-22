@@ -67,7 +67,7 @@ function download(file) {
             <li v-for="row in rows" :key="row.id" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
                 <div class="min-w-0">
                     <p v-if="isSelf" class="text-sm font-semibold">{{ judulKegiatan(row.program) }}</p>
-                    <Link v-else :href="`/dashboard/kaderisasi/${row.programId}?tab=peserta`" class="text-sm font-semibold hover:text-brand">{{ judulKegiatan(row.program) }}</Link>
+                    <Link v-else :href="`/sh3d0w/kaderisasi/${row.programId}?tab=peserta`" class="text-sm font-semibold hover:text-brand">{{ judulKegiatan(row.program) }}</Link>
                     <p class="mt-1 text-xs text-muted">{{ formatDate(row.program.tanggal) }} · {{ kaderisasi.labelPelaksana(row.program) }}</p>
                     <p class="mt-1 text-[11px] text-muted">
                         {{ labelKlasifikasi(row.isExternal) }}<template v-if="row.nilai?.final != null"> · Nilai akhir {{ formatNumber(row.nilai.final) }}<span v-if="row.nilai.predicate"> ({{ row.nilai.predicate }})</span></template>

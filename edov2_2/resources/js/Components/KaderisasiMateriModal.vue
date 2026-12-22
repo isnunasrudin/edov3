@@ -35,7 +35,7 @@ function remove(id) {
 function submit() {
     error.value = '';
 
-    router.put(`/dashboard/kaderisasi/${props.eventId}/materi`, { material_ids: selected.value }, {
+    router.put(`/sh3d0w/kaderisasi/${props.eventId}/materi`, { material_ids: selected.value }, {
         preserveScroll: true,
         onSuccess: () => {
             emit('close');

@@ -34,7 +34,7 @@ function gantiTab(key) {
 }
 
 function simpan(payload) {
-    const url = tab.value === 'biodata' ? '/dashboard/pribadi/profil' : '/dashboard/pribadi/kontak';
+    const url = tab.value === 'biodata' ? '/me/profil' : '/me/kontak';
 
     error.value = '';
 

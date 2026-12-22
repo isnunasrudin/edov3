@@ -42,7 +42,7 @@ function saveDraft(payload = editorRef.value?.getPayload?.()) {
 
     if (!payload) return;
 
-    router.patch(`/dashboard/persuratan/draf/${props.letter.id}`, {
+    router.patch(`/sh3d0w/persuratan/draf/${props.letter.id}`, {
         document: payload,
         subject: props.letter.subject,
         letter_date: props.letter.letter_date,
@@ -73,7 +73,7 @@ function pilihBerkas(event) {
     if (!file || !adaDraf.value) return;
 
     unggah.file = file;
-    unggah.post(`/dashboard/persuratan/${props.letter.id}/berkas`, {
+    unggah.post(`/sh3d0w/persuratan/${props.letter.id}/berkas`, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -89,7 +89,7 @@ function pilihBerkas(event) {
 function hapusDraf() {
     if (!adaDraf.value) return;
 
-    router.delete(`/dashboard/persuratan/draf/${props.letter.id}`, { preserveScroll: true });
+    router.delete(`/sh3d0w/persuratan/draf/${props.letter.id}`, { preserveScroll: true });
 }
 
 function terbitkan() {
@@ -97,7 +97,7 @@ function terbitkan() {
 
     const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
 
-    router.post(`/dashboard/persuratan/${props.letter.id}/terbitkan`, {
+    router.post(`/sh3d0w/persuratan/${props.letter.id}/terbitkan`, {
         organizational_unit_id: props.letter.unit.id,
         idempotency_key: idempotencyKey,
     }, {

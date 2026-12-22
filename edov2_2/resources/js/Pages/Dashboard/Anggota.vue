@@ -27,7 +27,7 @@ const org = ref(props.filters.org ?? 'semua');
 let timer = null;
 
 function visit(page = 1) {
-    router.get('/dashboard/anggota', {
+    router.get('/sh3d0w/anggota', {
         q: query.value || undefined,
         org: org.value === 'semua' ? undefined : org.value,
         kecamatan: domisili.value === 'semua' ? undefined : domisili.value,
@@ -139,7 +139,7 @@ function exportAnggota() {
                                 <div class="flex items-center gap-2.5">
                                     <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft font-mono text-[10px] font-bold text-brand" aria-hidden="true">{{ initials(item.name) }}</span>
                                     <div class="min-w-0">
-                                        <Link :href="`/dashboard/anggota/${item.id}`" class="block truncate font-semibold hover:text-brand">{{ item.name }}</Link>
+                                        <Link :href="`/sh3d0w/anggota/${item.id}`" class="block truncate font-semibold hover:text-brand">{{ item.name }}</Link>
                                         <div class="mt-0.5"><OrgBadge :org="item.banom" /></div>
                                     </div>
                                 </div>
@@ -148,7 +148,7 @@ function exportAnggota() {
                             <td class="td hidden text-muted md:table-cell">{{ item.kecamatan?.name ?? '—' }}</td>
                             <td class="td"><StatusBadge :status="item.active ? 'Aktif' : 'Belum aktif'" /></td>
                             <td class="td text-right">
-                                <Link :href="`/dashboard/anggota/${item.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link>
+                                <Link :href="`/sh3d0w/anggota/${item.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link>
                             </td>
                         </tr>
                     </template>

@@ -26,7 +26,7 @@ const status = ref(props.filters.status ?? 'semua');
 let timer = null;
 
 function visit(page = 1) {
-    router.get('/dashboard/pimpinan', {
+    router.get('/sh3d0w/pimpinan', {
         q: query.value || undefined,
         org: org.value === 'semua' ? undefined : org.value,
         level: level.value === 'semua' ? undefined : level.value,
@@ -113,7 +113,7 @@ function resetFilters() {
                         <tr v-for="unit in units.data" :key="unit.id" class="hover:bg-elevated/60">
                             <td class="td">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <Link :href="`/dashboard/pimpinan/${unit.id}`" class="font-semibold hover:text-brand">{{ unit.name }}</Link>
+                                    <Link :href="`/sh3d0w/pimpinan/${unit.id}`" class="font-semibold hover:text-brand">{{ unit.name }}</Link>
                                     <LevelBadge :level="unit.level" />
                                     <OrgBadge :org="unit.org" />
                                 </div>
@@ -132,7 +132,7 @@ function resetFilters() {
                                 </template>
                                 <StatusBadge v-else :status="unit.status" />
                             </td>
-                            <td class="td text-right"><Link :href="`/dashboard/pimpinan/${unit.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link></td>
+                            <td class="td text-right"><Link :href="`/sh3d0w/pimpinan/${unit.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link></td>
                         </tr>
                     </template>
                     <tr v-else><td colspan="6"><EmptyState icon="ph-buildings" title="Pimpinan tidak ditemukan" description="Coba ubah kata kunci atau filter." /></td></tr>

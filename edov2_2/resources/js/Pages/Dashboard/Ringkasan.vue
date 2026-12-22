@@ -79,7 +79,7 @@ function exportOverview() {
                     <dd class="font-mono font-semibold tabular-nums">{{ formatNumber(row.value) }}</dd>
                 </div>
             </dl>
-            <Link href="/dashboard/kaderisasi" class="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline">Lihat detail kaderisasi <i class="ph-light ph-arrow-right" aria-hidden="true"></i></Link>
+            <Link href="/sh3d0w/kaderisasi" class="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline">Lihat detail kaderisasi <i class="ph-light ph-arrow-right" aria-hidden="true"></i></Link>
         </article>
     </div>
 
@@ -88,8 +88,8 @@ function exportOverview() {
             <div class="flex items-center justify-between border-b border-line px-5 py-4">
                 <div><h3 class="text-sm font-bold">Surat Terbaru</h3><p class="text-xs text-muted">5 aktivitas terakhir</p></div>
                 <div class="flex flex-wrap justify-end gap-3">
-                    <Link href="/dashboard/persuratan?jenis=masuk" class="text-xs font-bold text-brand hover:underline">Surat Masuk</Link>
-                    <Link href="/dashboard/persuratan?jenis=keluar" class="text-xs font-bold text-brand hover:underline">Surat Keluar</Link>
+                    <Link href="/sh3d0w/persuratan?jenis=masuk" class="text-xs font-bold text-brand hover:underline">Surat Masuk</Link>
+                    <Link href="/sh3d0w/persuratan?jenis=keluar" class="text-xs font-bold text-brand hover:underline">Surat Keluar</Link>
                 </div>
             </div>
             <ul class="divide-y divide-line">
@@ -98,7 +98,7 @@ function exportOverview() {
                         <i :class="['ph-light text-lg', surat.direction === 'INCOMING' ? 'ph-tray' : 'ph-paper-plane-tilt']" aria-hidden="true"></i>
                     </span>
                     <div class="min-w-0 flex-1">
-                        <Link :href="`/dashboard/persuratan?jenis=${surat.direction === 'INCOMING' ? 'masuk' : 'keluar'}`" :data="{ q: surat.number }" class="block truncate text-sm font-semibold hover:text-brand hover:underline">{{ surat.subject ?? 'Tanpa perihal' }}</Link>
+                        <Link :href="`/sh3d0w/persuratan?jenis=${surat.direction === 'INCOMING' ? 'masuk' : 'keluar'}`" :data="{ q: surat.number }" class="block truncate text-sm font-semibold hover:text-brand hover:underline">{{ surat.subject ?? 'Tanpa perihal' }}</Link>
                         <p class="truncate text-[11px] text-muted"><span class="font-mono">{{ surat.number ?? '—' }}</span></p>
                     </div>
                     <div class="flex shrink-0 items-center gap-3">
@@ -122,7 +122,7 @@ function exportOverview() {
                         <span class="mt-0.5 block text-[9px] font-bold uppercase">{{ item.month }}</span>
                     </div>
                     <div class="min-w-0">
-                        <Link :href="`/dashboard/kaderisasi/${item.id}`" class="text-xs font-bold leading-snug hover:text-brand">{{ item.title }}</Link>
+                        <Link :href="`/sh3d0w/kaderisasi/${item.id}`" class="text-xs font-bold leading-snug hover:text-brand">{{ item.title }}</Link>
                         <p class="mt-0.5 text-[11px] text-muted">{{ item.meta }}</p>
                         <p class="text-[11px] text-muted">{{ formatDate(item.date) }}</p>
                     </div>

@@ -32,7 +32,7 @@ const { tab, setTab } = useQueryTab(tabs);
     <PageHeader eyebrow="Kaderisasi" title="Pengaturan Pengkaderan"
         description="Kelola katalog materi, skema penilaian, dan rentang predikat lintas event."
         icon="ph-sliders-horizontal">
-        <template #actions><Link href="/dashboard/kaderisasi" class="btn-secondary min-h-11"><i class="ph-light ph-arrow-left" aria-hidden="true"></i> Daftar Event</Link></template>
+        <template #actions><Link href="/sh3d0w/kaderisasi" class="btn-secondary min-h-11"><i class="ph-light ph-arrow-left" aria-hidden="true"></i> Daftar Event</Link></template>
     </PageHeader>
     <div class="card mt-5 overflow-hidden">
         <DetailTabBar :tabs="tabs" :active="tab" label="Pengaturan pengkaderan" @change="setTab" />

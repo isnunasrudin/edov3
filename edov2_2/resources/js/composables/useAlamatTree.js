@@ -10,7 +10,7 @@ function append(map, parentId, row) {
 }
 
 async function fetchAlamat(params, signal) {
-    const url = new URL('/dashboard/alamat/data', window.location.origin);
+    const url = new URL('/sh3d0w/alamat/data', window.location.origin);
     Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
     const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`Alamat: HTTP ${response.status}`);

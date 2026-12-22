@@ -32,7 +32,7 @@ const status = ref(props.filters.status ?? 'semua');
 let timer = null;
 
 function visit(page = 1) {
-    router.get('/dashboard/jenis-jabatan', {
+    router.get('/sh3d0w/jenis-jabatan', {
         q: query.value || undefined,
         org: org.value === 'semua' ? undefined : org.value,
         type: type.value === 'semua' ? undefined : type.value,
@@ -71,13 +71,13 @@ function submit(payload) {
     };
 
     editing.value
-        ? router.patch(`/dashboard/jenis-jabatan/${editing.value.id}`, payload, options)
-        : router.post('/dashboard/jenis-jabatan', payload, options);
+        ? router.patch(`/sh3d0w/jenis-jabatan/${editing.value.id}`, payload, options)
+        : router.post('/sh3d0w/jenis-jabatan', payload, options);
 }
 
 function confirmDelete() {
     if (!deleting.value) return;
-    router.delete(`/dashboard/jenis-jabatan/${deleting.value.id}`, {
+    router.delete(`/sh3d0w/jenis-jabatan/${deleting.value.id}`, {
         preserveScroll: true,
         onSuccess: () => { deleting.value = null; showToast('Jenis jabatan dihapus.'); },
         onError: (errors) => { deleting.value = null; showToast(errors.position ?? 'Jenis jabatan gagal dihapus.', 'error'); },

@@ -22,7 +22,7 @@ const descriptions = {
 };
 
 function visit(page = 1) {
-    router.get('/dashboard/sinkronisasi', { page: page > 1 ? page : undefined }, { preserveState: true, preserveScroll: true, replace: true });
+    router.get('/sh3d0w/sinkronisasi', { page: page > 1 ? page : undefined }, { preserveState: true, preserveScroll: true, replace: true });
 }
 </script>
 

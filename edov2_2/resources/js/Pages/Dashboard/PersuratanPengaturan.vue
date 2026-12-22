@@ -24,7 +24,7 @@ const submitError = ref('');
 
 function simpan(payload) {
     submitError.value = '';
-    router.put(`/dashboard/persuratan/pengaturan/${banom.value}`, payload, {
+    router.put(`/sh3d0w/persuratan/pengaturan/${banom.value}`, payload, {
         preserveScroll: true,
         onSuccess: () => showToast(`Aturan penomoran ${banom.value} disimpan.`),
         onError: (errors) => {

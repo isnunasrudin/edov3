@@ -41,7 +41,7 @@ async function cari(term) {
     loading.value = true;
 
     try {
-        const response = await fetch(`/dashboard/cari?q=${encodeURIComponent(term)}`, {
+        const response = await fetch(`/sh3d0w/cari?q=${encodeURIComponent(term)}`, {
             headers: { Accept: 'application/json' },
             signal: controller.signal,
         });

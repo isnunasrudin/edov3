@@ -63,8 +63,8 @@ function simpanAlamat(payload) {
     };
 
     editing.value
-        ? router.patch(`/dashboard/alamat/${editing.value.id}`, payload, options)
-        : router.post('/dashboard/alamat', payload, options);
+        ? router.patch(`/sh3d0w/alamat/${editing.value.id}`, payload, options)
+        : router.post('/sh3d0w/alamat', payload, options);
 }
 
 function requestDelete(node) {
@@ -74,7 +74,7 @@ function requestDelete(node) {
 function confirmDelete() {
     if (!deleting.value) return;
 
-    router.delete(`/dashboard/alamat/${deleting.value.id}`, {
+    router.delete(`/sh3d0w/alamat/${deleting.value.id}`, {
         preserveScroll: true,
         onSuccess: () => { showToast(`Alamat ${deleting.value.nama} dihapus.`); deleting.value = null; },
         onError: (errors) => { showToast(errors.address ?? 'Alamat yang masih dipakai atau memiliki turunan tidak dapat dihapus.', 'error'); deleting.value = null; },

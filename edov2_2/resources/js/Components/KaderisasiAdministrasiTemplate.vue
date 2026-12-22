@@ -43,7 +43,7 @@ function removeRow(index) {
 function simpan() {
     error.value = '';
 
-    router.put(`/dashboard/kaderisasi/pengaturan/administrasi/${selectedCode.value}`, {
+    router.put(`/sh3d0w/kaderisasi/pengaturan/administrasi/${selectedCode.value}`, {
         items: rows.value.map((row) => ({
             attachment_type: row.attachment_type,
             item_name: row.item_name.trim(),

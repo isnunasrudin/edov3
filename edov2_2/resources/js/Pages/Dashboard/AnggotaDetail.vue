@@ -18,6 +18,6 @@ defineProps({
     <AnggotaProfil v-if="profile" :profile="profile" />
     <div v-else class="card p-10 text-center">
         <EmptyState icon="ph-user-circle" title="Anggota tidak ditemukan" description="Data anggota mungkin sudah dihapus atau bukan ID server." />
-        <Link href="/dashboard/anggota" class="btn-primary mt-5">Kembali ke daftar anggota</Link>
+        <Link href="/sh3d0w/anggota" class="btn-primary mt-5">Kembali ke daftar anggota</Link>
     </div>
 </template>

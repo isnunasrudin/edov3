@@ -28,7 +28,7 @@ function gunakan(id) {
         showToast('Jabatan tidak lagi tersedia untuk sesi ini.', 'error');
         return;
     }
-    kunjungiDenganSplash('/dashboard');
+    kunjungiDenganSplash('/sh3d0w');
 }
 
 function lepasKonteks() {

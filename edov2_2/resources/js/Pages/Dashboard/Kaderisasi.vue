@@ -28,7 +28,7 @@ const type = ref(props.filters.type ?? 'semua');
 let timer = null;
 
 function visit(page = 1) {
-    router.get('/dashboard/kaderisasi', {
+    router.get('/sh3d0w/kaderisasi', {
         q: query.value || undefined,
         type: type.value === 'semua' ? undefined : type.value,
         page: page > 1 ? page : undefined,
@@ -84,7 +84,7 @@ function openCreate() {
 function simpanEvent(payload) {
     createError.value = '';
 
-    router.post('/dashboard/kaderisasi', payload, {
+    router.post('/sh3d0w/kaderisasi', payload, {
         onSuccess: () => {
             programModalOpen.value = false;
             showToast('Event pengkaderan dibuat.', 'success');
@@ -101,7 +101,7 @@ function simpanEvent(payload) {
 function confirmDelete() {
     if (!deletingProgram.value) return;
 
-    router.delete(`/dashboard/kaderisasi/${deletingProgram.value.id}`, {
+    router.delete(`/sh3d0w/kaderisasi/${deletingProgram.value.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             deletingProgram.value = null;
@@ -125,7 +125,7 @@ function confirmDelete() {
         icon="ph-graduation-cap"
     >
         <template #actions>
-            <Link v-if="canSettings" href="/dashboard/kaderisasi/pengaturan" class="btn-secondary min-h-11"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Pengaturan Pengkaderan</Link>
+            <Link v-if="canSettings" href="/sh3d0w/kaderisasi/pengaturan" class="btn-secondary min-h-11"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Pengaturan Pengkaderan</Link>
             <button v-if="canManage" class="btn-primary min-h-11 group" @click="openCreate">
                 <span>Buat Event</span>
                 <span class="btn-trail" aria-hidden="true">
@@ -193,7 +193,7 @@ function confirmDelete() {
                                 </span>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
-                                        <Link :href="`/dashboard/kaderisasi/${row.id}`" class="block truncate font-semibold hover:text-brand">{{ row.nama }}</Link>
+                                        <Link :href="`/sh3d0w/kaderisasi/${row.id}`" class="block truncate font-semibold hover:text-brand">{{ row.nama }}</Link>
                                         <span class="badge shrink-0 border border-line bg-elevated text-muted">{{ labelTipeEvent(row) }}</span>
                                     </div>
                                     <p class="truncate text-[11px] text-muted">
@@ -220,7 +220,7 @@ function confirmDelete() {
                         </td>
                         <td class="td text-right">
                             <div class="flex items-center justify-end gap-1">
-                                <Link :href="`/dashboard/kaderisasi/${row.id}`" class="icon-btn-sm" :aria-label="`Lihat ${row.nama}`" title="Lihat detail">
+                                <Link :href="`/sh3d0w/kaderisasi/${row.id}`" class="icon-btn-sm" :aria-label="`Lihat ${row.nama}`" title="Lihat detail">
                                     <i class="ph-light ph-eye" aria-hidden="true"></i>
                                 </Link>
                                 <button v-if="canManage" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus ${row.nama}`" title="Hapus event" @click="deletingProgram = row">

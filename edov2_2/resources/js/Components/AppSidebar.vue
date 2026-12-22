@@ -27,7 +27,7 @@ const totalPimpinanAgregat = computed(() => Number(navCounts.value.units ?? 0));
 function switchMode() {
     mulaiSplashRuang('PERSONAL');
 
-    router.post('/dashboard/mode', { mode: 'PERSONAL' }, {
+    router.post('/sh3d0w/mode', { mode: 'PERSONAL' }, {
         showProgress: false,
         onError: () => batalkanSplashAktif(),
         onHttpException: () => batalkanSplashAktif(),
@@ -57,25 +57,25 @@ watch(activeSuratHref, (href) => {
 });
 
 const links = [
-    { href: '/dashboard/anggota', label: 'Data Anggota', icon: 'ph-users-three', route: 'anggota' },
-    { href: '/dashboard/pimpinan', label: 'Manajemen Pimpinan', icon: 'ph-identification-card', route: 'pimpinan' },
-    { href: '/dashboard/kaderisasi', label: 'Kaderisasi', icon: 'ph-graduation-cap', route: 'kaderisasi' },
+    { href: '/sh3d0w/anggota', label: 'Data Anggota', icon: 'ph-users-three', route: 'anggota' },
+    { href: '/sh3d0w/pimpinan', label: 'Manajemen Pimpinan', icon: 'ph-identification-card', route: 'pimpinan' },
+    { href: '/sh3d0w/kaderisasi', label: 'Kaderisasi', icon: 'ph-graduation-cap', route: 'kaderisasi' },
 ];
 
 const masterLinks = [
-    { href: '/dashboard/jenis-jabatan', label: 'Jenis Jabatan', icon: 'ph-list-dashes' },
+    { href: '/sh3d0w/jenis-jabatan', label: 'Jenis Jabatan', icon: 'ph-list-dashes' },
     { href: JENIS_SURAT_PATH, label: 'Jenis Surat', icon: 'ph-tag' },
     { href: PENGATURAN_PERSURATAN_PATH, label: 'Pengaturan Persuratan', icon: 'ph-sliders-horizontal' },
-    { href: '/dashboard/alamat', label: 'Alamat', icon: 'ph-tree-structure' },
+    { href: '/sh3d0w/alamat', label: 'Alamat', icon: 'ph-tree-structure' },
 ];
 
 const serviceLinks = [
-    { href: '/dashboard/sinkronisasi', label: 'Sinkronisasi', icon: 'ph-arrows-clockwise' },
-    { href: '/dashboard/kta', label: 'Kartu Anggota', icon: 'ph-identification-badge' },
+    { href: '/sh3d0w/sinkronisasi', label: 'Sinkronisasi', icon: 'ph-arrows-clockwise' },
+    { href: '/sh3d0w/kta', label: 'Kartu Anggota', icon: 'ph-identification-badge' },
 ];
 
 function isActive(href) {
-    if (href === '/dashboard') return currentPath.value === href;
+    if (href === '/sh3d0w') return currentPath.value === href;
     return currentPath.value === href || currentPath.value.startsWith(`${href}/`);
 }
 </script>
@@ -112,8 +112,8 @@ function isActive(href) {
 
         <nav v-if="pribadi" class="flex-1 overflow-y-auto px-3 pb-4" aria-label="Navigasi pribadi">
             <p class="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">Utama</p>
-            <Link href="/dashboard" :class="['nav-link', { 'is-active': currentPath === '/dashboard' }]"
-                :aria-current="currentPath === '/dashboard' ? 'page' : undefined" @click="$emit('close')">
+            <Link href="/me" :class="['nav-link', { 'is-active': currentPath === '/me' }]"
+                :aria-current="currentPath === '/me' ? 'page' : undefined" @click="$emit('close')">
                 <i class="ph-light ph-house text-lg" aria-hidden="true"></i> Beranda Pribadi
             </Link>
             <template v-if="hasProfile">
@@ -129,8 +129,8 @@ function isActive(href) {
             <p class="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
                 Utama
             </p>
-            <Link href="/dashboard" :class="['nav-link', { 'is-active': isActive('/dashboard') }]"
-                :aria-current="isActive('/dashboard') ? 'page' : undefined" @click="$emit('close')">
+            <Link href="/sh3d0w" :class="['nav-link', { 'is-active': isActive('/sh3d0w') }]"
+                :aria-current="isActive('/sh3d0w') ? 'page' : undefined" @click="$emit('close')">
                 <i class="ph-light ph-squares-four text-lg" aria-hidden="true"></i>
                 <span>Ringkasan</span>
             </Link>

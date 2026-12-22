@@ -106,7 +106,7 @@ class HandleInertiaRequests extends Middleware
                 'tone' => 'brand',
                 'title' => $drafts.' draf surat menunggu',
                 'meta' => 'Lanjutkan atau terbitkan dari menu persuratan.',
-                'href' => '/dashboard/persuratan',
+                'href' => '/sh3d0w/persuratan',
             ];
         }
 
@@ -124,7 +124,7 @@ class HandleInertiaRequests extends Middleware
                 'tone' => 'accent',
                 'title' => $event->trainingType?->name ?? 'Kegiatan kaderisasi',
                 'meta' => 'Mulai '.$event->start_date?->format('d M Y').' · '.$event->location,
-                'href' => '/dashboard/kaderisasi',
+                'href' => '/sh3d0w/kaderisasi',
             ];
         }
 
@@ -141,7 +141,7 @@ class HandleInertiaRequests extends Middleware
                     'tone' => 'info',
                     'title' => $pending.' pengajuan KTA menunggu',
                     'meta' => 'Proses pengajuan dari layanan KTA.',
-                    'href' => '/dashboard/kta',
+                    'href' => '/sh3d0w/kta',
                 ];
             }
         }

@@ -6,6 +6,7 @@ use App\Models\LetterArchiveEntry;
 use App\Models\Member;
 use App\Models\TrainingEnrollment;
 use App\Models\TrainingEvent;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,16 +16,14 @@ class DashboardController extends Controller
     /**
      * Ringkasan organisasi dari data server.
      */
-    public function index(Request $request): Response
+    public function index(Request $request): RedirectResponse|Response
     {
-        // Tanpa pimpinan aktif, dashboard selalu jatuh ke ruang pribadi.
-        // Ini menyamakan tampilan setelah login dengan tampilan setelah
-        // keluar dari ruang pimpinan.
+        // Tanpa pimpinan aktif, ruang pimpinan selalu digiring ke ruang pribadi.
         if ($request->session()->get('dashboard_mode') !== 'ORGANIZATION'
             || ! $request->session()->has('active_organizational_unit_id')) {
             $request->session()->put('dashboard_mode', 'PERSONAL');
 
-            return app(PribadiController::class)->beranda($request);
+            return redirect()->route('pribadi.beranda');
         }
 
         $members = Member::query()->active()->with('address')->get();

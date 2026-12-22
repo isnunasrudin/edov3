@@ -26,8 +26,8 @@ function bukaForm(row = null) {
 
 function simpan(payload) {
     const url = editing.value
-        ? `/dashboard/pribadi/pendidikan/${editing.value.id}`
-        : '/dashboard/pribadi/pendidikan';
+        ? `/me/pendidikan/${editing.value.id}`
+        : '/me/pendidikan';
     const options = {
         preserveScroll: true,
         onSuccess: () => {
@@ -47,7 +47,7 @@ function hapus(row) {
     if (deletingId.value !== null) return;
 
     deletingId.value = row.id;
-    router.delete(`/dashboard/pribadi/pendidikan/${row.id}`, {
+    router.delete(`/me/pendidikan/${row.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Riwayat pendidikan dihapus.'),
         onError: () => showToast('Pendidikan gagal dihapus.', 'error'),

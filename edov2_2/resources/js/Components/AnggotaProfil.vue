@@ -37,7 +37,7 @@ const personal = computed(() => Boolean(props.section) && props.profile.is_self)
 const photoOpen = ref(false);
 
 function uploadPhoto(file) {
-    router.post('/dashboard/pribadi/foto', { photo: file }, {
+    router.post('/me/foto', { photo: file }, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -47,7 +47,7 @@ function uploadPhoto(file) {
         onError: (errors) => showToast(errors.photo ?? 'Foto gagal diunggah.', 'error'),
     });
 }
-const basePath = computed(() => personal.value ? '/dashboard/pribadi' : `/dashboard/anggota/${props.profile.id}`);
+const basePath = computed(() => personal.value ? '/me' : `/sh3d0w/anggota/${props.profile.id}`);
 const member = computed(() => ({
     nama: props.profile.name,
     nia: props.profile.nia,
@@ -83,7 +83,7 @@ function openProfile() {
 }
 
 function saveProfile(payload) {
-    router.patch(personal.value ? '/dashboard/pribadi/profil' : `/dashboard/anggota/${props.profile.id}/biodata`, payload, {
+    router.patch(personal.value ? '/me/profil' : `/sh3d0w/anggota/${props.profile.id}/biodata`, payload, {
         preserveScroll: true,
         onSuccess: () => { profileOpen.value = false; showToast('Biodata disimpan.'); },
         onError: (errors) => { profileError.value = errors.name ?? errors.gender ?? 'Biodata gagal disimpan.'; },
@@ -96,7 +96,7 @@ function openContact() {
 }
 
 function saveContact(payload) {
-    router.patch(personal.value ? '/dashboard/pribadi/kontak' : `/dashboard/anggota/${props.profile.id}/kontak`, payload, {
+    router.patch(personal.value ? '/me/kontak' : `/sh3d0w/anggota/${props.profile.id}/kontak`, payload, {
         preserveScroll: true,
         onSuccess: () => { contactOpen.value = false; showToast('Kontak disimpan.'); },
         onError: (errors) => { contactError.value = errors.email ?? errors.whatsapp ?? 'Kontak gagal disimpan.'; },
@@ -150,7 +150,7 @@ function tarikPengajuan() {
     if (!row) return;
     requestWithdrawal.value = null;
 
-    router.delete(`/dashboard/pribadi/keanggotaan/${row.id}`, {
+    router.delete(`/me/keanggotaan/${row.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Pengajuan keanggotaan ditarik.'),
         onError: (errors) => showToast(errors.membership ?? 'Pengajuan gagal ditarik.', 'error'),
@@ -163,7 +163,7 @@ function openRequest() {
 }
 
 function saveRequest(payload) {
-    router.post('/dashboard/pribadi/keanggotaan', payload, {
+    router.post('/me/keanggotaan', payload, {
         preserveScroll: true,
         onSuccess: () => { requestOpen.value = false; showToast('Pengajuan keanggotaan dikirim.'); },
         onError: (errors) => { requestError.value = errors.leadership_term_id ?? errors.position_type_id ?? 'Pengajuan gagal dikirim.'; },
@@ -178,8 +178,8 @@ function openMembership(row = null) {
 
 function saveMembership(payload) {
     const url = membershipEditing.value
-        ? `/dashboard/anggota/${props.profile.id}/keanggotaan/${membershipEditing.value.id}`
-        : `/dashboard/anggota/${props.profile.id}/keanggotaan`;
+        ? `/sh3d0w/anggota/${props.profile.id}/keanggotaan/${membershipEditing.value.id}`
+        : `/sh3d0w/anggota/${props.profile.id}/keanggotaan`;
     const options = {
         preserveScroll: true,
         onSuccess: () => { membershipOpen.value = false; showToast('Keanggotaan disimpan.'); },
@@ -190,7 +190,7 @@ function saveMembership(payload) {
 }
 
 function deleteMembership(row) {
-    router.delete(`/dashboard/anggota/${props.profile.id}/keanggotaan/${row.id}`, {
+    router.delete(`/sh3d0w/anggota/${props.profile.id}/keanggotaan/${row.id}`, {
         preserveScroll: true,
         onSuccess: () => showToast('Keanggotaan dihapus.'),
         onError: () => showToast('Keanggotaan gagal dihapus.', 'error'),
@@ -198,7 +198,7 @@ function deleteMembership(row) {
 }
 
 function issueNia() {
-    router.post(`/dashboard/anggota/${props.profile.id}/nia`, {}, {
+    router.post(`/sh3d0w/anggota/${props.profile.id}/nia`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('NIA diterbitkan.'),
         onError: (errors) => showToast(errors.number ?? 'NIA gagal diterbitkan.', 'error'),
@@ -206,7 +206,7 @@ function issueNia() {
 }
 
 function revokeNia() {
-    router.delete(`/dashboard/anggota/${props.profile.id}/nia`, {
+    router.delete(`/sh3d0w/anggota/${props.profile.id}/nia`, {
         preserveScroll: true,
         onSuccess: () => showToast('NIA dicabut.'),
         onError: (errors) => showToast(errors.number ?? 'NIA gagal dicabut.', 'error'),
@@ -214,7 +214,7 @@ function revokeNia() {
 }
 
 function issueCard() {
-    router.post(`/dashboard/kta/${props.profile.id}/kartu`, {}, {
+    router.post(`/sh3d0w/kta/${props.profile.id}/kartu`, {}, {
         preserveScroll: true,
         onSuccess: () => showToast('Kartu anggota diterbitkan.'),
         onError: (errors) => showToast(errors.card ?? 'Kartu gagal diterbitkan.', 'error'),
@@ -225,7 +225,7 @@ function issueCard() {
 <template>
     <div>
         <div v-if="!section" class="flex flex-wrap items-center gap-2">
-            <Link href="/dashboard/anggota" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
+            <Link href="/sh3d0w/anggota" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
             <span class="text-xs text-muted">Detail anggota</span>
         </div>
 
@@ -256,7 +256,7 @@ function issueCard() {
                 <button v-else type="button" class="btn-secondary min-h-11" @click="revokeNia"><i class="ph-light ph-x-circle" aria-hidden="true"></i> Cabut NIA</button>
                 <button v-if="profile.nia" type="button" class="btn-secondary min-h-11" @click="issueCard"><i class="ph-light ph-identification-card" aria-hidden="true"></i> Terbitkan Kartu</button>
             </template>
-            <Link v-if="!section" :href="`/dashboard/kta?anggota=${profile.id}`" class="btn-secondary min-h-11"><i class="ph-light ph-identification-badge" aria-hidden="true"></i> Layanan KTA</Link>
+            <Link v-if="!section" :href="`/sh3d0w/kta?anggota=${profile.id}`" class="btn-secondary min-h-11"><i class="ph-light ph-identification-badge" aria-hidden="true"></i> Layanan KTA</Link>
         </div>
 
         <ProfilEditorTabs v-if="section === 'profil'" :profile="profile" class="mt-4" />

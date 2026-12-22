@@ -35,7 +35,7 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
 <template>
     <div>
         <div class="flex flex-wrap items-center gap-2">
-            <Link href="/dashboard/pimpinan" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
+            <Link href="/sh3d0w/pimpinan" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
             <span class="text-xs text-muted">Detail pimpinan</span>
         </div>
 
@@ -106,7 +106,7 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
                             <thead class="bg-elevated/70"><tr><th class="th">Kegiatan</th><th class="th">Tanggal</th><th class="th">Lokasi</th></tr></thead>
                             <tbody class="divide-y divide-line">
                                 <tr v-for="row in eventRows" :key="row.id">
-                                    <td class="td text-sm font-semibold"><Link :href="`/dashboard/kaderisasi/${row.id}`" class="hover:text-brand">{{ row.code }}</Link><span class="block text-[11px] font-normal text-muted">{{ row.name }}</span></td>
+                                    <td class="td text-sm font-semibold"><Link :href="`/sh3d0w/kaderisasi/${row.id}`" class="hover:text-brand">{{ row.code }}</Link><span class="block text-[11px] font-normal text-muted">{{ row.name }}</span></td>
                                     <td class="td text-xs">{{ formatDate(row.start_date) }}</td>
                                     <td class="td text-xs">{{ row.location }}</td>
                                 </tr>

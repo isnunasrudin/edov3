@@ -48,8 +48,8 @@ function submit() {
         : { member_id: form.member_id };
 
     const url = editing.value
-        ? `/dashboard/kaderisasi/${props.eventId}/peserta/${editing.value.id}`
-        : `/dashboard/kaderisasi/${props.eventId}/peserta`;
+        ? `/sh3d0w/kaderisasi/${props.eventId}/peserta/${editing.value.id}`
+        : `/sh3d0w/kaderisasi/${props.eventId}/peserta`;
 
     const options = {
         preserveScroll: true,
@@ -73,7 +73,7 @@ function submit() {
 function confirmDelete() {
     if (!deleting.value) return;
 
-    router.delete(`/dashboard/kaderisasi/${props.eventId}/peserta/${deleting.value.id}`, {
+    router.delete(`/sh3d0w/kaderisasi/${props.eventId}/peserta/${deleting.value.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             deleting.value = null;

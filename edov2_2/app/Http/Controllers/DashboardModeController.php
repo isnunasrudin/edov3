@@ -22,18 +22,20 @@ class DashboardModeController extends Controller
         if ($data['mode'] === 'PERSONAL') {
             // Buka Ruang Pribadi sekaligus keluar dari konteks pimpinan.
             $request->session()->forget(['active_organizational_unit_id', 'active_membership_id']);
+
+            return redirect()->route('pribadi.beranda');
         }
 
         return redirect()->route('dashboard');
     }
 
     /**
-     * Buka ruang pribadi lewat /dashboard/pribadi.
+     * Buka ruang pribadi lewat /me.
      */
     public function personal(Request $request): RedirectResponse
     {
         $request->session()->put('dashboard_mode', 'PERSONAL');
 
-        return redirect()->route('dashboard');
+        return redirect()->route('pribadi.beranda');
     }
 }

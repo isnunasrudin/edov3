@@ -41,7 +41,7 @@ function submit() {
 
     error.value = '';
 
-    router.post(`/dashboard/kaderisasi/${props.eventId}/sertifikat/${editing.value.id}`, {
+    router.post(`/sh3d0w/kaderisasi/${props.eventId}/sertifikat/${editing.value.id}`, {
         banom: form.banom,
         issue_date: form.issue_date,
     }, {
@@ -74,7 +74,7 @@ function submitFile() {
 
     fileError.value = '';
 
-    router.post(`/dashboard/kaderisasi/${props.eventId}/sertifikat/${fileEditing.value.id}/berkas`, { file }, {
+    router.post(`/sh3d0w/kaderisasi/${props.eventId}/sertifikat/${fileEditing.value.id}/berkas`, { file }, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -90,7 +90,7 @@ function submitFile() {
 function removeFile() {
     if (!fileDeleting.value) return;
 
-    router.delete(`/dashboard/kaderisasi/${props.eventId}/sertifikat/${fileDeleting.value.id}/berkas`, {
+    router.delete(`/sh3d0w/kaderisasi/${props.eventId}/sertifikat/${fileDeleting.value.id}/berkas`, {
         preserveScroll: true,
         onSuccess: () => {
             fileDeleting.value = null;
@@ -106,7 +106,7 @@ function removeFile() {
 function confirmVoid() {
     if (!deleting.value) return;
 
-    router.delete(`/dashboard/kaderisasi/${props.eventId}/sertifikat/${deleting.value.id}`, {
+    router.delete(`/sh3d0w/kaderisasi/${props.eventId}/sertifikat/${deleting.value.id}`, {
         preserveScroll: true,
         onSuccess: () => {
             deleting.value = null;

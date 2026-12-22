@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Address;
 use App\Models\Letter;
+use App\Models\LetterArchiveEntry;
 use App\Models\LetterIndexCode;
 use App\Models\LetterNumberingRule;
 use App\Models\Organization;
@@ -180,6 +181,36 @@ class LetterArchiveTest extends TestCase
         $this->assertSame([1, 2], $letter->numberAllocations()->orderBy('sequence_number')->pluck('sequence_number')->all());
         $this->assertDatabaseHas('letter_parties', ['letter_id' => $letter->id, 'organizational_unit_id' => $partner->id, 'party_role' => 'SENDER']);
         $this->assertSame(1, $letter->archiveEntries()->count());
+    }
+
+    public function test_archive_status_changes_only_for_the_entry_the_account_can_manage(): void
+    {
+        $sender = OrganizationalUnit::factory()->create();
+        $recipient = OrganizationalUnit::factory()->create();
+        $user = $this->correspondenceUser($recipient);
+        $letter = Letter::factory()->forUnit($sender)->issued()->create();
+        $outgoing = LetterArchiveEntry::factory()->create([
+            'letter_id' => $letter->id, 'organizational_unit_id' => $sender->id,
+            'direction' => 'OUTGOING', 'status' => 'ISSUED', 'archived_at' => null,
+        ]);
+        $incoming = LetterArchiveEntry::factory()->create([
+            'letter_id' => $letter->id, 'organizational_unit_id' => $recipient->id,
+            'direction' => 'INCOMING', 'status' => 'PENDING', 'archived_at' => null,
+        ]);
+        $this->actingAs($user)->withSession(['active_organizational_unit_id' => $recipient->id]);
+
+        $this->patch(route('persuratan.arsip.status', $outgoing), ['status' => 'PROCESSING'])->assertForbidden();
+        $this->patch(route('persuratan.arsip.status', $incoming), ['status' => 'DRAFT'])->assertSessionHasErrors('status');
+        $this->patch(route('persuratan.arsip.status', $incoming), ['status' => 'PROCESSING'])->assertSessionHasNoErrors();
+        $this->assertSame('PROCESSING', $incoming->fresh()->status);
+        $this->assertSame('ISSUED', $outgoing->fresh()->status);
+        $this->assertSame('ISSUED', $letter->fresh()->status);
+
+        $this->withoutVite()->get(route('persuratan.masuk', ['status' => 'PROCESSING']))
+            ->assertInertia(fn (Assert $page) => $page->where('entries.total', 1)
+                ->where('entries.data.0.id', $incoming->id)->where('entries.data.0.status', 'PROCESSING'));
+        $this->get(route('persuratan.masuk', ['status' => 'PENDING']))
+            ->assertInertia(fn (Assert $page) => $page->where('entries.total', 0));
     }
 
     private function correspondenceUser(OrganizationalUnit $unit): User

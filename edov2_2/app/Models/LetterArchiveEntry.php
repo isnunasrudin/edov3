@@ -32,6 +32,12 @@ class LetterArchiveEntry extends Model
      */
     public const DIRECTIONS = ['INCOMING', 'OUTGOING'];
 
+    public const STATUS_LABELS = [
+        'PENDING' => 'Menunggu',
+        'PROCESSING' => 'Diproses',
+        'ISSUED' => 'Selesai',
+    ];
+
     /**
      * Atribut yang perlu di-cast.
      *

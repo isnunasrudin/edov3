@@ -5,6 +5,7 @@ import { ADDRESS_LEVELS } from '@/data/reference';
 const props = defineProps({
     modelValue: { type: String, default: '' },
     addresses: { type: Array, default: () => [] },
+    autofocus: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -126,7 +127,7 @@ watch(selected, (node) => {
     <div class="rounded-xl border border-line/70 bg-surface">
         <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
             <i class="ph-light ph-tree-structure text-base text-muted" aria-hidden="true"></i>
-            <input v-model="query" type="search" class="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted" placeholder="Cari desa/kelurahan…" autocomplete="off" aria-label="Cari desa atau kelurahan" />
+            <input v-model="query" type="search" class="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted" placeholder="Cari desa/kelurahan…" autocomplete="off" aria-label="Cari desa atau kelurahan" :data-autofocus="autofocus ? '' : undefined" />
             <button v-if="modelValue" type="button" class="text-[11px] font-semibold text-brand hover:underline" @click="clear">Hapus pilihan</button>
         </div>
 

@@ -28,6 +28,7 @@ const props = defineProps({
     filters: { type: Object, default: () => ({ q: '', status: '', kode: '' }) },
     units: { type: Array, default: () => [] },
     archiveUnits: { type: Array, default: () => [] },
+    archiveStatuses: { type: Array, default: () => [] },
     partyUnits: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
@@ -36,7 +37,7 @@ const serverMode = computed(() => props.entries !== null && typeof props.entries
 const jenisArsip = computed(() => ARSIP_SURAT[props.jenis]);
 const judulDaftar = computed(() => props.jenis === 'keluar' ? 'Daftar surat keluar' : 'Arsip surat masuk');
 const pilihanStatus = computed(() => serverMode.value
-    ? (props.jenis === 'keluar' ? [{ value: 'DRAFT', label: 'Draf' }, { value: 'ISSUED', label: 'Selesai' }] : [{ value: 'ISSUED', label: 'Selesai' }])
+    ? [...(props.jenis === 'keluar' ? [{ value: 'DRAFT', label: 'Draf' }] : []), ...props.archiveStatuses]
     : STATUS_SURAT.map((item) => ({ value: item, label: item })));
 const page = usePage();
 const query = ref(props.filters.q || readQuery(page.url));
@@ -115,6 +116,33 @@ const selectedSurat = ref(null);
 const arsipOpen = ref(false);
 const arsipError = ref('');
 const arsipProcessing = ref(false);
+const statusTarget = ref(null);
+const statusBaru = ref('');
+const statusError = ref('');
+const statusProcessing = ref(false);
+const unitArsipKelola = computed(() => new Set(props.archiveUnits.map((unit) => unit.id)));
+const labelStatusArsip = computed(() => new Map(props.archiveStatuses.map(({ value, label }) => [value, label])));
+
+function bukaUbahStatus(surat) {
+    statusTarget.value = surat;
+    statusBaru.value = labelStatusArsip.value.has(surat.statusCode) ? surat.statusCode : '';
+    statusError.value = '';
+}
+
+function simpanStatus() {
+    if (!statusTarget.value || !statusBaru.value || statusProcessing.value) return;
+    statusError.value = '';
+    statusProcessing.value = true;
+    router.patch(`/dashboard/persuratan/arsip/${statusTarget.value.id}/status`, { status: statusBaru.value }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            statusTarget.value = null;
+            showToast('Status arsip diperbarui.');
+        },
+        onError: (errors) => { statusError.value = errors.status ?? 'Status arsip tidak dapat diperbarui.'; },
+        onFinish: () => { statusProcessing.value = false; },
+    });
+}
 const drafOpen = ref(false);
 const templateDrafAwal = ref('');
 const drafError = ref('');
@@ -187,7 +215,9 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
         perihal: entry.letter.subject || (isDraft ? 'Tanpa perihal' : '—'),
         tanggalSurat: entry.letter.letter_date ?? '',
         tanggalArsip: entry.date ?? '',
-        status: isDraft ? 'Draf' : 'Selesai',
+        status: isDraft ? 'Draf' : (labelStatusArsip.value.get(entry.status) ?? entry.status),
+        statusCode: entry.status,
+        canManageArchive: !isDraft && unitArsipKelola.value.has(entry.unit?.id),
         isDraft,
         draftOwner: entry.is_mine ? 'Draf Anda' : `Draf ${entry.creator_name ?? 'akun lain'}`,
         updatedAt: entry.updated_at ?? null,
@@ -443,7 +473,10 @@ function confirmDelete() {
                                 <button v-if="!serverMode" type="button" class="icon-btn-sm" :aria-label="`Ubah surat ${surat.nomor}`" title="Ubah surat" @click="bukaForm(surat)">
                                     <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
                                 </button>
-                                <button type="button" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus surat ${surat.nomor}`" title="Hapus surat" @click="deletingSurat = surat">
+                                <button v-if="surat.canManageArchive" type="button" class="icon-btn-sm" :aria-label="`Ubah status arsip ${surat.nomor}`" title="Ubah status arsip" @click="bukaUbahStatus(surat)">
+                                    <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                </button>
+                                <button v-if="!serverMode || surat.canManageArchive" type="button" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus surat ${surat.nomor}`" title="Hapus surat" @click="deletingSurat = surat">
                                     <i class="ph-light ph-trash" aria-hidden="true"></i>
                                 </button>
                             </div>
@@ -526,6 +559,23 @@ function confirmDelete() {
     <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" :tulis="formTulis" :pilihan-template="formTulis ? templateTerpilih : null" @close="tutupForm" @saved="onSaved" @write="bukaEditorSurat" />
     <ConfirmModal :open="!!drafHapus" title="Hapus draf?" :message="`Draf “${drafHapus?.perihal ?? 'Tanpa perihal'}” akan dihapus permanen.`"
         confirm-label="Hapus draf" @close="drafHapus = null" @confirm="hapusDrafServer" />
+    <BaseModal :open="!!statusTarget" title="Ubah Status Arsip" :subtitle="statusTarget?.perihal ?? ''" @close="!statusProcessing && (statusTarget = null)">
+        <form class="space-y-4 p-5" @submit.prevent="simpanStatus">
+            <p v-if="statusError" role="alert" class="rounded-xl bg-danger-soft p-3 text-sm text-danger">{{ statusError }}</p>
+            <div>
+                <label for="status-arsip" class="label">Status arsip</label>
+                <select id="status-arsip" v-model="statusBaru" class="select" required data-autofocus>
+                    <option value="" disabled>Pilih status</option>
+                    <option v-for="item in archiveStatuses" :key="item.value" :value="item.value">{{ item.label }}</option>
+                </select>
+                <p class="mt-1 text-xs text-muted">Perubahan hanya berlaku untuk entri arsip pimpinan ini.</p>
+            </div>
+            <div class="flex justify-end gap-2 border-t border-line pt-4">
+                <button type="button" class="btn-secondary" :disabled="statusProcessing" @click="statusTarget = null">Batal</button>
+                <button type="submit" class="btn-primary" :disabled="statusProcessing || !statusBaru || statusBaru === statusTarget?.statusCode">{{ statusProcessing ? 'Menyimpan…' : 'Simpan Status' }}</button>
+            </div>
+        </form>
+    </BaseModal>
     <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan ${serverMode ? 'diarsipkan' : 'dihapus dari arsip demo'}.`"
         confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
     <DrafSuratFormModal

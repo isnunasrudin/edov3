@@ -272,6 +272,19 @@ class LetterArchiveController extends Controller
         return $unit->legacy_name ?: strtoupper($unit->level).' '.$unit->organization_code.($unit->address ? ' '.$unit->address->name : '');
     }
 
+    public function updateStatus(Request $request, LetterArchiveEntry $entry): RedirectResponse
+    {
+        abort_unless(app(Access::class)->can($request->user(), $entry->organizationalUnit, 'letter.manage'), 403);
+        abort_if($entry->archived_at !== null, 404);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(array_keys(LetterArchiveEntry::STATUS_LABELS))],
+        ]);
+        $entry->update(['status' => $data['status']]);
+
+        return back()->with('status', 'Status arsip diperbarui.');
+    }
+
     /**
      * Arsipkan entri (tidak tampil lagi di daftar).
      */
@@ -372,6 +385,8 @@ class LetterArchiveController extends Controller
             ],
             'units' => $units,
             'archiveUnits' => $units->filter(fn (array $unit): bool => $unit['can_manage'])->values(),
+            'archiveStatuses' => collect(LetterArchiveEntry::STATUS_LABELS)
+                ->map(fn (string $label, string $value): array => compact('value', 'label'))->values(),
             'partyUnits' => fn () => OrganizationalUnit::query()->active()->with('address:id,name')
                 ->orderBy('legacy_name')->orderBy('id')->get(['id', 'legacy_name', 'level', 'organization_code', 'address_id'])
                 ->map(fn (OrganizationalUnit $unit): array => ['id' => $unit->getKey(), 'name' => $this->unitName($unit)]),

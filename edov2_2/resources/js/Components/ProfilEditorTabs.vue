@@ -87,6 +87,7 @@ function batal() {
             :key="`${tab}-${formKey}`"
             :type="tab"
             :profile="profile"
+            domisili-popup
             :error="error"
             @submit="simpan"
             @cancel="batal"

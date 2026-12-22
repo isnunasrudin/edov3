@@ -103,6 +103,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:letters.manage')->group(function () {
         Route::get('/dashboard/persuratan/arsip/pratinjau-nomor', [LetterArchiveController::class, 'previewNumber'])->name('persuratan.arsip.nomor.preview');
         Route::post('/dashboard/persuratan/arsip', [LetterArchiveController::class, 'store'])->name('persuratan.arsip.store');
+        Route::patch('/dashboard/persuratan/arsip/{entry}/status', [LetterArchiveController::class, 'updateStatus'])->name('persuratan.arsip.status');
         Route::delete('/dashboard/persuratan/arsip/{entry}', [LetterArchiveController::class, 'destroy'])->name('persuratan.arsip.destroy');
     });
     Route::get('/dashboard/persuratan/template-surat/editor', [LetterTemplateController::class, 'editor'])->name('persuratan.template-surat.editor');

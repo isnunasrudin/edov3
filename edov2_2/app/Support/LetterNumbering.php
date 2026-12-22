@@ -7,9 +7,11 @@ use App\Models\LetterIndexCode;
 use App\Models\LetterNumberingRule;
 use App\Models\LetterNumberSequence;
 use App\Models\OrganizationalUnit;
+use App\Models\RegisteredLetterNumber;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -137,25 +139,33 @@ final class LetterNumbering
         $banom = $publisher->organization_code;
 
         if ($indexCode->scope === 'JOINT') {
-            throw new DomainException('Joint index codes require a joint partner unit.');
+            throw new DomainException('Kode Surat Bersama memerlukan pimpinan pasangan.');
         }
 
         if ($indexCode->scope !== $banom) {
-            throw new DomainException('Index code scope does not match the publishing unit organization.');
+            throw new DomainException('Kode indeks tidak sesuai dengan banom penerbit.');
         }
 
         $rule = $this->ruleForBanom($banom);
+        if (! str_contains($rule->number_format, '{urut}')) {
+            throw new DomainException('Format nomor surat harus memuat {urut}.');
+        }
         $term = $this->termFor($publisher, $date);
         $resetKey = $this->resetKey($rule, $term, $date);
         $sequence = $this->sequence($publisher, $resetKey, $this->sequenceKey($rule, $indexCode), $term, $persist);
         $next = $this->nextNumber($sequence->last_sequence_number, $manualSequence);
 
-        $tokens = $this->tokens($rule, $publisher, $indexCode, $date, $next, $term);
         $this->assertTermTokens($rule->number_format, ['periode' => $term]);
-        $number = $this->format($rule->number_format, $tokens);
+        do {
+            $number = $this->format($rule->number_format, $this->tokens($rule, $publisher, $indexCode, $date, $next, $term));
+            if ($manualSequence !== null || ! $this->numberIsRegistered($number, [$publisher->getKey()])) {
+                break;
+            }
+            $next = $this->nextNumber($next, null);
+        } while (true);
 
         if ($persist) {
-            $sequence->update(['last_sequence_number' => $next]);
+            $sequence->update(['last_sequence_number' => max($sequence->last_sequence_number, $next)]);
         }
 
         return [
@@ -183,7 +193,7 @@ final class LetterNumbering
         bool $persist,
     ): array {
         if ($indexCode->scope !== 'JOINT') {
-            throw new DomainException('Joint letters require a JOIN scale index code.');
+            throw new DomainException('Surat Bersama harus memakai kode indeks berlingkup Bersama.');
         }
 
         $units = [$publisher, $partner];
@@ -197,21 +207,24 @@ final class LetterNumbering
         }
 
         if (! isset($byBanom['IPNU'], $byBanom['IPPNU'])) {
-            throw new DomainException('Joint letters require one IPNU and one IPPNU publishing unit.');
+            throw new DomainException('Surat Bersama memerlukan satu penerbit IPNU dan satu penerbit IPPNU.');
         }
 
         $ipnu = $byBanom['IPNU'];
         $ippnu = $byBanom['IPPNU'];
 
         if ($ipnu->level !== $ippnu->level) {
-            throw new DomainException('Joint publishing units must have the same level.');
+            throw new DomainException('Penerbit Surat Bersama harus setingkat.');
         }
 
         if ($ipnu->address_id === null || $ipnu->address_id !== $ippnu->address_id) {
-            throw new DomainException('Joint publishing units must share the same address node.');
+            throw new DomainException('Penerbit Surat Bersama harus sewilayah atau seinstansi.');
         }
 
         $rule = $this->ruleForJoint($indexCode);
+        if (! str_contains($rule->number_format, '{urut_bersama}')) {
+            throw new DomainException('Format nomor Surat Bersama harus memuat {urut_bersama}.');
+        }
         $terms = [
             'IPNU' => $this->termFor($ipnu, $date),
             'IPPNU' => $this->termFor($ippnu, $date),
@@ -234,11 +247,13 @@ final class LetterNumbering
             );
         }
 
-        $last = max($sequences['IPNU']->last_sequence_number, $sequences['IPPNU']->last_sequence_number);
-        $next = $this->nextNumber($last, $manualSequence);
+        $next = [
+            'IPNU' => $this->nextNumber($sequences['IPNU']->last_sequence_number, $manualSequence),
+            'IPPNU' => $this->nextNumber($sequences['IPPNU']->last_sequence_number, $manualSequence),
+        ];
+        $unitIds = [$ipnu->getKey(), $ippnu->getKey()];
 
         $tokens = [
-            'urut_bersama' => str_pad((string) $next, $rules['IPNU']->minimum_digits, '0', STR_PAD_LEFT),
             'tingkat' => mb_strtoupper((string) $ipnu->level),
             'kode' => $indexCode->code,
             'periode_ipnu' => $this->roman($terms['IPNU']?->term_number),
@@ -253,11 +268,22 @@ final class LetterNumbering
             'periode_ipnu' => $terms['IPNU'],
             'periode_ippnu' => $terms['IPPNU'],
         ]);
-        $number = $this->format($rule->number_format, $tokens);
+        do {
+            $ipnuNumber = str_pad((string) $next['IPNU'], $rules['IPNU']->minimum_digits, '0', STR_PAD_LEFT);
+            $ippnuNumber = str_pad((string) $next['IPPNU'], $rules['IPPNU']->minimum_digits, '0', STR_PAD_LEFT);
+            $tokens['urut_bersama'] = $next['IPNU'] === $next['IPPNU'] ? $ipnuNumber : "$ipnuNumber-$ippnuNumber";
+            $number = $this->format($rule->number_format, $tokens);
+            if ($manualSequence !== null || ! $this->numberIsRegistered($number, $unitIds)) {
+                break;
+            }
+            foreach (['IPNU', 'IPPNU'] as $banom) {
+                $next[$banom] = $this->nextNumber($next[$banom], null);
+            }
+        } while (true);
 
         if ($persist) {
             foreach (['IPNU', 'IPPNU'] as $banom) {
-                $sequences[$banom]->update(['last_sequence_number' => $next]);
+                $sequences[$banom]->update(['last_sequence_number' => max($sequences[$banom]->last_sequence_number, $next[$banom])]);
             }
         }
 
@@ -270,14 +296,14 @@ final class LetterNumbering
                     'sequence_id' => $sequences['IPNU']->getKey(),
                     'reset_key' => $sequences['IPNU']->reset_key,
                     'sequence_key' => $sequences['IPNU']->sequence_key,
-                    'sequence_number' => $next,
+                    'sequence_number' => $next['IPNU'],
                 ],
                 [
                     'organizational_unit_id' => $ippnu->getKey(),
                     'sequence_id' => $sequences['IPPNU']->getKey(),
                     'reset_key' => $sequences['IPPNU']->reset_key,
                     'sequence_key' => $sequences['IPPNU']->sequence_key,
-                    'sequence_number' => $next,
+                    'sequence_number' => $next['IPPNU'],
                 ],
             ],
         ];
@@ -296,7 +322,7 @@ final class LetterNumbering
             }
 
             if ($term === null || $this->roman($term->term_number) === '') {
-                throw new DomainException('The letter date must fall inside a leadership term with a term number.');
+                throw new DomainException('Tanggal surat harus berada dalam masa khidmat atau bakti yang sudah memiliki urutan kepengurusan.');
             }
         }
     }
@@ -321,7 +347,7 @@ final class LetterNumbering
         $rule = LetterNumberingRule::query()->forBanom($banom)->orderByDesc('version')->first();
 
         if ($rule === null) {
-            throw new DomainException("Numbering rule for {$banom} is not configured.");
+            throw new DomainException("Aturan penomoran {$banom} belum diatur.");
         }
 
         return $rule;
@@ -336,7 +362,7 @@ final class LetterNumbering
             ->first();
 
         if ($rule === null) {
-            throw new DomainException('Numbering rule for this joint index code is not configured.');
+            throw new DomainException('Aturan penomoran untuk kode Surat Bersama ini belum diatur.');
         }
 
         return $rule;
@@ -359,7 +385,7 @@ final class LetterNumbering
         }
 
         if ($term === null) {
-            throw new DomainException('The letter date is outside the active leadership term.');
+            throw new DomainException('Tidak ada masa khidmat atau bakti yang mencakup tanggal surat ini.');
         }
 
         return $term->getKey();
@@ -381,24 +407,30 @@ final class LetterNumbering
         ?LeadershipTerm $term,
         bool $persist,
     ): LetterNumberSequence {
-        $sequence = LetterNumberSequence::query()->firstOrCreate(
-            [
-                'organizational_unit_id' => $unit->getKey(),
-                'direction' => self::DIRECTION,
-                'reset_key' => $resetKey,
-                'sequence_key' => $sequenceKey,
-            ],
-            [
-                'leadership_term_id' => $term?->getKey(),
-                'last_sequence_number' => 0,
-            ],
-        );
+        $key = [
+            'organizational_unit_id' => $unit->getKey(),
+            'direction' => self::DIRECTION,
+            'reset_key' => $resetKey,
+            'sequence_key' => $sequenceKey,
+        ];
+        $defaults = ['leadership_term_id' => $term?->getKey(), 'last_sequence_number' => 0];
 
         if (! $persist) {
-            return $sequence;
+            return LetterNumberSequence::query()->firstOrNew($key, $defaults);
         }
 
+        $sequence = LetterNumberSequence::query()->firstOrCreate($key, $defaults);
+
         return LetterNumberSequence::query()->whereKey($sequence->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    private function numberIsRegistered(string $number, array $unitIds): bool
+    {
+        return RegisteredLetterNumber::query()
+            ->whereIn('organizational_unit_id', $unitIds)
+            ->where('direction', self::DIRECTION)
+            ->where('normalized_number', Str::of($number)->lower()->squish()->value())
+            ->exists();
     }
 
     private function nextNumber(int $last, ?int $manual): int

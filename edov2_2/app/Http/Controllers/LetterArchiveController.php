@@ -5,22 +5,27 @@ namespace App\Http\Controllers;
 use App\Models\Letter;
 use App\Models\LetterArchiveEntry;
 use App\Models\LetterIndexCode;
-use App\Models\LetterParty;
 use App\Models\LetterTemplate;
 use App\Models\OrganizationalUnit;
 use App\Models\RegisteredLetterNumber;
+use App\Models\StoredFile;
 use App\Support\Access;
+use App\Support\LetterNumbering;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class LetterArchiveController extends Controller
 {
@@ -48,20 +53,71 @@ class LetterArchiveController extends Controller
         return $this->render($request, 'OUTGOING');
     }
 
+    public function previewNumber(Request $request, LetterNumbering $numbering): JsonResponse
+    {
+        $data = $request->validate([
+            'organizational_unit_id' => ['required', 'string', 'max:26'],
+            'letter_index_code_id' => ['required', 'string', 'max:26'],
+            'joint_partner_id' => ['nullable', 'string', 'max:26'],
+            'letter_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $unit = OrganizationalUnit::query()->active()->findOrFail($data['organizational_unit_id']);
+        abort_unless(app(Access::class)->can($request->user(), $unit, 'letter.manage'), 403);
+
+        $result = $this->automaticNumber($request, $numbering, $data, $unit);
+
+        return response()->json(['number' => $result['number']])->header('Cache-Control', 'no-store');
+    }
+
+    private function automaticNumber(Request $request, LetterNumbering $numbering, array $data, OrganizationalUnit $unit, bool $allocate = false): array
+    {
+        $code = LetterIndexCode::query()->where('is_active', true)->find($data['letter_index_code_id']);
+        if ($code === null) {
+            throw ValidationException::withMessages(['letter_index_code_id' => 'Pilih kode indeks yang masih aktif.']);
+        }
+
+        $partner = null;
+        if ($code->scope === 'JOINT') {
+            $partner = OrganizationalUnit::query()->active()->find($data['joint_partner_id'] ?? null);
+            if ($partner === null) {
+                throw ValidationException::withMessages(['joint_partner_id' => 'Pilih penerbit pasangan untuk Surat Bersama.']);
+            }
+            abort_unless(app(Access::class)->can($request->user(), $partner, 'letter.manage'), 403);
+        }
+
+        try {
+            $result = $allocate
+                ? $numbering->allocate($unit, $code, $data['letter_date'], jointPartner: $partner)
+                : $numbering->preview($unit, $code, $data['letter_date'], jointPartner: $partner);
+
+            return $result + ['code' => $code, 'partner' => $partner];
+        } catch (DomainException $exception) {
+            throw ValidationException::withMessages(['number' => $exception->getMessage()]);
+        }
+    }
+
     /**
      * Catat surat masuk atau keluar ke arsip pimpinan.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LetterNumbering $numbering): RedirectResponse
     {
+        $automatic = $request->input('number_mode') === 'AUTO';
         $data = $request->validate([
             'direction' => ['required', Rule::in(LetterArchiveEntry::DIRECTIONS)],
             'organizational_unit_id' => ['required', 'string', 'max:26', 'exists:organizational_units,id'],
-            'counterpart_name' => ['required', 'string', 'max:255'],
+            'senders' => ['required_if:direction,INCOMING', 'array', 'list', 'max:50'],
+            'recipients' => ['required_if:direction,OUTGOING', 'array', 'list', 'max:50'],
             'subject' => ['required', 'string', 'max:255'],
             'letter_date' => ['required', 'date_format:Y-m-d'],
-            'number' => ['nullable', 'string', 'max:160'],
-            'letter_index_code_id' => ['nullable', 'string', 'max:26', 'exists:letter_index_codes,id'],
+            'sent_or_received_date' => ['required', 'date_format:Y-m-d'],
+            'number' => ['required', 'string', 'max:160'],
+            'number_mode' => ['nullable', Rule::in($request->input('direction') === 'OUTGOING' ? ['MANUAL', 'AUTO'] : ['MANUAL'])],
+            'joint_partner_id' => ['nullable', 'string', 'max:26'],
+            'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'letter_index_code_id' => [Rule::requiredIf($automatic), 'nullable', 'string', 'max:26', 'exists:letter_index_codes,id'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            ...$this->partyRules('senders'),
+            ...$this->partyRules('recipients'),
         ]);
 
         $access = app(Access::class);
@@ -70,65 +126,150 @@ class LetterArchiveController extends Controller
 
         abort_unless($access->can($user, $unit, 'letter.manage'), 403);
 
-        $number = trim((string) ($data['number'] ?? ''));
         $direction = $data['direction'];
+        $ownerRole = $direction === 'OUTGOING' ? 'SENDER' : 'RECIPIENT';
+        $parties = $this->archiveParties($data, $unit, $ownerRole);
+        $indexCode = isset($data['letter_index_code_id']) ? LetterIndexCode::find($data['letter_index_code_id']) : null;
+        $diskName = (string) config('filesystems.attachments_disk', 'local');
+        $disk = Storage::disk($diskName);
+        $path = null;
 
-        $letter = DB::transaction(function () use ($data, $unit, $user, $number, $direction): Letter {
-            $letter = Letter::query()->create([
-                'created_by_user_id' => $user->getKey(),
-                'draft_organizational_unit_id' => $unit->getKey(),
-                'status' => 'ISSUED',
-                'subject' => $data['subject'],
-                'letter_date' => $data['letter_date'],
-                'number_source' => 'MANUAL',
-                'full_number' => $number !== '' ? $number : null,
-                'index_code_id' => $data['letter_index_code_id'] ?? null,
-                'issued_at' => now(),
-            ]);
+        try {
+            DB::transaction(function () use ($request, $numbering, $automatic, $data, $unit, $user, $direction, $parties, $indexCode, $disk, $diskName, &$path): void {
+                $result = $automatic ? $this->automaticNumber($request, $numbering, $data, $unit, allocate: true) : null;
+                if ($automatic && $result['number'] !== $data['number']) {
+                    throw ValidationException::withMessages(['number' => 'Nomor usulan sudah berubah. Hitung ulang dan cocokkan dengan PDF sebelum menyimpan.']);
+                }
+                if ($automatic) {
+                    $indexCode = $result['code'];
+                    $partner = $result['partner'];
+                    if ($partner !== null && ! collect($parties)->contains(fn (array $party): bool => $party['party_role'] === 'SENDER' && $party['organizational_unit_id'] === $partner->getKey())) {
+                        $parties[] = ['organizational_unit_id' => $partner->getKey(), 'party_role' => 'SENDER', 'name_snapshot' => $this->unitName($partner)];
+                    }
+                }
 
-            $counterpart = [
-                'letter_id' => $letter->getKey(),
-                'organizational_unit_id' => null,
-                'name_snapshot' => $data['counterpart_name'],
-            ];
+                $letter = Letter::query()->create([
+                    'created_by_user_id' => $user->getKey(),
+                    'status' => 'ISSUED',
+                    'subject' => $data['subject'],
+                    'letter_date' => $data['letter_date'],
+                    'number_source' => $automatic ? 'AUTO' : 'MANUAL',
+                    'full_number' => $data['number'],
+                    'index_code_id' => $indexCode?->getKey(),
+                    'index_code_snapshot' => $indexCode?->only(['code', 'name', 'scope', 'category']),
+                    'issued_at' => now(),
+                ]);
+                $letter->parties()->createMany($parties);
+                $letter->archiveEntries()->create([
+                    'organizational_unit_id' => $unit->getKey(),
+                    'direction' => $direction,
+                    'sent_or_received_date' => $data['sent_or_received_date'],
+                    'status' => 'ISSUED',
+                    'notes' => $data['notes'] ?? null,
+                ]);
 
-            LetterParty::query()->create($counterpart + ['party_role' => $direction === 'OUTGOING' ? 'RECIPIENT' : 'SENDER']);
-            LetterParty::query()->create([
-                'letter_id' => $letter->getKey(),
-                'organizational_unit_id' => $unit->getKey(),
-                'party_role' => $direction === 'OUTGOING' ? 'SENDER' : 'RECIPIENT',
-                'name_snapshot' => (string) $unit->legacy_name,
-            ]);
-
-            LetterArchiveEntry::query()->create([
-                'letter_id' => $letter->getKey(),
-                'organizational_unit_id' => $unit->getKey(),
-                'direction' => $direction,
-                'sent_or_received_date' => $data['letter_date'],
-                'status' => 'ISSUED',
-                'notes' => $data['notes'] ?? null,
-                'archived_at' => null,
-            ]);
-
-            if ($number !== '') {
-                try {
-                    RegisteredLetterNumber::query()->create([
-                        'letter_id' => $letter->getKey(),
-                        'organizational_unit_id' => $unit->getKey(),
-                        'direction' => $direction,
-                        'normalized_number' => Str::of($number)->lower()->squish()->value(),
-                    ]);
-                } catch (QueryException $exception) {
-                    throw ValidationException::withMessages([
-                        'number' => 'This letter number is already registered for the unit.',
+                // Nomor Surat Masuk berasal dari penerbit, bukan seri atau nomor lokal penerima.
+                $allocations = $result['allocations'] ?? [];
+                foreach ($allocations as $allocation) {
+                    $letter->numberAllocations()->create([
+                        'number_sequence_id' => $allocation['sequence_id'],
+                        'numbering_rule_id' => $result['rule']->getKey(),
+                        'sequence_number' => $allocation['sequence_number'],
+                        'full_number_snapshot' => $data['number'],
                     ]);
                 }
+                $registerUnits = $automatic ? array_column($allocations, 'organizational_unit_id') : ($direction === 'OUTGOING' ? [$unit->getKey()] : []);
+                foreach ($registerUnits as $unitId) {
+                    try {
+                        RegisteredLetterNumber::query()->create([
+                            'letter_id' => $letter->getKey(),
+                            'organizational_unit_id' => $unitId,
+                            'direction' => $direction,
+                            'normalized_number' => Str::of($data['number'])->lower()->squish()->value(),
+                        ]);
+                    } catch (UniqueConstraintViolationException) {
+                        throw ValidationException::withMessages(['number' => 'Nomor surat ini sudah dipakai oleh pimpinan pencatat.']);
+                    }
+                }
+
+                $upload = $data['file'];
+                $path = $disk->putFile('letters/'.$letter->getKey(), $upload, 'private');
+                if ($path === false) {
+                    throw ValidationException::withMessages(['file' => 'PDF tidak dapat disimpan. Coba unggah kembali.']);
+                }
+
+                $file = StoredFile::query()->create([
+                    'uploader_user_id' => $user->getKey(),
+                    'disk' => $diskName,
+                    'storage_key' => $path,
+                    'original_name' => $upload->getClientOriginalName(),
+                    'mime' => 'application/pdf',
+                    'size_bytes' => $upload->getSize(),
+                    'checksum' => hash_file('sha256', $upload->getRealPath()),
+                    'visibility' => 'private',
+                ]);
+                $letter->attachments()->create([
+                    'file_id' => $file->getKey(),
+                    'role' => $direction === 'OUTGOING' ? 'FINAL_PDF' : 'SCAN',
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if (is_string($path)) {
+                $disk->delete($path);
             }
 
-            return $letter;
-        });
+            throw $exception;
+        }
 
-        return back()->with('status', 'Arsip surat dicatat: '.($letter->full_number ?? 'tanpa nomor').'.');
+        return back()->with('status', 'Arsip surat dicatat: '.$data['number'].'.');
+    }
+
+    private function partyRules(string $field): array
+    {
+        return [
+            "$field.*" => ['required', 'array:organizational_unit_id,name'],
+            "$field.*.organizational_unit_id" => ['nullable', 'required_without:'.$field.'.*.name', 'prohibits:'.$field.'.*.name', 'string', 'max:26'],
+            "$field.*.name" => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    private function archiveParties(array $data, OrganizationalUnit $owner, string $ownerRole): array
+    {
+        $units = OrganizationalUnit::query()->active()
+            ->whereKey(collect([...($data['senders'] ?? []), ...($data['recipients'] ?? [])])->pluck('organizational_unit_id')->filter()->unique()->values()->all())
+            ->with('address:id,name')->get()->keyBy('id');
+        $parties = [[
+            'organizational_unit_id' => $owner->getKey(),
+            'party_role' => $ownerRole,
+            'name_snapshot' => $this->unitName($owner),
+        ]];
+
+        foreach (['senders' => 'SENDER', 'recipients' => 'RECIPIENT'] as $field => $role) {
+            $seen = $role === $ownerRole ? ['unit:'.$owner->getKey() => true] : [];
+            foreach ($data[$field] ?? [] as $index => $party) {
+                $id = $party['organizational_unit_id'] ?? null;
+                $unit = $id === null ? null : $units->get($id);
+                if ($id !== null && $unit === null) {
+                    throw ValidationException::withMessages(["$field.$index.organizational_unit_id" => 'Pilih pimpinan terdaftar yang masih aktif.']);
+                }
+
+                $name = $unit ? $this->unitName($unit) : $party['name'];
+                $key = $id === null ? 'name:'.Str::of($name)->lower()->squish()->value() : 'unit:'.$id;
+                if (isset($seen[$key])) {
+                    throw ValidationException::withMessages(["$field.$index" => 'Pihak ini sudah tercantum pada sisi yang sama.']);
+                }
+
+                $seen[$key] = true;
+                $parties[] = ['organizational_unit_id' => $id, 'party_role' => $role, 'name_snapshot' => $name];
+            }
+        }
+
+        return $parties;
+    }
+
+    private function unitName(OrganizationalUnit $unit): string
+    {
+        return $unit->legacy_name ?: strtoupper($unit->level).' '.$unit->organization_code.($unit->address ? ' '.$unit->address->name : '');
     }
 
     /**
@@ -230,6 +371,10 @@ class LetterArchiveController extends Controller
                 'kode' => $kodeFilter,
             ],
             'units' => $units,
+            'archiveUnits' => $units->filter(fn (array $unit): bool => $unit['can_manage'])->values(),
+            'partyUnits' => fn () => OrganizationalUnit::query()->active()->with('address:id,name')
+                ->orderBy('legacy_name')->orderBy('id')->get(['id', 'legacy_name', 'level', 'organization_code', 'address_id'])
+                ->map(fn (OrganizationalUnit $unit): array => ['id' => $unit->getKey(), 'name' => $this->unitName($unit)]),
             'indexCodes' => LetterIndexCode::query()
                 ->where('is_active', true)
                 ->orderBy('scope')
@@ -262,12 +407,14 @@ class LetterArchiveController extends Controller
             'direction' => $entry->direction,
             'status' => $entry->status,
             'date' => $entry->sent_or_received_date?->toDateString(),
+            'notes' => $entry->notes,
             'unit' => [
                 'id' => $entry->organizational_unit_id,
                 'name' => $entry->organizationalUnit?->legacy_name,
             ],
             'berkas' => ($attachment = $entry->letter?->attachments
                 ->sortByDesc('created_at')
+                ->sortByDesc(fn ($file) => $file->role === ($entry->direction === 'INCOMING' ? 'SCAN' : 'FINAL_PDF'))
                 ->first()) === null ? null : [
                     'id' => $attachment->getKey(),
                     'name' => $attachment->file?->original_name,
@@ -283,10 +430,8 @@ class LetterArchiveController extends Controller
                 'letter_date' => $entry->letter?->letter_date?->toDateString(),
                 'number_source' => $entry->letter?->number_source,
                 'index_code' => $entry->letter?->indexCode?->only(['code', 'name']),
-                'sender_name' => $entry->letter?->parties
-                    ->firstWhere('party_role', 'SENDER')?->name_snapshot,
-                'recipient_name' => $entry->letter?->parties
-                    ->firstWhere('party_role', 'RECIPIENT')?->name_snapshot,
+                'sender_names' => $entry->letter?->parties->where('party_role', 'SENDER')->sortBy('id')->pluck('name_snapshot')->values()->all() ?? [],
+                'recipient_names' => $entry->letter?->parties->where('party_role', 'RECIPIENT')->sortBy('id')->pluck('name_snapshot')->values()->all() ?? [],
             ],
         ];
     }
@@ -335,7 +480,7 @@ class LetterArchiveController extends Controller
     /**
      * Pimpinan tempat akun punya kemampuan melihat surat.
      *
-     * @return Collection<int, array<string, string>>
+     * @return Collection<int, array<string, string|bool|null>>
      */
     private function visibleUnits(Request $request): Collection
     {
@@ -345,9 +490,11 @@ class LetterArchiveController extends Controller
             ->filter(fn (array $row): bool => in_array('letter.view', $row['capabilities'], true))
             ->map(fn (array $row): array => [
                 'id' => $row['unit']->getKey(),
-                'name' => $row['unit']->legacy_name,
+                'name' => $this->unitName($row['unit']),
+                'can_manage' => in_array('letter.manage', $row['capabilities'], true),
                 'level' => $row['unit']->level,
                 'organization_code' => $row['unit']->organization_code,
+                'address_id' => $row['unit']->address_id,
             ])
             ->values();
     }

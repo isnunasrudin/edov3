@@ -1,76 +1,149 @@
 <script setup>
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
+import SearchSelect from './SearchSelect.vue';
+import { todayISO } from '@/utils/format';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
     jenis: { type: String, default: 'masuk' },
     units: { type: Array, default: () => [] },
+    partyUnits: { type: Array, default: () => [] },
+    activeUnitId: { type: String, default: null },
     indexCodes: { type: Array, default: () => [] },
     error: { type: String, default: '' },
+    processing: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close', 'submit']);
-
 const direction = computed(() => props.jenis === 'keluar' ? 'OUTGOING' : 'INCOMING');
-const form = reactive({
-    organizational_unit_id: '',
-    counterpart_name: '',
-    subject: '',
-    letter_date: new Date().toISOString().slice(0, 10),
-    number: '',
-    letter_index_code_id: '',
-    notes: '',
-});
+const ownerSide = computed(() => props.jenis === 'keluar' ? 'senders' : 'recipients');
+const dateLabel = computed(() => props.jenis === 'keluar' ? 'Tanggal dikirim' : 'Tanggal diterima');
+const sides = [{ key: 'senders', label: 'Pengirim' }, { key: 'recipients', label: 'Penerima' }];
+let nextPartyId = 0;
+const fileKey = ref(0);
+const revision = ref(0);
+const preview = ref(null);
+const previewError = ref('');
+const previewLoading = ref(false);
+const form = reactive({});
+const owner = computed(() => props.units.find((unit) => unit.id === form.organizational_unit_id));
+
+function addParty(side) {
+    form[side].push({ id: ++nextPartyId, kind: 'manual', name: '', unitId: null });
+}
 
 watch(() => props.open, (open) => {
     if (!open) return;
-    form.organizational_unit_id = props.units[0]?.id ?? '';
-    form.counterpart_name = '';
-    form.subject = '';
-    form.letter_date = new Date().toISOString().slice(0, 10);
-    form.number = '';
-    form.letter_index_code_id = '';
-    form.notes = '';
+    Object.assign(form, {
+        organizational_unit_id: props.units.find((unit) => unit.id === props.activeUnitId)?.id ?? props.units[0]?.id ?? '',
+        senders: [], recipients: [], subject: '', letter_date: '', sent_or_received_date: todayISO(),
+        number: '', numberMode: props.jenis === 'keluar' ? 'AUTO' : 'MANUAL', jointPartnerId: '',
+        letter_index_code_id: '', notes: '', file: null,
+    });
+    addParty(ownerSide.value === 'senders' ? 'recipients' : 'senders');
+    fileKey.value++;
+}, { immediate: true });
+
+function partyOptions(side, party) {
+    const selected = new Set(form[side].filter((row) => row !== party && row.kind === 'unit').map((row) => row.unitId));
+    if (side === ownerSide.value) selected.add(form.organizational_unit_id);
+    return props.partyUnits.filter((unit) => !selected.has(unit.id)).map((unit) => ({ value: unit.id, label: unit.name }));
+}
+
+function selectOwner() {
+    form[ownerSide.value] = form[ownerSide.value].filter((row) => row.kind !== 'unit' || row.unitId !== form.organizational_unit_id);
+}
+
+const automatic = computed(() => props.jenis === 'keluar' && form.numberMode === 'AUTO');
+const availableCodes = computed(() => props.indexCodes.filter((code) => !automatic.value || ['JOINT', owner.value?.organization_code].includes(code.scope)));
+const isJoint = computed(() => automatic.value && props.indexCodes.some((code) => code.id === form.letter_index_code_id && code.scope === 'JOINT'));
+const matchingPartners = computed(() => props.units.filter((unit) => owner.value?.address_id && unit.address_id === owner.value.address_id
+    && unit.level === owner.value.level && ['IPNU', 'IPPNU'].includes(unit.organization_code) && unit.organization_code !== owner.value.organization_code));
+const selectedPartner = computed(() => isJoint.value ? matchingPartners.value.find((unit) => unit.id === form.jointPartnerId) : null);
+
+watch(availableCodes, (codes) => {
+    if (!codes.some((code) => code.id === form.letter_index_code_id)) form.letter_index_code_id = '';
+});
+watch([isJoint, matchingPartners], ([joint, partners]) => {
+    if (!joint || !partners.some((unit) => unit.id === form.jointPartnerId)) form.jointPartnerId = '';
 });
 
+const previewUrl = computed(() => {
+    if (!props.open || !automatic.value || !owner.value || !form.letter_date || !form.letter_index_code_id || (isJoint.value && !selectedPartner.value)) return '';
+    const params = new URLSearchParams({
+        organizational_unit_id: owner.value.id,
+        letter_index_code_id: form.letter_index_code_id,
+        letter_date: form.letter_date,
+    });
+    if (selectedPartner.value) params.set('joint_partner_id', selectedPartner.value.id);
+    return `/dashboard/persuratan/arsip/pratinjau-nomor?${params}`;
+});
+
+watch([previewUrl, revision], async ([url, attempt], _, onCleanup) => {
+    preview.value = null;
+    previewError.value = '';
+    previewLoading.value = !!url;
+    if (!url) return;
+
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    try {
+        const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.number) {
+            throw new Error(Object.values(data.errors ?? {}).flat()[0] ?? 'Nomor otomatis tidak dapat dihitung. Periksa akses dan aturan persuratan.');
+        }
+        if (!controller.signal.aborted) preview.value = { url, attempt, number: data.number };
+    } catch (error) {
+        if (!controller.signal.aborted) previewError.value = error instanceof SyntaxError ? 'Pratinjau nomor tidak tersedia. Muat ulang halaman atau isi nomor manual.' : error.message;
+    } finally {
+        if (!controller.signal.aborted) previewLoading.value = false;
+    }
+});
+const suggestedNumber = computed(() => preview.value?.url === previewUrl.value && preview.value?.attempt === revision.value ? preview.value.number : '');
+
+const ready = computed(() => !!form.file && (!automatic.value || !!suggestedNumber.value) && [
+    ...form.senders, ...form.recipients,
+].every((party) => party.kind === 'unit' ? !!party.unitId : !!party.name.trim()));
+
 function submit() {
+    if (!ready.value || props.processing) return;
+    const serialize = (rows) => rows.map((party) => party.kind === 'unit'
+        ? { organizational_unit_id: party.unitId }
+        : { name: party.name.trim() });
+
     emit('submit', {
         direction: direction.value,
         organizational_unit_id: form.organizational_unit_id,
-        counterpart_name: form.counterpart_name.trim(),
+        senders: serialize(form.senders),
+        recipients: serialize(form.recipients),
         subject: form.subject.trim(),
         letter_date: form.letter_date,
-        number: form.number.trim() || null,
+        sent_or_received_date: form.sent_or_received_date,
+        number: automatic.value ? suggestedNumber.value : form.number.trim(),
+        number_mode: automatic.value ? 'AUTO' : 'MANUAL',
+        joint_partner_id: selectedPartner.value?.id ?? null,
         letter_index_code_id: form.letter_index_code_id || null,
         notes: form.notes.trim() || null,
+        file: form.file,
     });
 }
 </script>
 
 <template>
     <BaseModal :open="open" :title="jenis === 'keluar' ? 'Catat Surat Keluar' : 'Catat Surat Masuk'"
-        subtitle="Arsip manual dengan nomor dari dokumen" @close="$emit('close')">
-        <form class="space-y-4 p-5" @submit.prevent="submit">
+        subtitle="Arsipkan PDF yang sudah jadi tanpa membuka editor." size="lg" @close="!processing && $emit('close')">
+        <form v-if="open" class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <p v-if="!units.length" class="rounded-xl bg-accent-soft p-3 text-xs text-accent">
                 Akun ini belum punya pimpinan dengan izin kelola surat.
             </p>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <label for="arsip-unit" class="label">Pimpinan <span class="text-danger">*</span></label>
-                    <select id="arsip-unit" v-model="form.organizational_unit_id" class="select" required data-autofocus>
-                        <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="arsip-tanggal" class="label">Tanggal surat <span class="text-danger">*</span></label>
-                    <input id="arsip-tanggal" v-model="form.letter_date" type="date" class="input" required />
-                </div>
-            </div>
             <div>
-                <label for="arsip-pihak" class="label">{{ jenis === 'keluar' ? 'Penerima' : 'Pengirim' }} <span class="text-danger">*</span></label>
-                <input id="arsip-pihak" v-model="form.counterpart_name" class="input" maxlength="255" required placeholder="Nama pimpinan atau instansi" />
+                <label for="arsip-unit" class="label">Pimpinan pencatat <span class="text-danger">*</span></label>
+                <select id="arsip-unit" v-model="form.organizational_unit_id" class="select" required data-autofocus @change="selectOwner">
+                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                </select>
             </div>
             <div>
                 <label for="arsip-perihal" class="label">Perihal <span class="text-danger">*</span></label>
@@ -78,24 +151,85 @@ function submit() {
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                    <label for="arsip-nomor" class="label">Nomor surat</label>
-                    <input id="arsip-nomor" v-model="form.number" class="input font-mono" maxlength="160" placeholder="Opsional" />
+                    <label for="arsip-tanggal" class="label">Tanggal surat <span class="text-danger">*</span></label>
+                    <input id="arsip-tanggal" v-model="form.letter_date" type="date" class="input" required />
                 </div>
                 <div>
-                    <label for="arsip-kode" class="label">Kode indeks</label>
-                    <select id="arsip-kode" v-model="form.letter_index_code_id" class="select">
-                        <option value="">Tanpa kode</option>
-                        <option v-for="code in indexCodes" :key="code.id" :value="code.id">{{ code.scope }} · {{ code.code }} — {{ code.name }}</option>
+                    <label for="arsip-tanggal-kirim-terima" class="label">{{ dateLabel }} <span class="text-danger">*</span></label>
+                    <input id="arsip-tanggal-kirim-terima" v-model="form.sent_or_received_date" type="date" class="input" required />
+                </div>
+                <div v-if="jenis === 'keluar'">
+                    <label for="arsip-mode-nomor" class="label">Cara mengisi nomor</label>
+                    <select id="arsip-mode-nomor" v-model="form.numberMode" class="select">
+                        <option value="AUTO">Otomatis sesuai aturan</option>
+                        <option value="MANUAL">Manual dari PDF</option>
                     </select>
                 </div>
+                <div>
+                    <label for="arsip-kode" class="label">Kode indeks <span v-if="automatic" class="text-danger">*</span></label>
+                    <select id="arsip-kode" v-model="form.letter_index_code_id" class="select" :required="automatic">
+                        <option value="">{{ automatic ? 'Pilih kode indeks' : 'Tanpa kode' }}</option>
+                        <option v-for="code in availableCodes" :key="code.id" :value="code.id">{{ code.scope }} · {{ code.code }} — {{ code.name }}</option>
+                    </select>
+                </div>
+                <div v-if="isJoint" class="sm:col-span-2">
+                    <label for="arsip-penerbit-pasangan" class="label">Penerbit pasangan Surat Bersama <span class="text-danger">*</span></label>
+                    <select id="arsip-penerbit-pasangan" v-model="form.jointPartnerId" class="select" required aria-describedby="arsip-pasangan-hint">
+                        <option value="">Pilih pimpinan pasangan</option>
+                        <option v-for="unit in matchingPartners" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                    </select>
+                    <p id="arsip-pasangan-hint" class="mt-1 text-xs text-muted">{{ matchingPartners.length ? 'Pasangan beda banom, setingkat dan sewilayah/seinstansi.' : 'Tidak ada pasangan setingkat dan sewilayah yang bisa Anda kelola.' }}</p>
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="arsip-nomor" class="label">Nomor surat lengkap <span class="text-danger">*</span></label>
+                    <div v-if="automatic" class="flex items-center gap-2">
+                        <input id="arsip-nomor" :value="suggestedNumber" class="input min-w-0 flex-1 font-mono" readonly placeholder="Belum ada usulan nomor" aria-describedby="arsip-nomor-hint arsip-nomor-status" />
+                        <button type="button" class="btn-secondary btn-sm min-h-11 shrink-0" :disabled="!previewUrl || previewLoading || processing" @click="revision++">Hitung ulang</button>
+                    </div>
+                    <input v-else id="arsip-nomor" v-model="form.number" class="input font-mono" maxlength="160" required aria-describedby="arsip-nomor-hint" />
+                    <p id="arsip-nomor-hint" class="mt-1 text-xs text-muted">{{ automatic ? 'Cocokkan usulan nomor dengan PDF. Nomor baru dialokasikan saat arsip berhasil disimpan.' : 'Salin nomor sesuai yang tertulis di PDF.' }}</p>
+                    <p v-if="automatic" id="arsip-nomor-status" class="mt-1 text-xs" :class="previewError ? 'text-danger' : 'text-muted'" aria-live="polite">{{ previewError || (previewLoading ? 'Menghitung nomor…' : (!form.letter_date || !form.letter_index_code_id ? 'Isi tanggal surat dan kode indeks.' : '')) }}</p>
+                </div>
+            </div>
+            <fieldset v-for="side in sides" :key="side.key" class="space-y-2 border-t border-line pt-3">
+                <legend class="label">{{ side.label }} <span class="text-danger">*</span></legend>
+                <p v-if="side.key === ownerSide && owner" class="rounded-lg bg-elevated px-3 py-2 text-sm">
+                    {{ owner.name }} <span class="ml-1 text-xs text-muted">(pimpinan pencatat)</span>
+                </p>
+                <p v-if="side.key === 'senders' && selectedPartner" class="rounded-lg bg-elevated px-3 py-2 text-sm">
+                    {{ selectedPartner.name }} <span class="ml-1 text-xs text-muted">(penerbit pasangan)</span>
+                </p>
+                <div v-for="(party, index) in form[side.key]" :key="party.id" class="grid items-start gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_2.75rem]">
+                    <select v-model="party.kind" class="select min-h-11" :aria-label="`Jenis ${side.label.toLowerCase()} tambahan ${index + 1}`" @change="party.unitId = null">
+                        <option value="manual">Nama manual</option>
+                        <option value="unit">Pimpinan terdaftar</option>
+                    </select>
+                    <SearchSelect v-if="party.kind === 'unit'" :id="`arsip-pihak-${party.id}`" v-model="party.unitId"
+                        :label="`${side.label} tambahan ${index + 1}`" :options="partyOptions(side.key, party)" hide-label required />
+                    <input v-else v-model="party.name" class="input min-h-11" maxlength="255" required
+                        :aria-label="`Nama ${side.label.toLowerCase()} tambahan ${index + 1}`" placeholder="Nama orang atau instansi" />
+                    <button v-if="side.key === ownerSide || form[side.key].length > 1" type="button" class="icon-btn-sm size-11 hover:text-danger"
+                        :aria-label="`Hapus ${side.label.toLowerCase()} tambahan ${index + 1}`" @click="form[side.key].splice(index, 1)">
+                        <i class="ph-light ph-trash" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <button type="button" class="btn-secondary btn-sm min-h-11" :disabled="form[side.key].length >= 50" @click="addParty(side.key)">
+                    <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah {{ side.label.toLowerCase() }}
+                </button>
+            </fieldset>
+            <div>
+                <label for="arsip-pdf" class="label">Berkas PDF <span class="text-danger">*</span></label>
+                <input id="arsip-pdf" :key="fileKey" class="input min-h-11 py-2" type="file" accept=".pdf,application/pdf" required
+                    aria-describedby="arsip-pdf-hint" @change="form.file = $event.target.files[0] ?? null" />
+                <p id="arsip-pdf-hint" class="mt-1 text-xs text-muted">Unggah PDF asli, maksimal 10 MB.</p>
             </div>
             <div>
                 <label for="arsip-catatan" class="label">Keterangan</label>
                 <textarea id="arsip-catatan" v-model="form.notes" class="input min-h-20" maxlength="1000"></textarea>
             </div>
             <div class="flex justify-end gap-2 border-t border-line pt-4">
-                <button type="button" class="btn-secondary" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary" :disabled="!units.length">Simpan Arsip</button>
+                <button type="button" class="btn-secondary" :disabled="processing" @click="$emit('close')">Batal</button>
+                <button type="submit" class="btn-primary" :disabled="!units.length || !ready || processing">{{ processing ? 'Menyimpan…' : 'Simpan Arsip' }}</button>
             </div>
         </form>
     </BaseModal>

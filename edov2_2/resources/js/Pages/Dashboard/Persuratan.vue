@@ -27,6 +27,8 @@ const props = defineProps({
     entries: { type: Object, default: null },
     filters: { type: Object, default: () => ({ q: '', status: '', kode: '' }) },
     units: { type: Array, default: () => [] },
+    archiveUnits: { type: Array, default: () => [] },
+    partyUnits: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
 });
@@ -112,6 +114,7 @@ const deletingSurat = ref(null);
 const selectedSurat = ref(null);
 const arsipOpen = ref(false);
 const arsipError = ref('');
+const arsipProcessing = ref(false);
 const drafOpen = ref(false);
 const templateDrafAwal = ref('');
 const drafError = ref('');
@@ -153,8 +156,11 @@ function bukaArsipForm() {
 }
 
 function simpanArsip(payload) {
+    if (arsipProcessing.value) return;
     arsipError.value = '';
+    arsipProcessing.value = true;
     router.post('/dashboard/persuratan/arsip', payload, {
+        forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
             arsipOpen.value = false;
@@ -162,18 +168,17 @@ function simpanArsip(payload) {
             showToast('Arsip surat dicatat.');
         },
         onError: (errors) => {
-            arsipError.value = errors.number ?? errors.subject ?? errors.counterpart_name
-                ?? errors.organizational_unit_id ?? errors.letter_date ?? 'Arsip gagal dicatat.';
+            arsipError.value = Object.values(errors).flat()[0] ?? 'Arsip gagal dicatat.';
         },
+        onFinish: () => { arsipProcessing.value = false; },
     });
 }
 
 const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
     const isDraft = entry.status === 'DRAFT';
-    const counterpart = entry.direction === 'INCOMING'
-        ? (entry.letter.sender_name ?? '—')
-        : (entry.letter.recipient_name ?? '—');
     const owner = entry.unit?.name ?? '—';
+    const sender = entry.letter.sender_names?.join('; ') || (entry.direction === 'OUTGOING' ? owner : '—');
+    const recipient = entry.letter.recipient_names?.join('; ') || (entry.direction === 'INCOMING' ? owner : '—');
 
     return {
         id: entry.id,
@@ -187,16 +192,12 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
         draftOwner: entry.is_mine ? 'Draf Anda' : `Draf ${entry.creator_name ?? 'akun lain'}`,
         updatedAt: entry.updated_at ?? null,
         kop: '',
-        keterangan: '',
+        keterangan: entry.notes ?? '',
         berkas: entry.berkas ? { name: entry.berkas.name, url: entry.berkas.url } : null,
         indeks: entry.letter.index_code ? { kode: entry.letter.index_code.code, nama: entry.letter.index_code.name } : null,
         klasifikasi: entry.letter.index_code?.code ?? '',
-        pengirim: entry.direction === 'INCOMING'
-            ? { jenis: 'manual', nama: counterpart }
-            : { jenis: 'manual', nama: owner },
-        penerima: entry.direction === 'OUTGOING'
-            ? { jenis: 'manual', nama: counterpart }
-            : { jenis: 'manual', nama: owner },
+        pengirim: { jenis: 'manual', nama: sender },
+        penerima: { jenis: 'manual', nama: recipient },
         penomoran: null,
         server: true,
     };
@@ -420,7 +421,7 @@ function confirmDelete() {
                             <p v-if="surat.isDraft" class="mt-1 text-xs text-muted">{{ surat.draftOwner }}</p>
                         </td>
                         <td v-for="pihak in ['pengirim', 'penerima']" :key="pihak" class="td max-w-48">
-                            <p :title="persuratan.namaPihak(surat[pihak])" class="line-clamp-3 break-words text-xs text-muted">{{ persuratan.namaPihak(surat[pihak]) }}</p>
+                            <p :title="persuratan.namaPihak(surat[pihak])" class="break-words text-xs text-muted">{{ persuratan.namaPihak(surat[pihak]) }}</p>
                         </td>
                         <td class="td whitespace-nowrap">
                             <span class="text-xs font-medium">{{ surat.tanggalArsip ? formatDate(surat.tanggalArsip) : '—' }}</span>
@@ -540,9 +541,12 @@ function confirmDelete() {
     <ArsipSuratFormModal
         :open="arsipOpen"
         :jenis="jenis"
-        :units="units"
+        :units="archiveUnits"
+        :party-units="partyUnits"
+        :active-unit-id="page.props.konteks?.active_organizational_unit_id"
         :index-codes="indexCodes"
         :error="arsipError"
+        :processing="arsipProcessing"
         @close="arsipOpen = false"
         @submit="simpanArsip"
     />

@@ -101,6 +101,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:letters.manage')
         ->name('persuratan.terbitkan');
     Route::middleware('can:letters.manage')->group(function () {
+        Route::get('/dashboard/persuratan/arsip/pratinjau-nomor', [LetterArchiveController::class, 'previewNumber'])->name('persuratan.arsip.nomor.preview');
         Route::post('/dashboard/persuratan/arsip', [LetterArchiveController::class, 'store'])->name('persuratan.arsip.store');
         Route::delete('/dashboard/persuratan/arsip/{entry}', [LetterArchiveController::class, 'destroy'])->name('persuratan.arsip.destroy');
     });
@@ -113,11 +114,11 @@ Route::middleware('auth')->group(function () {
     Route::put('/dashboard/persuratan/pengaturan/{banom}', [LetterNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.pengaturan.update');
     Route::get('/dashboard/persuratan/tulis', fn () => redirect()->route('persuratan.keluar'))->name('persuratan.tulis');
     Route::get('/dashboard/persuratan/tulis-baru', [LetterDraftController::class, 'edit'])->name('persuratan.tulis-baru');
+    Route::get('/dashboard/persuratan/{letter}/berkas/{attachment}', [LetterAttachmentController::class, 'download'])
+        ->middleware('can:letters.view')
+        ->name('persuratan.berkas.download');
     Route::middleware('can:letters.manage')->group(function () {
         Route::post('/dashboard/persuratan/{letter}/berkas', [LetterAttachmentController::class, 'store'])->name('persuratan.berkas.store');
-        Route::get('/dashboard/persuratan/{letter}/berkas/{attachment}', [LetterAttachmentController::class, 'download'])
-            ->middleware('can:letters.view')
-            ->name('persuratan.berkas.download');
         Route::post('/dashboard/persuratan/draf', [LetterDraftController::class, 'store'])->name('persuratan.draf.store');
         Route::patch('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'update'])->name('persuratan.draf.update');
         Route::delete('/dashboard/persuratan/draf/{letter}', [LetterDraftController::class, 'destroy'])->name('persuratan.draf.destroy');

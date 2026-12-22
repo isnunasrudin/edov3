@@ -25,7 +25,13 @@ class LetterPolicy
      */
     public function view(User $user, Letter $letter): bool
     {
-        return $this->unitsFor($letter)->contains(
+        if ($letter->isDraft()) {
+            $unit = $letter->draftUnit;
+
+            return $unit !== null && $this->access->can($user, $unit, 'letter.view');
+        }
+
+        return $this->archiveUnitsFor($letter)->contains(
             fn (OrganizationalUnit $unit): bool => $this->access->can($user, $unit, 'letter.view'),
         );
     }
@@ -55,21 +61,14 @@ class LetterPolicy
     }
 
     /**
-     * Pimpinan yang terkait dengan surat: pemilik draf, pihak, dan entri arsip.
+     * Pihak yang disebut di surat tidak memperoleh akses tanpa entri arsip.
      *
      * @return Collection<int, OrganizationalUnit>
      */
-    private function unitsFor(Letter $letter): Collection
+    private function archiveUnitsFor(Letter $letter): Collection
     {
-        $unitIds = collect([$letter->draft_organizational_unit_id])
-            ->merge($letter->parties()->whereNotNull('organizational_unit_id')->pluck('organizational_unit_id'))
-            ->merge($letter->archiveEntries()->pluck('organizational_unit_id'))
-            ->filter()
-            ->unique()
-            ->values();
-
         return OrganizationalUnit::query()
-            ->whereIn('id', $unitIds)
+            ->whereIn('id', $letter->archiveEntries()->unarchived()->select('organizational_unit_id'))
             ->active()
             ->get();
     }

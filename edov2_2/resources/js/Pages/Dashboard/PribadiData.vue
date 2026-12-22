@@ -1,9 +1,10 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import ConfirmModal from '@/Components/ConfirmModal.vue';
 import KtaPreview from '@/Components/KtaPreview.vue';
 import AnggotaProfil from '@/Components/AnggotaProfil.vue';
 import PribadiBeranda from '@/Components/PribadiBeranda.vue';
@@ -44,6 +45,20 @@ function daftarKegiatan(event) {
         preserveScroll: true,
         onSuccess: () => showToast('Pendaftaran kegiatan dikirim.'),
         onError: (errors) => showToast(errors.event ?? 'Pendaftaran gagal dikirim.', 'error'),
+    });
+}
+
+const pendaftaranBatal = ref(null);
+
+function batalkanPendaftaran() {
+    const row = pendaftaranBatal.value;
+    if (!row) return;
+    pendaftaranBatal.value = null;
+
+    router.delete(`/dashboard/pribadi/pengkaderan/pendaftaran/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Pendaftaran dibatalkan.'),
+        onError: (errors) => showToast(errors.event ?? 'Pendaftaran gagal dibatalkan.', 'error'),
     });
 }
 
@@ -145,7 +160,7 @@ function ajukanKta() {
                 <table class="tbl min-w-[680px]">
                     <caption class="sr-only">Riwayat pengkaderan akun</caption>
                     <thead class="bg-elevated/70">
-                        <tr><th class="th">Kegiatan</th><th class="th">Tanggal</th><th class="th">Status</th><th class="th">Sertifikat</th></tr>
+                        <tr><th class="th">Kegiatan</th><th class="th">Tanggal</th><th class="th">Status</th><th class="th">Sertifikat</th><th class="th text-right">Aksi</th></tr>
                     </thead>
                     <tbody class="divide-y divide-line">
                         <tr v-for="row in profile.trainings" :key="row.id">
@@ -162,11 +177,15 @@ function ajukanKta() {
                                 </a>
                                 <span v-if="!row.certificate_number && !row.certificate_file" class="text-xs text-muted">—</span>
                             </td>
+                            <td class="td text-right">
+                                <button v-if="row.can_cancel" type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="pendaftaranBatal = row">Batalkan Pendaftaran</button>
+                                <span v-else class="text-xs text-muted">—</span>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <EmptyState v-else class="py-10" icon="ph-graduation-cap" title="Belum ada riwayat pengkaderan" description="Pendaftaran kegiatan yang disetujui akan tampil di sini." />
+            <EmptyState v-else class="py-10" icon="ph-graduation-cap" title="Belum ada riwayat pengkaderan" description="Pendaftaran kegiatan yang kamu kirim akan tampil di sini." />
             </div>
         </template>
     </template>
@@ -178,4 +197,9 @@ function ajukanKta() {
         <EmptyState icon="ph-user-circle" title="Belum ada akun aktif" description="Masuk atau buat akun untuk membuka data pribadi Anda." />
         <Link href="/login" class="btn-primary">Masuk</Link>
     </div>
+
+    <ConfirmModal v-if="bagian === 'pengkaderan'" :open="!!pendaftaranBatal" title="Batalkan pendaftaran?"
+        subtitle="Pendaftaran akan ditarik dari daftar peserta."
+        :message="`Batalkan pendaftaran untuk ${pendaftaranBatal?.event_name ?? pendaftaranBatal?.event ?? 'kegiatan ini'}?`"
+        confirm-label="Batalkan Pendaftaran" @close="pendaftaranBatal = null" @confirm="batalkanPendaftaran" />
 </template>

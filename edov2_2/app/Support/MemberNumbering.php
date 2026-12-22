@@ -28,7 +28,7 @@ final class MemberNumbering
      */
     public function issue(Member $member, string $banom, string $source = MemberNumber::SOURCE_MANUAL): MemberNumber
     {
-        $expected = $member->gender === 'L' ? 'IPNU' : ($member->gender === 'P' ? 'IPPNU' : null);
+        $expected = Member::banomForGender($member->gender);
 
         if (! isset(self::BANOM_CODES[$banom]) || $expected !== $banom) {
             throw new DomainException('Nomor anggota tidak cocok dengan jenis kelamin anggota.');

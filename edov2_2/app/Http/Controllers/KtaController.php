@@ -98,7 +98,7 @@ class KtaController extends Controller
                     'id' => $member->getKey(),
                     'name' => $member->name,
                     'gender' => $member->gender,
-                    'banom' => $member->gender === 'P' ? 'IPPNU' : 'IPNU',
+                    'banom' => Member::banomForGender($member->gender) ?? 'IPNU',
                     'nia' => $number?->number,
                     'nia_source' => $number?->source,
                     'kecamatan' => $this->kecamatan($member->address),

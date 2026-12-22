@@ -1,49 +1,121 @@
 <script setup>
 import { computed, reactive, watch } from 'vue';
+import SearchSelect from './SearchSelect.vue';
 
 const props = defineProps({
     terms: { type: Array, required: true },
     positions: { type: Array, required: true },
     error: { type: String, default: '' },
+    banom: { type: String, default: '' },
 });
 
 const emit = defineEmits(['submit', 'cancel']);
 
-const terms = computed(() => props.terms.filter((term) => term.is_active));
-const form = reactive({ leadership_term_id: '', position_type_id: '' });
-const selectedTerm = computed(() => terms.value.find((term) => term.id === form.leadership_term_id) ?? null);
-const positions = computed(() => props.positions.filter((position) => (
-    !selectedTerm.value || position.organization_code === selectedTerm.value.organization_code
-)));
+const activeTerms = computed(() => props.terms.filter((term) => term.is_active
+    && (!props.banom || term.organization_code === props.banom)));
+const pimpinanOptions = computed(() => {
+    const units = new Map();
+
+    for (const term of activeTerms.value) {
+        const value = term.organizational_unit_id;
+
+        if (!value || units.has(value)) continue;
+
+        units.set(value, {
+            value,
+            label: term.unit_name ?? term.label?.split(' · ')[0] ?? 'Pimpinan',
+            description: term.organization_code ?? '',
+        });
+    }
+
+    return [...units.values()].sort((a, b) => a.label.localeCompare(b.label));
+});
+
+const form = reactive({ pimpinanId: '', leadership_term_id: '', position_type_id: '' });
+
+function positionsFor(term) {
+    if (!term) return [];
+
+    return props.positions.filter((position) => (
+        !term.organization_code || position.organization_code === term.organization_code
+    ));
+}
+
+const selectedTerm = computed(() => activeTerms.value.find((term) => term.id === form.leadership_term_id) ?? null);
+const periodOptions = computed(() => activeTerms.value
+    .filter((term) => term.organizational_unit_id === form.pimpinanId)
+    .map((term) => ({ value: term.id, label: term.label, description: term.is_active ? 'Aktif' : '' })));
+const positionOptions = computed(() => positionsFor(selectedTerm.value)
+    .map((position) => ({ value: position.id, label: position.name, description: position.organization_code ?? '' })));
 
 function init() {
-    const term = terms.value[0] ?? null;
-    form.leadership_term_id = term?.id ?? '';
-    form.position_type_id = positions.value[0]?.id ?? '';
+    const firstTerm = activeTerms.value[0] ?? null;
+
+    form.pimpinanId = firstTerm?.organizational_unit_id ?? '';
+    form.leadership_term_id = firstTerm?.id ?? '';
+    form.position_type_id = positionsFor(firstTerm)[0]?.id ?? '';
 }
 
 init();
 
-watch(selectedTerm, () => {
-    if (!positions.value.some((position) => position.id === form.position_type_id)) {
-        form.position_type_id = positions.value[0]?.id ?? '';
+watch(() => form.pimpinanId, (unitId) => {
+    const available = activeTerms.value.filter((term) => term.organizational_unit_id === unitId);
+
+    if (!available.some((term) => term.id === form.leadership_term_id)) {
+        form.leadership_term_id = available[0]?.id ?? '';
+    }
+});
+
+watch(selectedTerm, (term) => {
+    if (!positionsFor(term).some((position) => position.id === form.position_type_id)) {
+        form.position_type_id = positionsFor(term)[0]?.id ?? '';
     }
 });
 
 function kirim() {
-    emit('submit', { ...form });
+    emit('submit', {
+        leadership_term_id: form.leadership_term_id,
+        position_type_id: form.position_type_id,
+    });
 }
 </script>
 
 <template>
     <form class="space-y-4 p-5" @submit.prevent="kirim">
         <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
-        <div><label for="request-periode" class="label">Periode</label><select id="request-periode" v-model="form.leadership_term_id" class="select min-h-11" required><option v-for="row in terms" :key="row.id" :value="row.id">{{ row.label }}</option></select></div>
-        <div><label for="request-jabatan" class="label">Jabatan yang diajukan</label><select id="request-jabatan" v-model="form.position_type_id" class="select min-h-11" required><option v-for="row in positions" :key="row.id" :value="row.id">{{ row.name }}</option></select></div>
-        <p v-if="!terms.length" class="text-xs text-muted">Belum ada periode aktif yang bisa diajukan.</p>
+        <SearchSelect
+            id="request-pimpinan"
+            v-model="form.pimpinanId"
+            label="Pimpinan"
+            :options="pimpinanOptions"
+            required
+            placeholder="Pilih pimpinan"
+            search-placeholder="Cari pimpinan…"
+        />
+        <SearchSelect
+            id="request-periode"
+            v-model="form.leadership_term_id"
+            label="Periode"
+            :options="periodOptions"
+            :disabled="!form.pimpinanId"
+            required
+            placeholder="Pilih periode"
+            search-placeholder="Cari periode…"
+        />
+        <SearchSelect
+            id="request-jabatan"
+            v-model="form.position_type_id"
+            label="Jabatan"
+            :options="positionOptions"
+            :disabled="!form.leadership_term_id"
+            required
+            placeholder="Pilih jabatan"
+            search-placeholder="Cari jabatan…"
+        />
+        <p v-if="!activeTerms.length" class="text-xs text-muted">Belum ada periode aktif yang bisa diajukan.</p>
         <div class="flex justify-end gap-2 border-t border-line pt-4">
             <button type="button" class="btn-secondary min-h-11" @click="$emit('cancel')">Batal</button>
-            <button type="submit" class="btn-primary min-h-11" :disabled="!terms.length || !form.position_type_id">Kirim Pengajuan</button>
+            <button type="submit" class="btn-primary min-h-11" :disabled="!activeTerms.length || !form.leadership_term_id || !form.position_type_id">Kirim Pengajuan</button>
         </div>
     </form>
 </template>

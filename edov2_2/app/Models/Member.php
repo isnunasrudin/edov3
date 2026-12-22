@@ -43,6 +43,31 @@ class Member extends Model
     public const GENDERS = ['L' => 'Laki-laki', 'P' => 'Perempuan'];
 
     /**
+     * Banom anggota berdasarkan jenis kelamin.
+     *
+     * @var array<string, string>
+     */
+    public const BANOMS = ['L' => 'IPNU', 'P' => 'IPPNU'];
+
+    /**
+     * Banom untuk jenis kelamin anggota.
+     */
+    public static function banomForGender(?string $gender): ?string
+    {
+        return self::BANOMS[$gender] ?? null;
+    }
+
+    /**
+     * Jenis kelamin untuk kode banom.
+     */
+    public static function genderForBanom(?string $banom): ?string
+    {
+        $gender = array_search($banom, self::BANOMS, true);
+
+        return $gender === false ? null : $gender;
+    }
+
+    /**
      * Atribut yang perlu di-cast.
      *
      * @return array<string, string>

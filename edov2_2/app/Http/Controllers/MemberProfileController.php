@@ -106,11 +106,7 @@ class MemberProfileController extends Controller
             ]);
         }
 
-        if ($position->organization_code !== $term->organizationalUnit?->organization_code) {
-            throw ValidationException::withMessages([
-                'position_type_id' => 'Jabatan tidak sesuai dengan organisasi pimpinan yang dipilih.',
-            ]);
-        }
+        $this->assertMembershipBanom($member, $term, $position);
 
         $exists = Membership::query()
             ->where('leadership_term_id', $term->getKey())
@@ -129,6 +125,21 @@ class MemberProfileController extends Controller
             'position_type_id' => $position->getKey(),
             'status' => 'SUBMITTED',
         ]);
+
+        return back();
+    }
+
+    public function destroyOwnMembershipRequest(Request $request, Membership $membership): RedirectResponse
+    {
+        $memberId = $this->ownMember($request)->getKey();
+        abort_unless($membership->member_id === $memberId, 404);
+
+        $deleted = Membership::query()->whereKey($membership->getKey())
+            ->where('member_id', $memberId)->where('status', 'SUBMITTED')->delete();
+
+        if ($deleted === 0) {
+            throw ValidationException::withMessages(['membership' => 'Hanya pengajuan keanggotaan yang masih menunggu yang dapat ditarik.']);
+        }
 
         return back();
     }
@@ -275,7 +286,7 @@ class MemberProfileController extends Controller
     }
 
     /**
-     * Simpan kontak anggota (email/telepon/WhatsApp).
+     * Simpan kontak anggota (email dan WhatsApp).
      */
     public function updateContacts(Request $request, Member $member): RedirectResponse
     {
@@ -283,11 +294,10 @@ class MemberProfileController extends Controller
 
         $data = $request->validate([
             'email' => ['nullable', 'email', 'max:254'],
-            'telepon' => ['nullable', 'string', 'max:30'],
             'whatsapp' => ['nullable', 'string', 'max:30'],
         ]);
 
-        foreach (['email' => Contact::EMAIL, 'telepon' => Contact::WHATSAPP, 'whatsapp' => Contact::WHATSAPP] as $channel => $provider) {
+        foreach (['email' => Contact::EMAIL, 'whatsapp' => Contact::WHATSAPP] as $channel => $provider) {
             $value = trim((string) ($data[$channel] ?? ''));
 
             if ($value === '') {
@@ -366,7 +376,7 @@ class MemberProfileController extends Controller
     {
         abort_unless(app(Access::class)->canManageMember($request->user(), $member), 403);
 
-        $member->memberships()->create($this->validatedMembership($request));
+        $member->memberships()->create($this->validatedMembership($request, $member));
 
         return back();
     }
@@ -379,7 +389,7 @@ class MemberProfileController extends Controller
         abort_unless(app(Access::class)->canManageMember($request->user(), $member), 403);
         abort_unless($membership->member_id === $member->getKey(), 404);
 
-        $membership->update($this->validatedMembership($request));
+        $membership->update($this->validatedMembership($request, $member));
 
         return back();
     }
@@ -425,12 +435,52 @@ class MemberProfileController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validatedMembership(Request $request): array
+    private function validatedMembership(Request $request, Member $member): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'leadership_term_id' => ['required', 'string', 'max:26', 'exists:leadership_terms,id'],
             'position_type_id' => ['required', 'string', 'max:26', 'exists:position_types,id'],
             'status' => ['required', Rule::in(Membership::STATUSES)],
         ]);
+
+        $term = LeadershipTerm::query()
+            ->with('organizationalUnit:id,organization_code')
+            ->find($data['leadership_term_id']);
+        $position = PositionType::query()->find($data['position_type_id']);
+
+        if ($term === null || $position === null) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => 'Periode atau jabatan yang dipilih tidak tersedia.',
+            ]);
+        }
+
+        $this->assertMembershipBanom($member, $term, $position);
+
+        return $data;
+    }
+
+    private function assertMembershipBanom(Member $member, LeadershipTerm $term, PositionType $position): void
+    {
+        $banom = Member::banomForGender($member->gender);
+
+        if ($banom === null) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => 'Jenis kelamin anggota belum valid untuk keanggotaan.',
+            ]);
+        }
+
+        if ($term->organizationalUnit?->organization_code !== $banom) {
+            throw ValidationException::withMessages([
+                'leadership_term_id' => $banom === 'IPNU'
+                    ? 'Anggota laki-laki hanya dapat terdaftar pada pimpinan IPNU.'
+                    : 'Anggota perempuan hanya dapat terdaftar pada pimpinan IPPNU.',
+            ]);
+        }
+
+        if ($position->organization_code !== $banom) {
+            throw ValidationException::withMessages([
+                'position_type_id' => 'Jabatan tidak sesuai dengan organisasi pimpinan yang dipilih.',
+            ]);
+        }
     }
 }

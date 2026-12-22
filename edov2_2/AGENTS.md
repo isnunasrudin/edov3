@@ -11,6 +11,14 @@ Before relying on a package's API, confirm its installed version:
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
 - JS packages: check `package.json` for the installed versions.
 
+## Project Domain Conventions
+
+- **IPNU = laki-laki**, **IPPNU = perempuan**. Keep this mapping consistent everywhere in the application:
+  - `gender = 'L'` (Laki-laki) → banom `IPNU`
+  - `gender = 'P'` (Perempuan) → banom `IPPNU`
+- Use the existing gender/banom helpers and constants where available (for example `banomFromGender()` in `resources/js/utils/anggota.js` and `Member::GENDERS` in PHP). Do not invert or duplicate this mapping in new code.
+- `IPNU` and `IPPNU` are organization/banom codes (`organization_code`), not gender values; member gender remains `L`/`P`. Apply the same mapping to forms, validation, member display, NIA numbering, KTA, certificates, and seed data.
+
 ## Skills Activation
 
 This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.

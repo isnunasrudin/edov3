@@ -6,6 +6,7 @@ use App\Models\CertificateNumber;
 use App\Models\CertificateNumberingRule;
 use App\Models\CertificateNumberSequence;
 use App\Models\LeadershipTerm;
+use App\Models\Member;
 use App\Models\OrganizationalUnit;
 use App\Models\TrainingEnrollment;
 use App\Models\TrainingEvent;
@@ -191,8 +192,7 @@ final class CertificateNumbering
             throw new DomainException('Only accepted participants can receive a certificate number.');
         }
 
-        $gender = $enrollment->member?->gender;
-        $expected = $gender === 'L' ? 'IPNU' : ($gender === 'P' ? 'IPPNU' : null);
+        $expected = Member::banomForGender($enrollment->member?->gender);
 
         if ($expected !== $banom) {
             throw new DomainException('Certificate number does not match the participant gender.');

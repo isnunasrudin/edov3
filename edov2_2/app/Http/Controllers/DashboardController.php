@@ -79,7 +79,7 @@ class DashboardController extends Controller
             'kpis' => [
                 ['label' => 'Surat Masuk', 'value' => $incoming, 'hint' => 'Arsip masuk tercatat', 'icon' => 'ph-envelope-simple', 'tone' => 'brand'],
                 ['label' => 'Surat Keluar', 'value' => $outgoing, 'hint' => 'Arsip keluar tercatat', 'icon' => 'ph-paper-plane-tilt', 'tone' => 'info'],
-                ['label' => 'Jumlah Anggota', 'value' => $members->count(), 'hint' => 'IPNU '.$members->where('gender', 'L')->count().' · IPPNU '.$members->where('gender', 'P')->count(), 'icon' => 'ph-users-three', 'tone' => 'violet'],
+                ['label' => 'Jumlah Anggota', 'value' => $members->count(), 'hint' => 'IPNU '.$members->where('gender', Member::genderForBanom('IPNU'))->count().' · IPPNU '.$members->where('gender', Member::genderForBanom('IPPNU'))->count(), 'icon' => 'ph-users-three', 'tone' => 'violet'],
             ],
             'pengkaderan' => collect($sets)->map(fn (array $members, string $label): array => ['label' => $label, 'value' => count($members)])->values()->all(),
             'recentLetters' => $recent->map(fn (LetterArchiveEntry $entry): array => [

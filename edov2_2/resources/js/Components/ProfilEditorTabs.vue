@@ -48,7 +48,6 @@ function simpan(payload) {
                 ?? errors.gender
                 ?? errors.national_id
                 ?? errors.email
-                ?? errors.telepon
                 ?? errors.whatsapp
                 ?? 'Data gagal disimpan.';
         },

@@ -33,6 +33,7 @@ final class MemberProfile
 
         $trainings = TrainingEnrollment::query()
             ->with(['trainingEvent.trainingType:id,code,name', 'certificate'])
+            ->withExists(['certificateNumbers', 'scores'])
             ->where('member_id', $member->getKey())
             ->orderByDesc('created_at')
             ->get();
@@ -61,7 +62,6 @@ final class MemberProfile
             'marital_status' => filled($member->marital_status),
             'national_id' => $member->national_id_ciphertext !== null,
             'email' => filled($contacts->get('email')?->normalized_value),
-            'telepon' => filled($contacts->get('telepon')?->normalized_value),
             'whatsapp' => filled($contacts->get('whatsapp')?->normalized_value),
             'education' => $member->educationRecords()->exists(),
         ];
@@ -97,7 +97,7 @@ final class MemberProfile
                 : route('anggota.foto', ['member' => $member->getKey()]).'?v='.$member->photo_file_id,
             'has_national_id' => $member->national_id_ciphertext !== null,
             'national_id_last4' => NationalId::last4($member->national_id_ciphertext),
-            'banom' => $member->gender === 'P' ? 'IPPNU' : 'IPNU',
+            'banom' => Member::banomForGender($member->gender) ?? 'IPNU',
             'birth_place' => $member->birth_place,
             'birth_date' => $member->birth_date?->toDateString(),
             'joined_year' => $member->joined_year,
@@ -135,7 +135,6 @@ final class MemberProfile
             'can_manage' => $access->canManageMember($request->user(), $member),
             'contacts' => [
                 'email' => $contacts->get('email')?->normalized_value,
-                'telepon' => $contacts->get('telepon')?->normalized_value,
                 'whatsapp' => $contacts->get('whatsapp')?->normalized_value,
             ],
             'memberships' => $memberships->map(fn ($membership): array => [
@@ -167,6 +166,8 @@ final class MemberProfile
                     ->get(['id', 'organizational_unit_id', 'start_date', 'end_date', 'is_active'])
                     ->map(fn (LeadershipTerm $term): array => [
                         'id' => $term->getKey(),
+                        'organizational_unit_id' => $term->organizational_unit_id,
+                        'unit_name' => $term->organizationalUnit?->legacy_name ?? 'Pimpinan',
                         'label' => ($term->organizationalUnit?->legacy_name ?? 'Pimpinan').' · '.$term->start_date?->format('Y').'–'.$term->end_date?->format('Y'),
                         'organization_code' => $term->organizationalUnit?->organization_code,
                         'is_active' => (bool) $term->is_active,
@@ -196,6 +197,8 @@ final class MemberProfile
                 'start_date' => $enrollment->trainingEvent?->start_date?->toDateString(),
                 'location' => $enrollment->trainingEvent?->location,
                 'status' => $enrollment->status,
+                'can_cancel' => $enrollment->status === TrainingEnrollment::STATUS_SUBMITTED
+                    && $enrollment->certificate_file_id === null && ! $enrollment->certificate_numbers_exists && ! $enrollment->scores_exists,
                 'certificate_number' => $certificates->get($enrollment->getKey())?->number,
                 'certificate_file' => $enrollment->certificate === null ? null : [
                     'name' => $enrollment->certificate->original_name,

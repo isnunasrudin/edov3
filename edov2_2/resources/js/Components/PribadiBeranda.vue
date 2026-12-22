@@ -21,7 +21,6 @@ const fieldLabels = {
     marital_status: 'Status pernikahan',
     national_id: 'NIK',
     email: 'Email',
-    telepon: 'Telepon',
     whatsapp: 'WhatsApp',
     education: 'Pendidikan',
 };

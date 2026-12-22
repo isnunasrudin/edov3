@@ -6,6 +6,7 @@ import ConfirmModal from './ConfirmModal.vue';
 import EmptyState from './EmptyState.vue';
 import { showToast } from '@/composables/useToast';
 import { formatDate } from '@/utils/format';
+import { banomFromGender } from '@/utils/anggota';
 
 const props = defineProps({
     eventId: { type: String, required: true },
@@ -26,7 +27,7 @@ const fileError = ref('');
 const error = ref('');
 const form = reactive({ banom: '', issue_date: new Date().toISOString().slice(0, 10) });
 
-const suggestedBanom = (row) => (row.member_gender === 'P' ? 'IPPNU' : 'IPNU');
+const suggestedBanom = (row) => banomFromGender(row.member_gender) ?? 'IPNU';
 
 function openForm(row) {
     editing.value = row;
@@ -145,7 +146,7 @@ function confirmVoid() {
                 <tbody class="divide-y divide-line">
                     <tr v-for="row in accepted" :key="row.id">
                         <td class="td text-sm font-semibold">{{ row.member_name ?? '—' }}</td>
-                        <td class="td text-xs">{{ row.member_gender === 'P' ? 'IPPNU' : 'IPNU' }}</td>
+                        <td class="td text-xs">{{ banomFromGender(row.member_gender) ?? 'IPNU' }}</td>
                         <td class="td">
                             <span v-if="row.certificate" class="block break-all font-mono text-xs font-semibold">{{ row.certificate.number }}</span>
                             <span v-else class="text-xs text-muted">—</span>

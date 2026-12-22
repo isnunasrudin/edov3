@@ -101,6 +101,26 @@ class PribadiController extends Controller
         return back();
     }
 
+    public function batalkanPendaftaran(Request $request, TrainingEnrollment $enrollment): RedirectResponse
+    {
+        $memberId = $this->ownMember($request)->getKey();
+        abort_unless($enrollment->member_id === $memberId, 404);
+
+        $deleted = TrainingEnrollment::query()->whereKey($enrollment->getKey())
+            ->where('member_id', $memberId)
+            ->where('status', TrainingEnrollment::STATUS_SUBMITTED)
+            ->whereNull('certificate_file_id')
+            ->whereDoesntHave('certificateNumbers')
+            ->whereDoesntHave('scores')
+            ->delete();
+
+        if ($deleted === 0) {
+            throw ValidationException::withMessages(['event' => 'Pendaftaran ini tidak dapat dibatalkan sendiri. Hanya pendaftaran yang masih menunggu dan belum memiliki nilai atau sertifikat yang bisa dibatalkan.']);
+        }
+
+        return back();
+    }
+
     /**
      * Kirim profil lengkap untuk seluruh halaman ruang pribadi.
      */

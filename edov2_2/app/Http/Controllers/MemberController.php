@@ -28,8 +28,9 @@ class MemberController extends Controller
         }
 
         $org = $request->query('org');
-        if (in_array($org, ['IPNU', 'IPPNU'], true)) {
-            $query->where('gender', $org === 'IPNU' ? 'L' : 'P');
+        $genderFilter = Member::genderForBanom(is_string($org) ? $org : null);
+        if ($genderFilter !== null) {
+            $query->where('gender', $genderFilter);
         }
 
         $kecamatanId = $request->query('kecamatan');
@@ -82,7 +83,7 @@ class MemberController extends Controller
                 'id' => $member->getKey(),
                 'name' => $member->name,
                 'gender' => $member->gender,
-                'banom' => $member->gender === 'P' ? 'IPPNU' : 'IPNU',
+                'banom' => Member::banomForGender($member->gender) ?? 'IPNU',
                 'nia' => $numbers->get($member->getKey())?->number,
                 'joined_year' => $member->joined_year,
                 'kecamatan' => $this->kecamatan($member->address),
@@ -97,8 +98,8 @@ class MemberController extends Controller
             ],
             'stats' => [
                 'total' => Member::query()->active()->count(),
-                'ipnu' => Member::query()->active()->where('gender', 'L')->count(),
-                'ippnu' => Member::query()->active()->where('gender', 'P')->count(),
+                'ipnu' => Member::query()->active()->where('gender', Member::genderForBanom('IPNU'))->count(),
+                'ippnu' => Member::query()->active()->where('gender', Member::genderForBanom('IPPNU'))->count(),
                 'inactive' => Member::query()->active()
                     ->whereDoesntHave('memberships.leadershipTerm', fn (Builder $term) => $term->where('is_active', true))
                     ->count(),

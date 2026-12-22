@@ -8,6 +8,7 @@ import { showToast } from '@/composables/useToast';
 import { usePageQuery } from '@/composables/usePageQuery';
 import { AGGREGATES } from '@/data/aggregates';
 import { formatLongDate, formatNumber } from '@/utils/format';
+import { GENDER_OPTIONS } from '@/utils/anggota';
 import { judulKegiatan, registrationLabel } from '@/utils/kaderisasi';
 
 defineOptions({ layout: AuthLayout, inheritAttrs: false });
@@ -262,26 +263,17 @@ onMounted(() => nameInput.value?.focus());
                             <p class="label">Jenis kelamin <span class="text-danger">*</span></p>
                             <div class="grid grid-cols-2 gap-2 rounded-xl bg-elevated p-1" role="group" aria-label="Jenis kelamin">
                                 <button
+                                    v-for="option in GENDER_OPTIONS"
+                                    :key="option.value"
                                     type="button"
                                     :class="[
                                         'min-h-10 cursor-pointer rounded-lg text-xs font-semibold transition duration-500',
-                                        form.gender === 'L' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
+                                        form.gender === option.value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
                                     ]"
-                                    :aria-pressed="form.gender === 'L'"
-                                    @click="chooseGender('L')"
+                                    :aria-pressed="form.gender === option.value"
+                                    @click="chooseGender(option.value)"
                                 >
-                                    Laki-laki
-                                </button>
-                                <button
-                                    type="button"
-                                    :class="[
-                                        'min-h-10 cursor-pointer rounded-lg text-xs font-semibold transition duration-500',
-                                        form.gender === 'P' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
-                                    ]"
-                                    :aria-pressed="form.gender === 'P'"
-                                    @click="chooseGender('P')"
-                                >
-                                    Perempuan
+                                    {{ option.label }}
                                 </button>
                             </div>
                             <p v-if="errors.gender" class="mt-1 text-[11px] font-medium text-danger">{{ errors.gender }}</p>

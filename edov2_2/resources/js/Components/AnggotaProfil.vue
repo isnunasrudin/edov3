@@ -5,6 +5,7 @@ import OrgBadge from './OrgBadge.vue';
 import StatusBadge from './StatusBadge.vue';
 import KtaPreview from './KtaPreview.vue';
 import BaseModal from './BaseModal.vue';
+import ConfirmModal from './ConfirmModal.vue';
 import PendidikanFormFields from './PendidikanFormFields.vue';
 import ProfilFormFields from './ProfilFormFields.vue';
 import ProfilEditorTabs from './ProfilEditorTabs.vue';
@@ -13,6 +14,7 @@ import KeanggotaanRequestFormFields from './KeanggotaanRequestFormFields.vue';
 import KeanggotaanAdminFormFields from './KeanggotaanAdminFormFields.vue';
 import { showToast } from '@/composables/useToast';
 import { formatDate, initials } from '@/utils/format';
+import { GENDER_OPTIONS } from '@/utils/anggota';
 import { labelStatusPeserta } from '@/utils/kaderisasi';
 
 const props = defineProps({
@@ -56,7 +58,7 @@ const member = computed(() => ({
 
 const biodata = computed(() => [
     ['Nama lengkap', props.profile.name],
-    ['Jenis kelamin', props.profile.gender === 'P' ? 'Perempuan' : 'Laki-laki'],
+    ['Jenis kelamin', GENDER_OPTIONS.find((option) => option.value === props.profile.gender)?.label ?? '—'],
     ['Tempat lahir', props.profile.birth_place ?? '—'],
     ['Tanggal lahir', props.profile.birth_date ? formatDate(props.profile.birth_date) : '—'],
     ['Tahun masuk', props.profile.joined_year ?? '—'],
@@ -97,7 +99,7 @@ function saveContact(payload) {
     router.patch(personal.value ? '/dashboard/pribadi/kontak' : `/dashboard/anggota/${props.profile.id}/kontak`, payload, {
         preserveScroll: true,
         onSuccess: () => { contactOpen.value = false; showToast('Kontak disimpan.'); },
-        onError: (errors) => { contactError.value = errors.email ?? errors.telepon ?? errors.whatsapp ?? 'Kontak gagal disimpan.'; },
+        onError: (errors) => { contactError.value = errors.email ?? errors.whatsapp ?? 'Kontak gagal disimpan.'; },
     });
 }
 
@@ -132,7 +134,8 @@ function deleteEducation(row) {
     });
 }
 
-const hasActiveTerms = computed(() => (props.profile.options.terms ?? []).some((term) => term.is_active));
+const hasActiveTerms = computed(() => (props.profile.options.terms ?? []).some((term) => term.is_active
+    && (!props.profile.banom || term.organization_code === props.profile.banom)));
 
 const membershipOpen = ref(false);
 const membershipEditing = ref(null);
@@ -140,6 +143,19 @@ const membershipError = ref('');
 
 const requestOpen = ref(false);
 const requestError = ref('');
+const requestWithdrawal = ref(null);
+
+function tarikPengajuan() {
+    const row = requestWithdrawal.value;
+    if (!row) return;
+    requestWithdrawal.value = null;
+
+    router.delete(`/dashboard/pribadi/keanggotaan/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Pengajuan keanggotaan ditarik.'),
+        onError: (errors) => showToast(errors.membership ?? 'Pengajuan gagal ditarik.', 'error'),
+    });
+}
 
 function openRequest() {
     requestError.value = '';
@@ -261,9 +277,8 @@ function issueCard() {
                             <dd class="mt-1 text-sm font-semibold">{{ value }}</dd>
                         </div>
                     </dl>
-                    <dl class="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
+                    <dl class="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
                         <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Email</dt><dd class="mt-1 text-sm">{{ profile.contacts.email || '—' }}</dd></div>
-                        <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Telepon</dt><dd class="mt-1 text-sm">{{ profile.contacts.telepon || '—' }}</dd></div>
                         <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">WhatsApp</dt><dd class="mt-1 text-sm">{{ profile.contacts.whatsapp || '—' }}</dd></div>
                     </dl>
                 </div>
@@ -293,18 +308,22 @@ function issueCard() {
                 </div>
 
                 <div v-else-if="tab === 'keanggotaan'">
-                    <div v-if="profile.can_manage" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" @click="openMembership()">Tambah Keanggotaan</button></div>
-                    <div v-else-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" :disabled="!hasActiveTerms" @click="openRequest">Ajukan Keanggotaan</button></div>
+                    <div v-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" :disabled="!hasActiveTerms" @click="openRequest">Ajukan Keanggotaan</button></div>
+                    <div v-else-if="profile.can_manage" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" @click="openMembership()">Tambah Keanggotaan</button></div>
                     <div v-if="profile.memberships.length" class="overflow-x-auto">
                         <table class="tbl min-w-[620px]">
-                            <thead class="bg-elevated/70"><tr><th class="th">Pimpinan</th><th class="th">Jabatan</th><th class="th">Periode</th><th class="th">Status</th><th v-if="profile.can_manage" class="th text-right">Aksi</th></tr></thead>
+                            <thead class="bg-elevated/70"><tr><th class="th">Pimpinan</th><th class="th">Jabatan</th><th class="th">Periode</th><th class="th">Status</th><th v-if="personal || profile.can_manage" class="th text-right">Aksi</th></tr></thead>
                             <tbody class="divide-y divide-line">
                                 <tr v-for="row in profile.memberships" :key="row.id">
                                     <td class="td text-xs">{{ row.unit ?? '—' }}</td>
                                     <td class="td text-xs">{{ row.position ?? '—' }}</td>
                                     <td class="td text-xs">{{ row.start_date ? `${formatDate(row.start_date)} – ${formatDate(row.end_date)}` : '—' }}</td>
                                     <td class="td"><StatusBadge :status="row.status === 'OK' ? 'Aktif' : (row.status === 'ALUMNI' ? 'Alumni' : 'Menunggu')" /></td>
-                                    <td v-if="profile.can_manage" class="td">
+                                    <td v-if="personal" class="td text-right">
+                                        <button v-if="row.status === 'SUBMITTED'" type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="requestWithdrawal = row">Tarik Pengajuan</button>
+                                        <span v-else class="text-xs text-muted">—</span>
+                                    </td>
+                                    <td v-else-if="profile.can_manage" class="td">
                                         <div class="flex justify-end gap-1">
                                             <button type="button" class="icon-btn-sm h-10 w-10" aria-label="Ubah keanggotaan" @click="openMembership(row)"><i class="ph-light ph-pencil-simple" aria-hidden="true"></i></button>
                                             <button type="button" class="icon-btn-sm h-10 w-10 hover:text-danger" aria-label="Hapus keanggotaan" @click="deleteMembership(row)"><i class="ph-light ph-trash" aria-hidden="true"></i></button>
@@ -357,12 +376,17 @@ function issueCard() {
         </BaseModal>
 
         <BaseModal :open="requestOpen" title="Ajukan Keanggotaan" subtitle="Pengajuan akan diperiksa pengelola keanggotaan." @close="requestOpen = false">
-            <KeanggotaanRequestFormFields v-if="requestOpen" :terms="profile.options.terms" :positions="profile.options.positions" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
+            <KeanggotaanRequestFormFields v-if="requestOpen" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
         </BaseModal>
 
         <BaseModal :open="membershipOpen" :title="membershipEditing ? 'Ubah Keanggotaan' : 'Tambah Keanggotaan'" @close="membershipOpen = false">
-            <KeanggotaanAdminFormFields v-if="membershipOpen" :row="membershipEditing" :terms="profile.options.terms" :positions="profile.options.positions" :error="membershipError" @submit="saveMembership" @cancel="membershipOpen = false" />
+            <KeanggotaanAdminFormFields v-if="membershipOpen" :row="membershipEditing" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="membershipError" @submit="saveMembership" @cancel="membershipOpen = false" />
         </BaseModal>
+
+        <ConfirmModal v-if="personal && section === 'keanggotaan'" :open="!!requestWithdrawal" title="Tarik pengajuan keanggotaan?"
+            subtitle="Pengurus tidak lagi melihat pengajuan ini di antrean."
+            :message="`Tarik pengajuan keanggotaan untuk ${requestWithdrawal?.unit ?? 'pimpinan ini'}?`"
+            confirm-label="Tarik Pengajuan" @close="requestWithdrawal = null" @confirm="tarikPengajuan" />
 
         <PhotoPickerModal v-if="section === 'profil'" v-model:open="photoOpen" :current="profile.photo_url" :aspect-ratio="1" @selected="uploadPhoto" />
     </div>

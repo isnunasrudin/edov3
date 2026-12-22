@@ -54,7 +54,7 @@ class SearchController extends Controller
                 'route' => '/dashboard/anggota',
                 'params' => ['q' => $member->name],
                 'icon' => 'ph-user',
-                'type' => $member->gender === 'P' ? 'Anggota · IPPNU' : 'Anggota · IPNU',
+                'type' => 'Anggota · '.(Member::banomForGender($member->gender) ?? 'IPNU'),
                 'title' => $member->name,
                 'meta' => 'Buka profil anggota',
             ])->all(),

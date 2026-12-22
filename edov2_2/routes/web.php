@@ -130,6 +130,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/pendidikan', [PribadiController::class, 'pendidikan'])->name('pendidikan');
         Route::get('/pengkaderan', [PribadiController::class, 'pengkaderan'])->name('pengkaderan');
         Route::post('/pengkaderan/{event}/daftar', [PribadiController::class, 'daftarKegiatan'])->name('pengkaderan.daftar');
+        Route::delete('/pengkaderan/pendaftaran/{enrollment}', [PribadiController::class, 'batalkanPendaftaran'])->name('pengkaderan.pendaftaran.destroy');
         Route::get('/keanggotaan', [PribadiController::class, 'keanggotaan'])->name('keanggotaan');
         Route::get('/kta', [PribadiController::class, 'kta'])->name('kta');
         Route::post('/kta/pengajuan', [KtaController::class, 'storeRequest'])->name('kta.pengajuan.store');
@@ -140,6 +141,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('/pendidikan/{education}', [MemberProfileController::class, 'updateOwnEducation'])->name('pendidikan.update');
         Route::delete('/pendidikan/{education}', [MemberProfileController::class, 'destroyOwnEducation'])->name('pendidikan.destroy');
         Route::post('/keanggotaan', [MemberProfileController::class, 'storeOwnMembershipRequest'])->name('keanggotaan.store');
+        Route::delete('/keanggotaan/{membership}', [MemberProfileController::class, 'destroyOwnMembershipRequest'])->name('keanggotaan.destroy');
         Route::post('/foto', [MemberProfileController::class, 'updateOwnPhoto'])->name('foto.update');
     });
     Route::get('/dashboard/profil', function (Request $request) {

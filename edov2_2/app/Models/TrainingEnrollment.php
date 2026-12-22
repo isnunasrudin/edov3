@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Pendaftaran seorang anggota pada satu event pengkaderan.
@@ -95,7 +96,13 @@ class TrainingEnrollment extends Model
      */
     public function scores(): HasMany
     {
-        return $this->hasMany(MaterialScore::class);
+        return $this->hasMany(MaterialScore::class, 'enrollment_id');
+    }
+
+    /** @return HasMany<CertificateNumber, $this> */
+    public function certificateNumbers(): HasMany
+    {
+        return $this->hasMany(CertificateNumber::class, 'enrollment_id');
     }
 
     /**

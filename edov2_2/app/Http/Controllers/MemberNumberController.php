@@ -19,7 +19,13 @@ class MemberNumberController extends Controller
     {
         $this->authorizeMemberManage($request, $member);
 
-        $banom = $member->gender === 'P' ? 'IPPNU' : 'IPNU';
+        $banom = Member::banomForGender($member->gender);
+
+        if ($banom === null) {
+            throw ValidationException::withMessages([
+                'number' => 'Jenis kelamin anggota belum valid untuk penerbitan NIA.',
+            ]);
+        }
 
         try {
             app(MemberNumbering::class)->issue($member, $banom);

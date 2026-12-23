@@ -13,6 +13,7 @@ import ProfilEditorTabs from './ProfilEditorTabs.vue';
 import PhotoPickerModal from './PhotoPickerModal.vue';
 import KeanggotaanRequestFormFields from './KeanggotaanRequestFormFields.vue';
 import KeanggotaanAdminFormFields from './KeanggotaanAdminFormFields.vue';
+import TrainingEventPickerModal from './TrainingEventPickerModal.vue';
 import { showToast } from '@/composables/useToast';
 import { formatDate, initials } from '@/utils/format';
 import { GENDER_OPTIONS } from '@/utils/anggota';
@@ -26,11 +27,11 @@ const props = defineProps({
 const SECTION_TABS = { profil: 'biodata', pendidikan: 'pendidikan', keanggotaan: 'keanggotaan' };
 const tab = ref(SECTION_TABS[props.section] ?? props.section ?? 'biodata');
 const tabs = [
-    { key: 'biodata', label: 'Biodata' },
-    { key: 'pendidikan', label: 'Pendidikan' },
-    { key: 'keanggotaan', label: 'Keanggotaan' },
-    { key: 'pengkaderan', label: 'Pengkaderan' },
-    { key: 'kta', label: 'KTA' },
+    { key: 'biodata', label: 'Profil', icon: 'ph-user' },
+    { key: 'pendidikan', label: 'Pendidikan', icon: 'ph-student' },
+    { key: 'pengkaderan', label: 'Pengkaderan', icon: 'ph-graduation-cap' },
+    { key: 'keanggotaan', label: 'Keanggotaan', icon: 'ph-users-three' },
+    { key: 'kta', label: 'KTA', icon: 'ph-identification-badge' },
 ];
 
 const canEdit = computed(() => props.profile.can_manage || props.profile.is_self);
@@ -73,19 +74,24 @@ const biodata = computed(() => [
     ['NIA', props.profile.nia ?? 'Belum ada'],
 ]);
 
-const profileOpen = ref(false);
+const profileEditing = ref(false);
 const contactOpen = ref(false);
 const profileError = ref('');
 
 function openProfile() {
     profileError.value = '';
-    profileOpen.value = true;
+    profileEditing.value = true;
+}
+
+function cancelProfile() {
+    profileEditing.value = false;
+    profileError.value = '';
 }
 
 function saveProfile(payload) {
     router.patch(personal.value ? '/me/profil' : `/sh3d0w/anggota/${props.profile.id}/biodata`, payload, {
         preserveScroll: true,
-        onSuccess: () => { profileOpen.value = false; showToast('Biodata disimpan.'); },
+        onSuccess: () => { profileEditing.value = false; showToast('Biodata disimpan.'); },
         onError: (errors) => { profileError.value = errors.name ?? errors.gender ?? errors.national_id ?? errors.birth_place
             ?? errors.neighborhood_unit_code ?? errors.community_unit_code ?? errors.hamlet ?? errors.occupation ?? errors.hobbies
             ?? 'Biodata gagal disimpan.'; },
@@ -124,6 +130,16 @@ function deleteEducation(row) {
         preserveScroll: true,
         onSuccess: () => showToast('Riwayat pendidikan dihapus.'),
         onError: () => showToast('Pendidikan gagal dihapus.', 'error'),
+    });
+}
+
+const trainingOpen = ref(false);
+
+function deleteTraining(row) {
+    router.delete(`/sh3d0w/anggota/${props.profile.id}/pengkaderan/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Riwayat pengkaderan dihapus.'),
+        onError: (errors) => showToast(errors.event ?? 'Pengkaderan gagal dihapus.', 'error'),
     });
 }
 
@@ -268,26 +284,54 @@ function issueCard() {
 
         <ProfilEditorTabs v-if="section === 'profil'" :profile="profile" class="mt-4" />
 
-        <div v-else class="card mt-4 overflow-hidden">
-            <div v-if="!section" class="flex flex-wrap gap-1 border-b border-line px-3 py-2">
-                <button v-for="item in tabs" :key="item.key" :class="['rounded-lg px-3 py-2 text-xs font-semibold transition', tab === item.key ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-elevated']" :aria-pressed="tab === item.key" @click="tab = item.key">{{ item.label }}</button>
-            </div>
-            <div class="p-4 sm:p-6">
+        <div v-else :class="section ? 'mt-4' : 'mt-4 grid gap-4 lg:grid-cols-[14.5rem_minmax(0,1fr)]'">
+            <aside v-if="!section" class="card h-fit overflow-hidden p-2">
+                <p class="px-3 pb-2 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Data Anggota</p>
+                <nav class="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Bagian data anggota">
+                    <button
+                        v-for="item in tabs"
+                        :key="item.key"
+                        type="button"
+                        :class="[
+                            'flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full',
+                            tab === item.key ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-elevated hover:text-ink',
+                        ]"
+                        :aria-current="tab === item.key ? 'page' : undefined"
+                        @click="tab = item.key"
+                    >
+                        <i :class="['ph-light text-base', item.icon]" aria-hidden="true"></i>
+                        <span>{{ item.label }}</span>
+                    </button>
+                </nav>
+            </aside>
+
+            <div class="card min-w-0 overflow-hidden">
+            <div :class="tab === 'biodata' && profileEditing ? '' : 'p-4 sm:p-6'">
                 <div v-if="tab === 'biodata'">
-                    <div v-if="canEdit" class="mb-4 flex flex-wrap gap-2">
-                        <button type="button" class="btn-secondary min-h-10" @click="openProfile">Edit Biodata</button>
-                        <button type="button" class="btn-secondary min-h-10" @click="openContact">Edit Kontak</button>
-                    </div>
-                    <dl class="grid gap-4 sm:grid-cols-2">
-                        <div v-for="[label, value] in biodata" :key="label">
-                            <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">{{ label }}</dt>
-                            <dd class="mt-1 text-sm font-semibold">{{ value }}</dd>
+                    <ProfilFormFields
+                        v-if="profileEditing"
+                        type="biodata"
+                        :profile="profile"
+                        :error="profileError"
+                        @submit="saveProfile"
+                        @cancel="cancelProfile"
+                    />
+                    <template v-else>
+                        <div v-if="canEdit" class="mb-4 flex flex-wrap gap-2">
+                            <button type="button" class="btn-secondary min-h-10" @click="openProfile">Edit Biodata</button>
+                            <button type="button" class="btn-secondary min-h-10" @click="openContact">Edit Kontak</button>
                         </div>
-                    </dl>
-                    <dl class="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
-                        <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Email</dt><dd class="mt-1 text-sm">{{ profile.contacts.email || '—' }}</dd></div>
-                        <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">WhatsApp</dt><dd class="mt-1 text-sm">{{ profile.contacts.whatsapp || '—' }}</dd></div>
-                    </dl>
+                        <dl class="grid gap-4 sm:grid-cols-2">
+                            <div v-for="[label, value] in biodata" :key="label">
+                                <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">{{ label }}</dt>
+                                <dd class="mt-1 text-sm font-semibold">{{ value }}</dd>
+                            </div>
+                        </dl>
+                        <dl class="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Email</dt><dd class="mt-1 text-sm">{{ profile.contacts.email || '—' }}</dd></div>
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">WhatsApp</dt><dd class="mt-1 text-sm">{{ profile.contacts.whatsapp || '—' }}</dd></div>
+                        </dl>
+                    </template>
                 </div>
 
                 <div v-else-if="tab === 'pendidikan'">
@@ -347,15 +391,24 @@ function issueCard() {
                 </div>
 
                 <div v-else-if="tab === 'pengkaderan'">
+                    <div v-if="canEdit" class="mb-3 flex justify-end">
+                        <button type="button" class="btn-secondary min-h-10" @click="trainingOpen = true">Tambah Pengkaderan</button>
+                    </div>
                     <div v-if="profile.trainings.length" class="overflow-x-auto">
-                        <table class="tbl min-w-[520px]">
-                            <thead class="bg-elevated/70"><tr><th class="th">Kegiatan</th><th class="th">Tanggal</th><th class="th">Status</th><th class="th">Sertifikat</th></tr></thead>
+                        <table class="tbl min-w-[620px]">
+                            <thead class="bg-elevated/70"><tr><th class="th">Kegiatan</th><th class="th">Tanggal</th><th class="th">Status</th><th class="th">Sertifikat</th><th v-if="canEdit" class="th text-right">Aksi</th></tr></thead>
                             <tbody class="divide-y divide-line">
                                 <tr v-for="row in profile.trainings" :key="row.id">
                                     <td class="td text-sm font-semibold">{{ row.event_name ?? row.event }}</td>
                                     <td class="td text-xs">{{ row.start_date ? formatDate(row.start_date) : '—' }}</td>
                                     <td class="td text-xs">{{ labelStatusPeserta(row.status) }}</td>
                                     <td class="td font-mono text-xs">{{ row.certificate_number ?? '—' }}</td>
+                                    <td v-if="canEdit" class="td">
+                                        <div class="flex justify-end gap-1">
+                                            <button v-if="row.can_cancel" type="button" class="icon-btn-sm h-10 w-10 hover:text-danger" aria-label="Hapus pengkaderan" @click="deleteTraining(row)"><i class="ph-light ph-trash" aria-hidden="true"></i></button>
+                                            <span v-else class="text-xs text-muted">—</span>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -371,15 +424,21 @@ function issueCard() {
                     <p v-else class="text-xs text-muted">KTA tersedia setelah NIA diterbitkan.</p>
                 </div>
             </div>
+            </div>
         </div>
 
-        <BaseModal :open="profileOpen" title="Edit Biodata" subtitle="Perubahan disimpan ke profil anggota." size="lg" @close="profileOpen = false">
-            <ProfilFormFields v-if="profileOpen" type="biodata" :profile="profile" :error="profileError" @submit="saveProfile" @cancel="profileOpen = false" />
-        </BaseModal>
-
-        <BaseModal :open="contactOpen" title="Edit Kontak" subtitle="Simpan tiap kredensial setelah verifikasi." @close="contactOpen = false">
+        <BaseModal :open="contactOpen" title="Edit Kontak" subtitle="Simpan tiap kredensial setelah verifikasi." size="xl" @close="contactOpen = false">
             <ProfilKontakForm v-if="contactOpen" :profile="profile" :endpoint="personal ? '/me/kontak' : `/sh3d0w/anggota/${props.profile.id}/kontak`" />
         </BaseModal>
+
+        <TrainingEventPickerModal
+            v-if="!section && canEdit"
+            :open="trainingOpen"
+            :units="profile.options.units ?? []"
+            :base-path="`/sh3d0w/anggota/${profile.id}/pengkaderan`"
+            @close="trainingOpen = false"
+            @added="trainingOpen = false"
+        />
 
         <BaseModal :open="educationOpen" :title="educationEditing ? 'Ubah Pendidikan' : 'Tambah Pendidikan'" @close="educationOpen = false">
             <PendidikanFormFields v-if="educationOpen" :row="educationEditing" :error="educationError" @submit="saveEducation" @cancel="educationOpen = false" />

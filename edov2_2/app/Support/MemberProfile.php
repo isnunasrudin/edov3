@@ -199,6 +199,7 @@ final class MemberProfile
                         'is_default' => (bool) $position->is_default,
                         'restricted_to_village_or_institution_units' => (bool) $position->restricted_to_village_or_institution_units,
                     ])->all(),
+                'units' => MemberTraining::unitOptions(),
             ],
             'trainings' => $trainings->map(fn (TrainingEnrollment $enrollment): array => [
                 'id' => $enrollment->getKey(),

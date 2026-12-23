@@ -51,7 +51,8 @@ final class Access
     }
 
     /**
-     * Kapabilitas yang dimiliki akun pada satu unit.
+     * Kapabilitas yang dimiliki akun pada satu unit, termasuk peran pada
+     * unit induk yang berlaku turun ke unit turunannya.
      *
      * @return list<string>
      */
@@ -63,11 +64,20 @@ final class Access
 
         $matrix = (array) config('access.roles', []);
         $capabilities = [];
+        $units = OrganizationalUnit::query()->get(['id', 'parent_id'])->keyBy('id');
+        $current = $unit;
+        $visited = [];
 
-        foreach ($this->roleCodes($user, $unit) as $code) {
-            foreach ((array) ($matrix[$code] ?? []) as $capability) {
-                $capabilities[] = $capability;
+        while ($current !== null && ! isset($visited[$current->getKey()])) {
+            $visited[$current->getKey()] = true;
+
+            foreach ($this->roleCodes($user, $current) as $code) {
+                foreach ((array) ($matrix[$code] ?? []) as $capability) {
+                    $capabilities[] = $capability;
+                }
             }
+
+            $current = $current->parent_id === null ? null : $units->get($current->parent_id);
         }
 
         return array_values(array_unique($capabilities));
@@ -97,7 +107,7 @@ final class Access
 
     /**
      * Apakah akun boleh mengelola data anggota: Admin Aplikasi atau
-     * `member.manage` pada unit keanggotaan aktif anggota.
+     * `member.manage` pada unit keanggotaan anggota atau unit induknya.
      */
     public function canManageMember(User $user, Member $member): bool
     {
@@ -107,7 +117,6 @@ final class Access
 
         $units = Membership::query()
             ->where('member_id', $member->getKey())
-            ->whereHas('leadershipTerm', fn ($query) => $query->where('is_active', true))
             ->with('leadershipTerm:id,organizational_unit_id')
             ->get()
             ->pluck('leadershipTerm.organizational_unit_id')

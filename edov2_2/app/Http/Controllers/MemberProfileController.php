@@ -10,11 +10,15 @@ use App\Models\MemberEducationRecord;
 use App\Models\Membership;
 use App\Models\PositionType;
 use App\Models\StoredFile;
+use App\Models\TrainingEnrollment;
+use App\Models\TrainingEvent;
 use App\Support\Access;
 use App\Support\Contact;
 use App\Support\MemberProfile;
+use App\Support\MemberTraining;
 use App\Support\NationalId;
 use App\Support\TextNormalizer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -31,7 +35,7 @@ class MemberProfileController extends Controller
      */
     public function show(Request $request, string $id): Response
     {
-        $member = Member::query()->find($id);
+        $member = Member::query()->active()->find($id);
 
         abort_if($member === null, 404);
 
@@ -212,6 +216,71 @@ class MemberProfileController extends Controller
     }
 
     /**
+     * Search training events for a member's detail modal.
+     */
+    public function searchTrainingEvents(Request $request, Member $member): JsonResponse
+    {
+        $this->authorizeEdit($request, $member);
+
+        $items = app(MemberTraining::class)->search(
+            $member,
+            (string) $request->query('q', ''),
+        );
+
+        return response()->json(['items' => $items]);
+    }
+
+    /**
+     * Create a training event and enroll the member.
+     */
+    public function storeTrainingEvent(Request $request, Member $member): RedirectResponse
+    {
+        $this->authorizeEdit($request, $member);
+
+        app(MemberTraining::class)->createEvent($request, $member);
+
+        return back();
+    }
+
+    /**
+     * Enroll the member in an existing training event.
+     */
+    public function storeTrainingEnrollment(Request $request, Member $member, TrainingEvent $event): RedirectResponse
+    {
+        $this->authorizeEdit($request, $member);
+
+        app(MemberTraining::class)->attach($request, $member, $event);
+
+        return back();
+    }
+
+    /**
+     * Delete a pending training enrollment for the member.
+     */
+    public function destroyTrainingEnrollment(Request $request, Member $member, TrainingEnrollment $enrollment): RedirectResponse
+    {
+        $this->authorizeEdit($request, $member);
+        abort_unless($enrollment->member_id === $member->getKey(), 404);
+
+        $deleted = TrainingEnrollment::query()
+            ->whereKey($enrollment->getKey())
+            ->where('member_id', $member->getKey())
+            ->where('status', TrainingEnrollment::STATUS_SUBMITTED)
+            ->whereNull('certificate_file_id')
+            ->whereDoesntHave('certificateNumbers')
+            ->whereDoesntHave('scores')
+            ->delete();
+
+        if ($deleted === 0) {
+            throw ValidationException::withMessages([
+                'event' => 'Hanya kegiatan yang masih menunggu dan belum memiliki nilai atau sertifikat yang dapat dihapus.',
+            ]);
+        }
+
+        return back();
+    }
+
+    /**
      * Perbarui biodata anggota.
      */
     public function updateBiodata(Request $request, Member $member): RedirectResponse
@@ -307,7 +376,8 @@ class MemberProfileController extends Controller
             'whatsapp' => ['nullable', 'string', 'max:30'],
             'verified' => ['sometimes', 'boolean'],
         ]);
-        $verified = $request->boolean('verified');
+        $isSelf = $member->user_id !== null && $member->user_id === $request->user()->getKey();
+        $verified = $isSelf || $request->boolean('verified');
 
         foreach (['email' => Contact::EMAIL, 'whatsapp' => Contact::WHATSAPP] as $channel => $provider) {
             if (! $request->exists($channel)) {

@@ -10,6 +10,7 @@ const props = defineProps({
     profile: { type: Object, required: true },
     error: { type: String, default: '' },
     domisiliPopup: { type: Boolean, default: false },
+    submitLabel: { type: String, default: '' },
 });
 
 const emit = defineEmits(['submit', 'cancel']);
@@ -86,7 +87,7 @@ function rapikan(key) {
         <template v-if="type === 'biodata'">
             <div class="grid gap-3 sm:grid-cols-2">
                 <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="biodata.name" class="input min-h-11" maxlength="100" required @blur="rapikan('name')" /></div>
-                <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked"><option v-for="option in GENDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option></select><p v-if="genderLocked" class="mt-1 text-[10px] text-muted">Tidak dapat diubah setelah memiliki NIA/keanggotaan.</p></div>
+                <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked" required><option value="" disabled>Pilih jenis kelamin</option><option v-for="option in GENDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option></select><p v-if="genderLocked" class="mt-1 text-[10px] text-muted">Tidak dapat diubah setelah memiliki NIA/keanggotaan.</p></div>
                 <div class="sm:col-span-2"><label for="biodata-nik" class="label">NIK</label><input id="biodata-nik" v-model="biodata.national_id" inputmode="numeric" maxlength="16" autocomplete="off" class="input min-h-11 font-mono" :placeholder="nationalIdPlaceholder" /><p class="mt-1 text-[10px] text-muted">Kosongkan jika tidak ingin mengubah NIK. NIK disimpan terenkripsi.</p></div>
                 <div><label for="biodata-lahir" class="label">Tempat lahir</label><input id="biodata-lahir" v-model="biodata.birth_place" class="input min-h-11" maxlength="100" @blur="rapikan('birth_place')" /></div>
                 <div><label for="biodata-tanggal" class="label">Tanggal lahir</label><input id="biodata-tanggal" v-model="biodata.birth_date" type="date" class="input min-h-11" /></div>
@@ -128,7 +129,7 @@ function rapikan(key) {
 
         <div class="flex justify-end gap-2 border-t border-line pt-4">
             <button type="button" class="btn-secondary min-h-11" @click="$emit('cancel')">Batal</button>
-            <button type="submit" class="btn-primary min-h-11">{{ type === 'biodata' ? 'Simpan Biodata' : 'Simpan Kontak' }}</button>
+            <button type="submit" class="btn-primary min-h-11">{{ submitLabel || (type === 'biodata' ? 'Simpan Biodata' : 'Simpan Kontak') }}</button>
         </div>
     </form>
 </template>

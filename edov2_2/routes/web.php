@@ -162,11 +162,17 @@ Route::middleware('auth')->group(function () {
         return redirect()->route('pribadi.'.$section, $section === 'pengkaderan' && is_string($training) ? ['t' => $training] : []);
     })->name('profil');
     Route::get('/sh3d0w/anggota', [MemberController::class, 'index'])->name('anggota');
+    Route::post('/sh3d0w/anggota', [MemberController::class, 'store'])->name('anggota.store');
+    Route::delete('/sh3d0w/anggota/{member}', [MemberController::class, 'destroy'])->name('anggota.destroy');
     Route::patch('/sh3d0w/anggota/{member}/biodata', [MemberProfileController::class, 'updateBiodata'])->name('anggota.biodata.update');
     Route::patch('/sh3d0w/anggota/{member}/kontak', [MemberProfileController::class, 'updateContacts'])->name('anggota.kontak.update');
     Route::post('/sh3d0w/anggota/{member}/pendidikan', [MemberProfileController::class, 'storeEducation'])->name('anggota.pendidikan.store');
     Route::patch('/sh3d0w/anggota/{member}/pendidikan/{education}', [MemberProfileController::class, 'updateEducation'])->name('anggota.pendidikan.update');
     Route::delete('/sh3d0w/anggota/{member}/pendidikan/{education}', [MemberProfileController::class, 'destroyEducation'])->name('anggota.pendidikan.destroy');
+    Route::get('/sh3d0w/anggota/{member}/pengkaderan/search', [MemberProfileController::class, 'searchTrainingEvents'])->name('anggota.pengkaderan.search');
+    Route::post('/sh3d0w/anggota/{member}/pengkaderan', [MemberProfileController::class, 'storeTrainingEvent'])->name('anggota.pengkaderan.store');
+    Route::post('/sh3d0w/anggota/{member}/pengkaderan/{event}/daftar', [MemberProfileController::class, 'storeTrainingEnrollment'])->name('anggota.pengkaderan.daftar');
+    Route::delete('/sh3d0w/anggota/{member}/pengkaderan/{enrollment}', [MemberProfileController::class, 'destroyTrainingEnrollment'])->name('anggota.pengkaderan.destroy');
     Route::post('/sh3d0w/anggota/{member}/keanggotaan', [MemberProfileController::class, 'storeMembership'])->name('anggota.keanggotaan.store');
     Route::patch('/sh3d0w/anggota/{member}/keanggotaan/{membership}', [MemberProfileController::class, 'updateMembership'])->name('anggota.keanggotaan.update');
     Route::delete('/sh3d0w/anggota/{member}/keanggotaan/{membership}', [MemberProfileController::class, 'destroyMembership'])->name('anggota.keanggotaan.destroy');

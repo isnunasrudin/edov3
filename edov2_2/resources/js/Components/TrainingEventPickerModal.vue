@@ -10,11 +10,12 @@ import { formatDate } from '@/utils/format';
 const props = defineProps({
     open: { type: Boolean, default: false },
     units: { type: Array, default: () => [] },
+    basePath: { type: String, default: '/me/pengkaderan' },
 });
 
 const emit = defineEmits(['close', 'added']);
 
-const SEARCH_URL = '/me/pengkaderan/search';
+const SEARCH_URL = computed(() => `${props.basePath}/search`);
 const mode = ref('search');
 const query = ref('');
 const items = ref([]);
@@ -79,7 +80,7 @@ async function search(term) {
 
     try {
         const params = new URLSearchParams({ q: keyword });
-        const response = await fetch(`${SEARCH_URL}?${params.toString()}`, {
+        const response = await fetch(`${SEARCH_URL.value}?${params.toString()}`, {
             headers: { Accept: 'application/json' },
             signal: current.signal,
         });
@@ -162,7 +163,7 @@ function submitExisting() {
 
     const payload = certificate.value ? { certificate: certificate.value } : {};
 
-    router.post(`/me/pengkaderan/${selected.value.id}/daftar`, payload, {
+    router.post(`${props.basePath}/${selected.value.id}/daftar`, payload, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -194,7 +195,7 @@ function createEvent(payload) {
         body.certificate = certificate.value;
     }
 
-    router.post('/me/pengkaderan', body, {
+    router.post(props.basePath, body, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {

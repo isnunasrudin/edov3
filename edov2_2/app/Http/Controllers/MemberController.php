@@ -6,8 +6,15 @@ use App\Models\Address;
 use App\Models\Member;
 use App\Models\MemberNumber;
 use App\Models\Membership;
+use App\Models\User;
+use App\Support\Access;
+use App\Support\NationalId;
+use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -77,6 +84,8 @@ class MemberController extends Controller
             ->get(['id', 'name'])
             ->map(fn (Address $address): array => ['id' => $address->getKey(), 'name' => $address->name])
             ->all();
+        $access = app(Access::class);
+        $user = $request->user();
 
         return Inertia::render('Dashboard/Anggota', [
             'members' => $members->through(fn (Member $member): array => [
@@ -88,8 +97,11 @@ class MemberController extends Controller
                 'joined_year' => $member->joined_year,
                 'kecamatan' => $this->kecamatan($member->address),
                 'active' => $activeMemberIds->has($member->getKey()),
+                'can_manage' => $this->canManageMemberRecord($user, $member),
             ]),
             'kecamatan' => $kecamatan,
+            'addresses' => $this->addressOptions(),
+            'canManage' => $access->isAdmin($user) || $access->hasAnyCapability($user, 'member.manage'),
             'filters' => [
                 'q' => $search,
                 'org' => $org ?? 'semua',
@@ -105,6 +117,156 @@ class MemberController extends Controller
                     ->count(),
             ],
         ]);
+    }
+
+    /**
+     * Add a member to the active directory.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $access = app(Access::class);
+        $user = $request->user();
+        abort_unless($access->isAdmin($user) || $access->hasAnyCapability($user, 'member.manage'), 403);
+
+        $data = $this->validatedBiodata($request);
+        $member = Member::query()->create($data);
+
+        return redirect()->route('anggota.detail', $member->getKey());
+    }
+
+    /**
+     * Archive a member from the active directory.
+     */
+    public function destroy(Request $request, Member $member): RedirectResponse
+    {
+        abort_if($member->archived_at !== null, 404);
+        abort_unless($this->canManageMemberRecord($request->user(), $member), 403);
+
+        $member->update(['archived_at' => now()]);
+
+        return back();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedBiodata(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'gender' => ['required', Rule::in(array_keys(Member::GENDERS))],
+            'national_id' => ['nullable', 'string', 'regex:/^\d{16}$/'],
+            'birth_place' => ['nullable', 'string', 'max:100'],
+            'birth_date' => ['nullable', 'date_format:Y-m-d'],
+            'joined_year' => ['nullable', 'integer', 'min:1954', 'max:'.now()->year],
+            'address_id' => ['nullable', 'string', 'max:26', 'exists:addresses,id'],
+            'neighborhood_unit_code' => ['nullable', 'string', 'max:2', 'regex:/^\d{1,2}$/'],
+            'community_unit_code' => ['nullable', 'string', 'max:2', 'regex:/^\d{1,2}$/'],
+            'hamlet' => ['nullable', 'string', 'max:100'],
+            'occupation' => ['nullable', 'string', 'max:100'],
+            'hobbies' => ['nullable', 'string', 'max:150'],
+            'marital_status' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $data['name'] = TextNormalizer::pascal($data['name']) ?? '';
+
+        foreach (['birth_place', 'hamlet', 'occupation', 'hobbies'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = TextNormalizer::pascal($data[$field]);
+            }
+        }
+
+        foreach (['neighborhood_unit_code', 'community_unit_code'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = TextNormalizer::rtRw($data[$field]);
+            }
+        }
+
+        $addressId = $data['address_id'] ?? null;
+
+        if ($addressId !== null) {
+            $isVillage = Address::query()
+                ->whereKey($addressId)
+                ->where('level', 'desa')
+                ->exists();
+
+            if (! $isVillage) {
+                throw ValidationException::withMessages([
+                    'address_id' => 'Domisili harus berupa desa/kelurahan.',
+                ]);
+            }
+        }
+
+        $nationalId = NationalId::normalize($data['national_id'] ?? null);
+        unset($data['national_id']);
+
+        if ($nationalId !== null) {
+            $hash = NationalId::hash($nationalId);
+            $conflict = Member::query()->where('national_id_lookup_hash', $hash)->exists();
+
+            if ($conflict) {
+                throw ValidationException::withMessages([
+                    'national_id' => 'NIK sudah dipakai anggota lain.',
+                ]);
+            }
+
+            $data['national_id_ciphertext'] = NationalId::encrypt($nationalId);
+            $data['national_id_lookup_hash'] = $hash;
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function addressOptions(): array
+    {
+        $addresses = Address::query()
+            ->orderBy('name')
+            ->get(['id', 'parent_id', 'name', 'level']);
+        $addressById = $addresses->keyBy('id');
+        $labels = [];
+
+        foreach ($addresses as $address) {
+            $path = [];
+            $node = $address;
+            $guard = 0;
+
+            while ($node !== null && $guard < 10) {
+                $path[] = $node->name;
+                $node = $node->parent_id === null ? null : $addressById->get($node->parent_id);
+                $guard++;
+            }
+
+            $labels[$address->getKey()] = implode(' · ', array_reverse($path));
+        }
+
+        return $addresses
+            ->map(fn (Address $address): array => [
+                'id' => $address->getKey(),
+                'parent_id' => $address->parent_id,
+                'name' => $address->name,
+                'level' => $address->level,
+                'label' => $labels[$address->getKey()] ?? $address->name,
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function canManageMemberRecord(User $user, Member $member): bool
+    {
+        $access = app(Access::class);
+
+        if ($access->isAdmin($user)) {
+            return true;
+        }
+
+        if ($access->canManageMember($user, $member)) {
+            return true;
+        }
+
+        return ! $member->memberships()->exists() && $access->hasAnyCapability($user, 'member.manage');
     }
 
     /**

@@ -150,6 +150,11 @@ function mulaiVerifikasi(jenis) {
         return;
     }
 
+    if (props.profile.is_self) {
+        patchContact(jenis, normalized, true);
+        return;
+    }
+
     tiket.value = makeTicket(jenis, normalized);
 }
 
@@ -211,7 +216,7 @@ function closeVerification() {
                 </div>
 
                 <p :id="`kontak-${jenis}-hint`" class="mt-1.5 text-[11px] text-muted">
-                    {{ jenis === 'email' ? 'Klik Simpan untuk verifikasi OTP email.' : 'Klik Simpan untuk verifikasi melalui pesan WhatsApp demo.' }}
+                    {{ jenis === 'email' ? (profile.is_self ? 'Klik Simpan untuk langsung menyimpan email.' : 'Klik Simpan untuk verifikasi OTP email.') : (profile.is_self ? 'Klik Simpan untuk langsung menyimpan nomor WhatsApp.' : 'Klik Simpan untuk verifikasi melalui pesan WhatsApp demo.') }}
                 </p>
                 <p v-if="errors[jenis]" :id="`kontak-${jenis}-error`" role="alert" class="mt-1.5 text-xs text-danger">
                     {{ errors[jenis] }}

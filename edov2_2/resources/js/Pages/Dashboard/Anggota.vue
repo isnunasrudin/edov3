@@ -7,6 +7,9 @@ import OrgBadge from '@/Components/OrgBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
+import BaseModal from '@/Components/BaseModal.vue';
+import ConfirmModal from '@/Components/ConfirmModal.vue';
+import ProfilFormFields from '@/Components/ProfilFormFields.vue';
 import { downloadCSV } from '@/utils/export';
 import { showToast } from '@/composables/useToast';
 import { formatNumber, initials } from '@/utils/format';
@@ -17,6 +20,8 @@ const props = defineProps({
     members: { type: Object, required: true },
     filters: { type: Object, default: () => ({ q: '', org: 'semua', kecamatan: 'semua', status: 'semua' }) },
     kecamatan: { type: Array, default: () => [] },
+    addresses: { type: Array, default: () => [] },
+    canManage: { type: Boolean, default: false },
     stats: { type: Object, default: () => ({ total: 0, ipnu: 0, ippnu: 0, inactive: 0 }) },
 });
 
@@ -44,6 +49,81 @@ watch(query, () => {
 watch([domisili, status, org], () => visit(1));
 
 const rows = computed(() => props.members.data);
+const createOpen = ref(false);
+const createError = ref('');
+const deleting = ref(null);
+const newMemberProfile = computed(() => ({
+    id: null,
+    name: '',
+    gender: '',
+    has_national_id: false,
+    national_id_last4: null,
+    birth_place: '',
+    birth_date: null,
+    joined_year: '',
+    address_id: null,
+    address: null,
+    address_path: null,
+    neighborhood_unit_code: '',
+    community_unit_code: '',
+    hamlet: '',
+    occupation: '',
+    hobbies: '',
+    marital_status: '',
+    contacts: { email: '', whatsapp: '' },
+    memberships: [],
+    options: { addresses: props.addresses },
+}));
+
+function openCreate() {
+    createError.value = '';
+    createOpen.value = true;
+}
+
+function createMember(payload) {
+    createError.value = '';
+
+    router.post('/sh3d0w/anggota', payload, {
+        preserveScroll: true,
+        onSuccess: () => {
+            createOpen.value = false;
+            showToast('Anggota ditambahkan.');
+        },
+        onError: (errors) => {
+            createError.value = errors.name
+                ?? errors.gender
+                ?? errors.national_id
+                ?? errors.birth_place
+                ?? errors.birth_date
+                ?? errors.joined_year
+                ?? errors.address_id
+                ?? errors.neighborhood_unit_code
+                ?? errors.community_unit_code
+                ?? errors.hamlet
+                ?? errors.occupation
+                ?? errors.hobbies
+                ?? errors.marital_status
+                ?? 'Anggota gagal ditambahkan.';
+        },
+    });
+}
+
+function deleteMember() {
+    const row = deleting.value;
+    if (!row) return;
+
+    router.delete(`/sh3d0w/anggota/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleting.value = null;
+            showToast('Anggota dihapus.');
+        },
+        onError: () => {
+            deleting.value = null;
+            showToast('Anggota gagal dihapus.', 'error');
+        },
+    });
+}
 
 function resetFilters() {
     query.value = '';
@@ -69,6 +149,9 @@ function exportAnggota() {
 
     <PageHeader eyebrow="Keanggotaan" title="Data Anggota" description="Basis data anggota IPNU & IPPNU se-Kabupaten Trenggalek." icon="ph-users-three">
         <template #actions>
+            <button v-if="canManage" class="btn-primary min-h-11" @click="openCreate">
+                <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Tambah Anggota
+            </button>
             <button class="btn-secondary min-h-11" @click="exportAnggota">
                 <i class="ph-light ph-download-simple text-base" aria-hidden="true"></i> Ekspor CSV
             </button>
@@ -148,7 +231,10 @@ function exportAnggota() {
                             <td class="td hidden text-muted md:table-cell">{{ item.kecamatan?.name ?? '—' }}</td>
                             <td class="td"><StatusBadge :status="item.active ? 'Aktif' : 'Belum aktif'" /></td>
                             <td class="td text-right">
-                                <Link :href="`/sh3d0w/anggota/${item.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link>
+                                <div class="flex items-center justify-end gap-1">
+                                    <Link :href="`/sh3d0w/anggota/${item.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link>
+                                    <button v-if="item.can_manage" type="button" class="btn-ghost btn-sm min-h-10 text-danger" @click="deleting = item">Hapus</button>
+                                </div>
                             </td>
                         </tr>
                     </template>
@@ -169,4 +255,25 @@ function exportAnggota() {
         <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
         Data anggota dibaca dari database. Status “Aktif” berarti memiliki keanggotaan pada periode kepengurusan aktif.
     </p>
+
+    <BaseModal :open="createOpen" title="Tambah Anggota" subtitle="Lengkapi biodata anggota baru." size="lg" @close="createOpen = false">
+        <ProfilFormFields
+            v-if="createOpen"
+            type="biodata"
+            :profile="newMemberProfile"
+            :error="createError"
+            submit-label="Simpan Anggota"
+            @submit="createMember"
+            @cancel="createOpen = false"
+        />
+    </BaseModal>
+
+    <ConfirmModal
+        :open="!!deleting"
+        title="Hapus anggota?"
+        :message="`Hapus ${deleting?.name ?? ''}? Anggota akan diarsipkan dan tidak tampil di daftar aktif.`"
+        confirm-label="Hapus"
+        @close="deleting = null"
+        @confirm="deleteMember"
+    />
 </template>

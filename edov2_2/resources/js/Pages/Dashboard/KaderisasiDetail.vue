@@ -18,7 +18,7 @@ import KaderisasiAdministrasi from '@/Components/KaderisasiAdministrasi.vue';
 import { useQueryTab } from '@/composables/usePageQuery';
 import { showToast } from '@/composables/useToast';
 import { formatLongDate } from '@/utils/format';
-import { deriveEventStatus, judulKegiatan, labelTipeEvent, registrationLabel, tipeEvent } from '@/utils/kaderisasi';
+import { deriveEventStatus, judulKegiatan, labelTipeEvent, registrationLabel } from '@/utils/kaderisasi';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
@@ -31,7 +31,9 @@ const props = defineProps({
     assignments: { type: Array, default: () => [] },
     scores: { type: Array, default: () => [] },
     materialOptions: { type: Array, default: () => [] },
+    additionalMaterialOptions: { type: Array, default: () => [] },
     assignedMaterialIds: { type: Array, default: () => [] },
+    additionalMaterialIds: { type: Array, default: () => [] },
     checklist: { type: Array, default: () => [] },
     attachments: { type: Array, default: () => [] },
     banoms: { type: Array, default: () => [] },
@@ -82,10 +84,14 @@ const nilaiEditing = ref(null);
 const nilaiError = ref('');
 const nilaiDraft = ref({});
 const eventError = ref('');
+const eventEditing = ref(false);
+const removingMaterial = ref(null);
 
 const assignments = computed(() => props.assignments.map((row) => ({
     id: row.id,
+    material_id: row.material_id,
     order: row.order,
+    is_required: Boolean(row.is_required ?? row.snapshot?.is_required),
     snapshot: {
         kode: row.snapshot.code,
         nama: row.snapshot.name,
@@ -93,6 +99,11 @@ const assignments = computed(() => props.assignments.map((row) => ({
         components: row.snapshot.components,
     },
 })));
+const requiredAssignments = computed(() => assignments.value.filter((row) => row.is_required));
+const additionalAssignments = computed(() => assignments.value.filter((row) => !row.is_required));
+const additionalAssignedIds = computed(() => (props.additionalMaterialIds.length
+    ? props.additionalMaterialIds
+    : additionalAssignments.value.map((row) => row.material_id)));
 
 const counts = computed(() => ({
     peserta: props.participants.length,
@@ -102,7 +113,6 @@ const counts = computed(() => ({
 }));
 
 const quotas = computed(() => props.event.quotas);
-const isFormal = computed(() => tipeEvent(item.value) === 'formal');
 const title = computed(() => judulKegiatan(item.value));
 
 const nilaiRows = computed(() => {
@@ -139,7 +149,10 @@ function simpanEvent(payload) {
 
     router.patch(`/sh3d0w/kaderisasi/${id.value}`, payload, {
         preserveScroll: true,
-        onSuccess: () => showToast('Data event diperbarui.', 'success'),
+        onSuccess: () => {
+            eventEditing.value = false;
+            showToast('Data event diperbarui.', 'success');
+        },
         onError: (errors) => {
             eventError.value = errors.organizer_ids ?? errors.start_date ?? errors.duration_days
                 ?? errors.location ?? errors.registration_end_date ?? errors.training_type_code
@@ -199,6 +212,23 @@ function confirmDelete() {
         onError: () => {
             deleting.value = false;
             showToast('Event tidak dapat dihapus.', 'error');
+        },
+    });
+}
+
+function removeAdditionalMaterial() {
+    const row = removingMaterial.value;
+    if (!row) return;
+
+    router.delete(`/sh3d0w/kaderisasi/${id.value}/materi/tambahan/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            removingMaterial.value = null;
+            showToast('Materi tambahan dilepas.');
+        },
+        onError: (errors) => {
+            removingMaterial.value = null;
+            showToast(errors.material ?? 'Materi tambahan gagal dilepas.', 'error');
         },
     });
 }
@@ -275,15 +305,32 @@ function confirmDelete() {
                     <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold">Kegiatan &amp; Pendaftaran</h2>
-                            <p class="mt-1 text-xs text-muted">Perbarui event, pelaksana, dan pengaturan pendaftaran dalam satu form.</p>
+                            <p class="mt-1 text-xs text-muted">{{ eventEditing ? 'Perbarui event, pelaksana, dan pengaturan pendaftaran.' : 'Ringkasan informasi kegiatan dan pendaftaran event.' }}</p>
                         </div>
-                        <button v-if="canManage" class="btn-secondary min-h-11 text-danger" @click="deleting = true">
-                            <i class="ph-light ph-trash" aria-hidden="true"></i>
-                            Hapus Event
-                        </button>
+                        <div class="flex flex-wrap gap-2">
+                            <button v-if="canManage && !eventEditing" type="button" class="btn-secondary min-h-11" @click="eventEditing = true">
+                                <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                Edit Kegiatan
+                            </button>
+                            <button v-if="canManage" type="button" class="btn-secondary min-h-11 text-danger" @click="deleting = true">
+                                <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                Hapus Event
+                            </button>
+                        </div>
                     </div>
 
-                    <dl class="grid gap-3 sm:grid-cols-2">
+                    <div v-if="eventEditing" class="rounded-xl border border-line bg-elevated/30 p-4 sm:p-5">
+                        <KaderisasiEventForm
+                            :item="item"
+                            :units="units"
+                            :submit-error="eventError"
+                            :cancelable="true"
+                            @submit="simpanEvent"
+                            @cancel="eventEditing = false"
+                        />
+                    </div>
+
+                    <dl v-else class="grid gap-3 sm:grid-cols-2">
                         <div class="rounded-xl border border-line p-3">
                             <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Jenis Pengkaderan</dt>
                             <dd class="mt-1 text-sm font-semibold">{{ item.nama }} · {{ labelTipeEvent(item) }}</dd>
@@ -309,27 +356,59 @@ function confirmDelete() {
                             <dd class="mt-1 text-sm font-semibold">Internal {{ quotas.internal.limit ?? 'tanpa batas' }} · Eksternal {{ quotas.external.limit ?? 'tanpa batas' }}</dd>
                         </div>
                     </dl>
-
-                    <KaderisasiEventForm v-if="canManage" class="mt-5" :item="item" :units="units" :submit-error="eventError" @submit="simpanEvent" />
                 </div>
 
                 <div v-show="tab === 'peserta'" id="panel-peserta" role="tabpanel" aria-labelledby="tab-peserta" tabindex="0">
-                    <KaderisasiPeserta :event-id="id" :participants="participants" :member-options="memberOptions" :can-manage="canManage" />
+                    <KaderisasiPeserta :event-id="id" :participants="participants" :can-manage="canManage" />
                 </div>
 
-                <div v-show="tab === 'materi'" id="panel-materi" role="tabpanel" aria-labelledby="tab-materi" tabindex="0" class="space-y-4">
+                <div v-show="tab === 'materi'" id="panel-materi" role="tabpanel" aria-labelledby="tab-materi" tabindex="0" class="space-y-5">
                     <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div><h2 class="text-sm font-bold">Materi Kegiatan</h2><p class="mt-1 text-xs text-muted">Penugasan memakai salinan nama dan skema dari katalog.</p></div>
-                        <button v-if="isFormal && canManage" type="button" class="btn-secondary min-h-11" @click="materiOpen = true"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Atur Materi</button>
+                        <div>
+                            <h2 class="text-sm font-bold">Materi Kegiatan</h2>
+                            <p class="mt-1 text-xs text-muted">Materi wajib mengikuti jenis pengkaderan; materi tambahan ditambahkan manual untuk event ini.</p>
+                        </div>
+                        <button v-if="canManage" type="button" class="btn-add min-h-11" @click="materiOpen = true">
+                            <i class="ph-light ph-plus" aria-hidden="true"></i>
+                            Tambah Materi Tambahan
+                        </button>
                     </div>
-                    <EmptyState v-if="!isFormal" icon="ph-book-open" title="Event Non-Formal" description="Katalog materi tersedia untuk pengkaderan formal." />
-                    <ol v-else-if="assignments.length" class="divide-y divide-line rounded-xl border border-line">
-                        <li v-for="assignment in assignments" :key="assignment.id" class="px-4 py-3">
-                            <p class="text-sm font-semibold">{{ assignment.order }}. {{ assignment.snapshot.nama }}</p>
-                            <p class="mt-1 text-[11px] text-muted">{{ assignment.snapshot.kode }} · {{ assignment.snapshot.components.map((part) => `${part.label} ${part.weight}%`).join(' · ') }}</p>
-                        </li>
-                    </ol>
-                    <EmptyState v-else icon="ph-book-open" title="Belum ada penugasan materi" description="Tugaskan materi dari katalog sebelum mengisi nilai peserta." />
+
+                    <section class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Materi Wajib</h3>
+                            <span class="badge bg-brand-soft text-brand">{{ requiredAssignments.length }} materi</span>
+                        </div>
+                        <ol v-if="requiredAssignments.length" class="divide-y divide-line rounded-xl border border-line">
+                            <li v-for="assignment in requiredAssignments" :key="assignment.id" class="flex items-start gap-3 px-4 py-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-semibold">{{ assignment.order }}. {{ assignment.snapshot.nama }}</p>
+                                    <p class="mt-1 text-[11px] text-muted">{{ assignment.snapshot.kode }} · {{ assignment.snapshot.components.map((part) => `${part.label} ${part.weight}%`).join(' · ') }}</p>
+                                </div>
+                                <span class="badge shrink-0 bg-brand-soft text-brand">Wajib</span>
+                            </li>
+                        </ol>
+                        <p v-else class="rounded-xl border border-dashed border-line px-4 py-4 text-xs text-muted">Belum ada materi wajib untuk jenis pengkaderan ini.</p>
+                    </section>
+
+                    <section class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Materi Tambahan</h3>
+                            <span class="badge border border-line bg-elevated text-muted">{{ additionalAssignments.length }} materi</span>
+                        </div>
+                        <ol v-if="additionalAssignments.length" class="divide-y divide-line rounded-xl border border-line">
+                            <li v-for="assignment in additionalAssignments" :key="assignment.id" class="flex items-start gap-3 px-4 py-3">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-semibold">{{ assignment.order }}. {{ assignment.snapshot.nama }}</p>
+                                    <p class="mt-1 text-[11px] text-muted">{{ assignment.snapshot.kode }} · {{ assignment.snapshot.components.map((part) => `${part.label} ${part.weight}%`).join(' · ') }}</p>
+                                </div>
+                                <button v-if="canManage" type="button" class="icon-btn-sm h-10 w-10 shrink-0 hover:text-danger" :aria-label="`Lepas ${assignment.snapshot.nama}`" title="Lepas materi tambahan" @click="removingMaterial = assignment">
+                                    <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                </button>
+                            </li>
+                        </ol>
+                        <p v-else class="rounded-xl border border-dashed border-line px-4 py-4 text-xs text-muted">Belum ada materi tambahan pada event ini. Tambahkan manual jika diperlukan.</p>
+                    </section>
                 </div>
 
                 <div v-show="tab === 'nilai'" id="panel-nilai" role="tabpanel" aria-labelledby="tab-nilai" tabindex="0" class="space-y-4">
@@ -375,7 +454,7 @@ function confirmDelete() {
                             </tbody>
                         </table>
                     </div>
-                    <EmptyState v-else icon="ph-lock-key" title="Penilaian belum tersedia" :description="isFormal ? 'Tugaskan materi pada tab Materi sebelum mengisi nilai.' : 'Penilaian katalog tersedia untuk pengkaderan formal.'" />
+                    <EmptyState v-else icon="ph-lock-key" title="Penilaian belum tersedia" description="Tugaskan materi pada tab Materi sebelum mengisi nilai peserta." />
                 </div>
 
                 <div v-show="tab === 'administrasi'" id="panel-administrasi" role="tabpanel" aria-labelledby="tab-administrasi" tabindex="0">
@@ -392,7 +471,7 @@ function confirmDelete() {
             </div>
         </div>
 
-        <KaderisasiMateriModal :open="materiOpen" :event-id="id" :options="materialOptions" :assigned="assignedMaterialIds" @close="materiOpen = false" />
+        <KaderisasiMateriModal :open="materiOpen" :event-id="id" :options="additionalMaterialOptions" :assigned="additionalAssignedIds" @close="materiOpen = false" />
         <KaderisasiPredikatModal :open="predikatOpen" :event-id="id" :bands="event.band_settings ?? []" @close="predikatOpen = false" />
 
         <BaseModal :open="!!nilaiEditing" :title="`Nilai ${nilaiEditing?.name ?? 'Peserta'}`" subtitle="Isi semua komponen setiap materi, atau kosongkan semuanya untuk menghapus nilai materi itu." @close="nilaiEditing = null">
@@ -421,6 +500,15 @@ function confirmDelete() {
             confirm-label="Hapus event"
             @close="deleting = false"
             @confirm="confirmDelete"
+        />
+
+        <ConfirmModal
+            :open="!!removingMaterial"
+            title="Lepas materi tambahan?"
+            :message="`Materi “${removingMaterial?.snapshot?.nama ?? ''}” akan dilepas dari event ini. Materi yang sudah memiliki nilai tidak dapat dilepas.`"
+            confirm-label="Lepas materi"
+            @close="removingMaterial = null"
+            @confirm="removeAdditionalMaterial"
         />
     </div>
 </template>

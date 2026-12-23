@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * `material_snapshot` menyalin kode, nama, dan komponen penilaian saat
  * penugasan dibuat agar perubahan katalog tidak mengubah riwayat.
  */
-#[Fillable(['training_event_id', 'training_material_id', 'sort_order', 'material_snapshot'])]
+#[Fillable(['training_event_id', 'training_material_id', 'sort_order', 'material_snapshot', 'is_required'])]
 class TrainingMaterialAssignment extends Model
 {
     /** @use HasFactory<TrainingMaterialAssignmentFactory> */
@@ -32,6 +32,7 @@ class TrainingMaterialAssignment extends Model
         return [
             'sort_order' => 'integer',
             'material_snapshot' => 'array',
+            'is_required' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];

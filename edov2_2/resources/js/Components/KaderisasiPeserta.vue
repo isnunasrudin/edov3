@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import AjaxSearchSelect from './AjaxSearchSelect.vue';
 import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import EmptyState from './EmptyState.vue';
@@ -11,7 +12,6 @@ import { labelKlasifikasi, labelStatusPeserta, STATUS_PESERTA } from '@/utils/ka
 const props = defineProps({
     eventId: { type: String, required: true },
     participants: { type: Array, default: () => [] },
-    memberOptions: { type: Array, default: () => [] },
     canManage: { type: Boolean, default: false },
 });
 
@@ -19,29 +19,27 @@ const modalOpen = ref(false);
 const editing = ref(null);
 const deleting = ref(null);
 const error = ref('');
-const form = reactive({ member_id: '', status: 'SUBMITTED', is_external: null });
+const memberError = ref('');
+const form = reactive({ member_id: null, status: 'SUBMITTED', is_external: null });
 
-const availableMembers = computed(() => {
-    const enrolled = new Set(props.participants.map((row) => row.member_id));
-
-    return props.memberOptions.filter((row) => !enrolled.has(row.id));
-});
-
+const searchEndpoint = computed(() => `/sh3d0w/kaderisasi/${props.eventId}/peserta/search`);
 const unclassified = computed(() =>
     props.participants.filter((row) => row.status !== 'REJECTED' && row.is_external === null).length,
 );
 
 function openForm(entry = null) {
     editing.value = entry;
-    form.member_id = entry?.member_id ?? '';
+    form.member_id = null;
     form.status = entry?.status ?? 'SUBMITTED';
     form.is_external = entry?.is_external ?? null;
     error.value = '';
+    memberError.value = '';
     modalOpen.value = true;
 }
 
 function submit() {
     error.value = '';
+    memberError.value = '';
 
     const payload = editing.value
         ? { status: form.status, is_external: form.is_external }
@@ -58,8 +56,9 @@ function submit() {
             showToast(editing.value ? 'Pendaftaran diperbarui.' : 'Peserta ditambahkan dengan status menunggu konfirmasi.');
         },
         onError: (errors) => {
+            memberError.value = errors.member_id ?? '';
             error.value = errors.classification ?? errors.is_external ?? errors.status
-                ?? errors.member_id ?? 'Pendaftaran gagal disimpan.';
+                ?? (errors.member_id ? '' : 'Pendaftaran gagal disimpan.');
         },
     };
 
@@ -94,12 +93,11 @@ function confirmDelete() {
                 <h2 class="text-sm font-bold">Pendaftaran Peserta</h2>
                 <p class="mt-1 text-xs text-muted">{{ participants.length }} pendaftaran tercatat · {{ unclassified }} belum diklasifikasi (selain yang ditolak)</p>
             </div>
-            <button v-if="canManage" type="button" class="btn-add min-h-11" :disabled="!availableMembers.length" @click="openForm()">
+            <button v-if="canManage" type="button" class="btn-add min-h-11" @click="openForm()">
                 <i class="ph-light ph-user-plus" aria-hidden="true"></i>
                 Tambah Peserta
             </button>
         </div>
-        <p v-if="canManage && !availableMembers.length" class="text-xs text-muted">Tidak ada anggota aktif lain yang dapat ditambahkan.</p>
 
         <div v-if="participants.length" class="overflow-x-auto">
             <table class="tbl min-w-[620px]">
@@ -143,13 +141,19 @@ function confirmDelete() {
                 <p class="text-[11px] text-muted">Anggota</p>
                 <p class="text-sm font-semibold">{{ editing.member_name ?? 'Anggota' }}</p>
             </div>
-            <div v-else>
-                <label for="peserta-anggota" class="label">Anggota <span class="text-danger">*</span></label>
-                <select id="peserta-anggota" v-model="form.member_id" class="select min-h-11" required data-autofocus>
-                    <option value="" disabled>Pilih anggota</option>
-                    <option v-for="member in availableMembers" :key="member.id" :value="member.id">{{ member.name }}</option>
-                </select>
-            </div>
+            <AjaxSearchSelect
+                v-else
+                id="peserta-anggota"
+                v-model="form.member_id"
+                label="Anggota"
+                :endpoint="searchEndpoint"
+                :error="memberError"
+                :autofocus="true"
+                placeholder="Cari dan pilih anggota"
+                search-placeholder="Ketik nama atau NIA…"
+                hint="Ketik minimal 1 karakter. Anggota yang sudah terdaftar tidak ditampilkan."
+                required
+            />
 
             <div v-if="editing" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>

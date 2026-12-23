@@ -209,12 +209,15 @@ Route::middleware('auth')->group(function () {
     Route::put('/sh3d0w/kaderisasi/pengaturan/skema/{trainingType}', [KaderisasiSettingsController::class, 'updateSchema'])->middleware('can:settings.manage')->name('kaderisasi.settings.skema.update');
     Route::put('/sh3d0w/kaderisasi/pengaturan/predikat/{trainingType}', [KaderisasiSettingsController::class, 'updateBands'])->middleware('can:settings.manage')->name('kaderisasi.settings.predikat.update');
     Route::put('/sh3d0w/kaderisasi/pengaturan/administrasi/{trainingType}', [KaderisasiSettingsController::class, 'updateChecklist'])->middleware('can:settings.manage')->name('kaderisasi.settings.administrasi.update');
+    Route::get('/sh3d0w/kaderisasi/{event}/peserta/search', [TrainingEventController::class, 'searchParticipants'])->middleware('can:events.manage')->name('kaderisasi.peserta.search');
     Route::get('/sh3d0w/kaderisasi/{id}', [TrainingEventController::class, 'show'])->middleware('can:events.view')->name('kaderisasi.detail');
     Route::post('/sh3d0w/kaderisasi/{event}/peserta', [TrainingEventController::class, 'storeEnrollment'])->middleware('can:events.manage')->name('kaderisasi.peserta.store');
     Route::patch('/sh3d0w/kaderisasi/{event}/peserta/{enrollment}', [TrainingEventController::class, 'updateEnrollment'])->middleware('can:events.manage')->name('kaderisasi.peserta.update');
     Route::delete('/sh3d0w/kaderisasi/{event}/peserta/{enrollment}', [TrainingEventController::class, 'destroyEnrollment'])->middleware('can:events.manage')->name('kaderisasi.peserta.destroy');
     Route::put('/sh3d0w/kaderisasi/{event}/nilai/{enrollment}', [TrainingEventController::class, 'updateScores'])->middleware('can:events.manage')->name('kaderisasi.nilai.update');
     Route::put('/sh3d0w/kaderisasi/{event}/materi', [TrainingEventController::class, 'updateMaterials'])->middleware('can:events.manage')->name('kaderisasi.materi.update');
+    Route::post('/sh3d0w/kaderisasi/{event}/materi/tambahan', [TrainingEventController::class, 'storeAdditionalMaterial'])->middleware('can:events.manage')->name('kaderisasi.materi.tambahan.store');
+    Route::delete('/sh3d0w/kaderisasi/{event}/materi/tambahan/{assignment}', [TrainingEventController::class, 'destroyAdditionalMaterial'])->middleware('can:events.manage')->name('kaderisasi.materi.tambahan.destroy');
     Route::put('/sh3d0w/kaderisasi/{event}/predikat', [TrainingEventController::class, 'recalculateBands'])->middleware('can:events.manage')->name('kaderisasi.predikat.update');
     Route::post('/sh3d0w/kaderisasi/{event}/berkas', [TrainingEventController::class, 'storeAttachment'])->middleware('can:events.manage')->name('kaderisasi.berkas.store');
     Route::put('/sh3d0w/kaderisasi/{event}/tim', [TrainingEventController::class, 'updateStaff'])->middleware('can:events.manage')->name('kaderisasi.tim.update');

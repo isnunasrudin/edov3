@@ -24,6 +24,27 @@ class TrainingMaterialFactory extends Factory
             'name' => $name,
             'names_by_gender' => ['L' => $name, 'P' => $name],
             'is_active' => true,
+            'is_required' => false,
         ];
+    }
+
+    /**
+     * Materi wajib untuk jenis pengkaderan.
+     */
+    public function required(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_required' => true,
+        ]);
+    }
+
+    /**
+     * Materi tambahan yang dapat dipilih manual per event.
+     */
+    public function additional(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_required' => false,
+        ]);
     }
 }

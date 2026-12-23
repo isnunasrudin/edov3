@@ -24,6 +24,7 @@ use App\Support\Access;
 use App\Support\CertificateNumbering;
 use App\Support\TextNormalizer;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,6 +132,7 @@ class TrainingEventController extends Controller
             ->get();
 
         $assignments = $event->materialAssignments()
+            ->with('trainingMaterial:id,is_required')
             ->orderBy('sort_order')
             ->get();
 
@@ -153,6 +155,37 @@ class TrainingEventController extends Controller
         $usedInternal = $accepted->where('is_external', false)->count();
         $usedExternal = $accepted->where('is_external', true)->count();
         $canManage = $access->canManageEvent($request->user(), $event);
+        $assignmentRows = $assignments->map(function (TrainingMaterialAssignment $assignment): array {
+            $snapshot = (array) $assignment->material_snapshot;
+            $isRequired = $this->assignmentIsRequired($assignment);
+
+            return [
+                'id' => $assignment->getKey(),
+                'material_id' => $assignment->training_material_id,
+                'order' => $assignment->sort_order,
+                'is_required' => $isRequired,
+                'snapshot' => [
+                    'code' => (string) ($snapshot['code'] ?? ''),
+                    'name' => (string) ($snapshot['name'] ?? ''),
+                    'names_by_gender' => (array) ($snapshot['names_by_gender'] ?? []),
+                    'components' => (array) ($snapshot['components'] ?? []),
+                    'is_required' => $isRequired,
+                ],
+            ];
+        })->values()->all();
+        $additionalOptions = TrainingMaterial::query()
+            ->where('is_active', true)
+            ->where('is_required', false)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name', 'is_required'])
+            ->map(fn (TrainingMaterial $material): array => [
+                'id' => $material->getKey(),
+                'code' => (string) $material->code,
+                'name' => (string) $material->name,
+                'is_required' => false,
+            ])
+            ->values()
+            ->all();
 
         return Inertia::render('Dashboard/KaderisasiDetail', [
             'id' => $event->getKey(),
@@ -227,15 +260,27 @@ class TrainingEventController extends Controller
             'materialOptions' => $event->trainingType?->trainingMaterials()
                 ->where('training_materials.is_active', true)
                 ->orderBy('training_materials.code')
-                ->get(['training_materials.id', 'training_materials.code', 'training_materials.name'])
+                ->get(['training_materials.id', 'training_materials.code', 'training_materials.name', 'training_materials.is_required'])
                 ->map(fn (TrainingMaterial $material): array => [
                     'id' => $material->getKey(),
                     'code' => (string) $material->code,
                     'name' => (string) $material->name,
+                    'is_required' => (bool) $material->is_required,
                 ])
                 ->values()
                 ->all() ?? [],
+            'additionalMaterialOptions' => $additionalOptions,
             'assignedMaterialIds' => $assignments->pluck('training_material_id')->values()->all(),
+            'requiredMaterialIds' => $assignments
+                ->filter(fn (TrainingMaterialAssignment $assignment): bool => $this->assignmentIsRequired($assignment))
+                ->pluck('training_material_id')
+                ->values()
+                ->all(),
+            'additionalMaterialIds' => $assignments
+                ->reject(fn (TrainingMaterialAssignment $assignment): bool => $this->assignmentIsRequired($assignment))
+                ->pluck('training_material_id')
+                ->values()
+                ->all(),
             'staff' => $staff->map(fn (TrainingStaff $row): array => [
                 'member_id' => $row->member_id,
                 'member_name' => $row->member?->name,
@@ -270,21 +315,7 @@ class TrainingEventController extends Controller
                 ])
                 ->values()
                 ->all(),
-            'assignments' => $assignments->map(function (TrainingMaterialAssignment $assignment): array {
-                $snapshot = (array) $assignment->material_snapshot;
-
-                return [
-                    'id' => $assignment->getKey(),
-                    'material_id' => $assignment->training_material_id,
-                    'order' => $assignment->sort_order,
-                    'snapshot' => [
-                        'code' => (string) ($snapshot['code'] ?? ''),
-                        'name' => (string) ($snapshot['name'] ?? ''),
-                        'names_by_gender' => (array) ($snapshot['names_by_gender'] ?? []),
-                        'components' => (array) ($snapshot['components'] ?? []),
-                    ],
-                ];
-            })->all(),
+            'assignments' => $assignmentRows,
             'scores' => $scores->map(fn (MaterialScore $score): array => [
                 'enrollment_id' => $score->enrollment_id,
                 'assignment_id' => $score->material_assignment_id,
@@ -348,6 +379,7 @@ class TrainingEventController extends Controller
             ]);
 
             $this->syncOrganizers($event, (array) ($data['organizer_ids'] ?? []));
+            $this->syncRequiredMaterials($event, $type);
 
             return $event;
         });
@@ -383,6 +415,7 @@ class TrainingEventController extends Controller
         ]);
 
         $this->syncOrganizers($event, (array) ($data['organizer_ids'] ?? []));
+        $this->syncRequiredMaterials($event, $type);
 
         return back();
     }
@@ -416,14 +449,26 @@ class TrainingEventController extends Controller
             'member_id' => ['required', 'string', 'max:26', 'exists:members,id'],
         ]);
 
-        $alreadyEnrolled = $event->enrollments()
+        $existing = TrainingEnrollment::withTrashed()
+            ->where('training_event_id', $event->getKey())
             ->where('member_id', $data['member_id'])
-            ->exists();
+            ->first();
 
-        if ($alreadyEnrolled) {
+        if ($existing !== null && ! $existing->trashed()) {
             throw ValidationException::withMessages([
                 'member_id' => 'Anggota ini sudah terdaftar pada event tersebut.',
             ]);
+        }
+
+        if ($existing !== null) {
+            $existing->restore();
+            $existing->update([
+                'status' => TrainingEnrollment::STATUS_SUBMITTED,
+                'is_external' => null,
+                'certificate_file_id' => null,
+            ]);
+
+            return back();
         }
 
         $event->enrollments()->create([
@@ -433,6 +478,48 @@ class TrainingEventController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Cari anggota aktif yang belum terdaftar pada event untuk pemilih AJAX.
+     */
+    public function searchParticipants(Request $request, TrainingEvent $event): JsonResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        $term = trim((string) $request->query('q', ''));
+
+        if ($term === '') {
+            return response()->json(['items' => []]);
+        }
+
+        $like = '%'.mb_strtolower(str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term)).'%';
+        $enrolledIds = $event->enrollments()->pluck('member_id')->filter()->all();
+
+        $members = Member::query()
+            ->active()
+            ->whereNotIn('id', $enrolledIds)
+            ->where(function ($builder) use ($like): void {
+                $builder->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereHas('numbers', fn ($numbers) => $numbers
+                        ->whereNull('revoked_at')
+                        ->whereRaw('LOWER(number) LIKE ?', [$like]));
+            })
+            ->with('address:id,name')
+            ->orderBy('name')
+            ->limit(10)
+            ->get(['id', 'name', 'gender', 'address_id']);
+
+        return response()->json([
+            'items' => $members->map(fn (Member $member): array => [
+                'id' => $member->getKey(),
+                'name' => $member->name,
+                'description' => implode(' · ', array_filter([
+                    Member::banomForGender($member->gender),
+                    $member->address?->name,
+                ])),
+            ])->all(),
+        ]);
     }
 
     /**
@@ -550,10 +637,11 @@ class TrainingEventController extends Controller
     }
 
     /**
-     * Ganti daftar materi yang ditugaskan pada event.
+     * Ganti daftar materi event.
      *
-     * Materi baru disalin dari katalog beserta skema penilaiannya. Materi yang
-     * sudah dinilai tidak bisa dilepas agar riwayat nilai tetap utuh.
+     * Materi wajib mengikuti jenis pengkaderan dan selalu dipertahankan.
+     * Materi tambahan dipilih manual per event. Materi yang sudah dinilai tidak
+     * bisa dilepas agar riwayat nilai tetap utuh.
      */
     public function updateMaterials(Request $request, TrainingEvent $event): RedirectResponse
     {
@@ -562,6 +650,8 @@ class TrainingEventController extends Controller
         $data = $request->validate([
             'material_ids' => ['array'],
             'material_ids.*' => ['string', 'max:26', 'exists:training_materials,id'],
+            'additional_material_ids' => ['array'],
+            'additional_material_ids.*' => ['string', 'max:26', 'exists:training_materials,id'],
         ]);
 
         $type = $event->trainingType;
@@ -572,72 +662,112 @@ class TrainingEventController extends Controller
             ]);
         }
 
-        $materialIds = array_values(array_unique(array_map('strval', $data['material_ids'] ?? [])));
-        $allowedIds = $type->trainingMaterials()
+        $provided = array_values(array_unique(array_map('strval', array_merge(
+            $data['additional_material_ids'] ?? [],
+            $data['material_ids'] ?? [],
+        ))));
+        $requiredMaterials = $type->trainingMaterials()
             ->where('training_materials.is_active', true)
-            ->pluck('training_materials.id')
-            ->all();
+            ->where('training_materials.is_required', true)
+            ->orderBy('training_materials.code')
+            ->get();
+        $requiredIds = $requiredMaterials->pluck('id')->map(fn ($id): string => (string) $id)->all();
+        $additionalIds = array_values(array_filter(
+            $provided,
+            fn (string $id): bool => ! in_array($id, $requiredIds, true),
+        ));
+        $additionalMaterials = TrainingMaterial::query()
+            ->whereIn('id', $additionalIds)
+            ->where('is_active', true)
+            ->where('is_required', false)
+            ->get()
+            ->keyBy(fn (TrainingMaterial $material): string => (string) $material->getKey());
 
-        foreach ($materialIds as $materialId) {
-            if (! in_array($materialId, $allowedIds, true)) {
-                throw ValidationException::withMessages([
-                    'material_ids' => 'Materi yang dipilih tidak berlaku untuk jenis pengkaderan ini.',
-                ]);
-            }
+        if (count($additionalMaterials) !== count($additionalIds)) {
+            throw ValidationException::withMessages([
+                'material_ids' => 'Materi tambahan yang dipilih tidak tersedia.',
+            ]);
         }
 
-        DB::transaction(function () use ($event, $materialIds): void {
-            $existing = $event->materialAssignments()->get()->keyBy('training_material_id');
+        DB::transaction(function () use ($event, $requiredMaterials, $additionalIds, $additionalMaterials): void {
+            $existing = $event->materialAssignments()
+                ->get()
+                ->keyBy(fn (TrainingMaterialAssignment $assignment): string => (string) $assignment->training_material_id);
             $scoredAssignmentIds = MaterialScore::query()
                 ->where('training_event_id', $event->getKey())
                 ->distinct()
                 ->pluck('material_assignment_id')
+                ->map(fn ($id): string => (string) $id)
                 ->all();
+            $targets = [];
+            $order = 1;
 
-            foreach ($materialIds as $index => $materialId) {
+            foreach ($requiredMaterials as $material) {
+                $targets[(string) $material->getKey()] = [
+                    'material' => $material,
+                    'required' => true,
+                    'order' => $order++,
+                ];
+            }
+
+            foreach ($additionalIds as $id) {
+                $targets[$id] = [
+                    'material' => $additionalMaterials->get($id),
+                    'required' => false,
+                    'order' => $order++,
+                ];
+            }
+
+            foreach ($targets as $materialId => $target) {
                 $assignment = $existing->get($materialId);
+                $material = $target['material'];
 
                 if ($assignment !== null) {
-                    $assignment->update(['sort_order' => $index + 1]);
+                    $snapshot = (array) $assignment->material_snapshot;
+                    $snapshot['is_required'] = $target['required'];
+                    $assignment->update([
+                        'sort_order' => $target['order'],
+                        'is_required' => $target['required'],
+                        'material_snapshot' => $snapshot,
+                    ]);
 
                     continue;
                 }
 
-                $material = TrainingMaterial::query()->findOrFail($materialId);
-                $schema = AssessmentSchema::query()
-                    ->where('training_type_id', $event->training_type_id)
-                    ->where('training_material_id', $material->getKey())
-                    ->first()
-                    ?? AssessmentSchema::query()
-                        ->where('training_type_id', $event->training_type_id)
-                        ->whereNull('training_material_id')
-                        ->first();
+                $schema = $this->schemaForMaterial($event, $material);
+                $components = $schema?->components;
 
-                if ($schema === null) {
-                    throw ValidationException::withMessages([
-                        'material_ids' => 'Skema penilaian untuk materi tersebut belum tersedia.',
-                    ]);
+                if ($components === null) {
+                    if (! $target['required']) {
+                        throw ValidationException::withMessages([
+                            'material_ids' => 'Skema penilaian untuk materi tersebut belum tersedia.',
+                        ]);
+                    }
+
+                    $components = [['key' => 'nilai', 'label' => 'Nilai', 'weight' => 100, 'maxScore' => 100]];
                 }
 
                 TrainingMaterialAssignment::query()->create([
                     'training_event_id' => $event->getKey(),
-                    'training_material_id' => $material->getKey(),
-                    'sort_order' => $index + 1,
+                    'training_material_id' => $materialId,
+                    'sort_order' => $target['order'],
+                    'is_required' => $target['required'],
                     'material_snapshot' => [
                         'code' => $material->code,
                         'name' => $material->name,
                         'names_by_gender' => $material->names_by_gender,
-                        'components' => $schema->components,
+                        'components' => $components,
+                        'is_required' => $target['required'],
                     ],
                 ]);
             }
 
             foreach ($existing as $materialId => $assignment) {
-                if (in_array((string) $materialId, $materialIds, true)) {
+                if (isset($targets[$materialId])) {
                     continue;
                 }
 
-                if (in_array($assignment->getKey(), $scoredAssignmentIds, true)) {
+                if (in_array((string) $assignment->getKey(), $scoredAssignmentIds, true)) {
                     throw ValidationException::withMessages([
                         'material_ids' => 'Materi yang sudah memiliki nilai tidak dapat dilepas.',
                     ]);
@@ -646,6 +776,83 @@ class TrainingEventController extends Controller
                 $assignment->delete();
             }
         });
+
+        return back();
+    }
+
+    /**
+     * Tambahkan satu materi tambahan secara manual pada event.
+     */
+    public function storeAdditionalMaterial(Request $request, TrainingEvent $event): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        $data = $request->validate([
+            'training_material_id' => ['required_without:material_id', 'string', 'max:26', 'exists:training_materials,id'],
+            'material_id' => ['required_without:training_material_id', 'string', 'max:26', 'exists:training_materials,id'],
+        ]);
+        $materialId = (string) ($data['training_material_id'] ?? $data['material_id']);
+        $material = TrainingMaterial::query()->where('is_active', true)->find($materialId);
+
+        if ($material === null || $material->is_required) {
+            throw ValidationException::withMessages([
+                'training_material_id' => 'Materi tambahan tidak tersedia.',
+            ]);
+        }
+
+        if ($event->materialAssignments()->where('training_material_id', $materialId)->exists()) {
+            return back();
+        }
+
+        $schema = $this->schemaForMaterial($event, $material);
+
+        if ($schema === null) {
+            throw ValidationException::withMessages([
+                'training_material_id' => 'Skema penilaian untuk materi tersebut belum tersedia.',
+            ]);
+        }
+
+        $maxOrder = (int) $event->materialAssignments()->max('sort_order');
+
+        TrainingMaterialAssignment::query()->create([
+            'training_event_id' => $event->getKey(),
+            'training_material_id' => $materialId,
+            'sort_order' => $maxOrder + 1,
+            'is_required' => false,
+            'material_snapshot' => [
+                'code' => $material->code,
+                'name' => $material->name,
+                'names_by_gender' => $material->names_by_gender,
+                'components' => $schema->components,
+                'is_required' => false,
+            ],
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Lepas satu materi tambahan dari event.
+     */
+    public function destroyAdditionalMaterial(Request $request, TrainingEvent $event, TrainingMaterialAssignment $assignment): RedirectResponse
+    {
+        $this->authorizeEventManage($request, $event);
+
+        abort_unless($assignment->training_event_id === $event->getKey(), 404);
+
+        if ($this->assignmentIsRequired($assignment)) {
+            throw ValidationException::withMessages([
+                'material' => 'Materi wajib tidak dapat dilepas dari event.',
+            ]);
+        }
+
+        if (MaterialScore::query()->where('material_assignment_id', $assignment->getKey())->exists()) {
+            throw ValidationException::withMessages([
+                'material' => 'Materi yang sudah memiliki nilai tidak dapat dilepas.',
+            ]);
+        }
+
+        $assignment->delete();
 
         return back();
     }
@@ -1203,6 +1410,106 @@ class TrainingEventController extends Controller
 
         foreach (array_unique($unitIds) as $unitId) {
             TrainingOrganizer::assign($event->getKey(), (string) $unitId);
+        }
+    }
+
+    /**
+     * Skema penilaian yang dipakai untuk satu materi event.
+     */
+    private function schemaForMaterial(TrainingEvent $event, TrainingMaterial $material): ?AssessmentSchema
+    {
+        return AssessmentSchema::query()
+            ->where('training_type_id', $event->training_type_id)
+            ->where('training_material_id', $material->getKey())
+            ->first()
+            ?? AssessmentSchema::query()
+                ->where('training_type_id', $event->training_type_id)
+                ->whereNull('training_material_id')
+                ->first();
+    }
+
+    /**
+     * Apakah penugasan materi termasuk materi wajib.
+     */
+    private function assignmentIsRequired(TrainingMaterialAssignment $assignment): bool
+    {
+        if ((bool) $assignment->is_required) {
+            return true;
+        }
+
+        $snapshot = (array) $assignment->material_snapshot;
+
+        if (array_key_exists('is_required', $snapshot)) {
+            return (bool) $snapshot['is_required'];
+        }
+
+        if ($assignment->relationLoaded('trainingMaterial')) {
+            return (bool) $assignment->trainingMaterial?->is_required;
+        }
+
+        return (bool) $assignment->trainingMaterial()->value('is_required');
+    }
+
+    /**
+     * Pastikan seluruh materi wajib jenis pengkaderan tertugaskan pada event.
+     */
+    private function syncRequiredMaterials(TrainingEvent $event, TrainingType $type): void
+    {
+        $materials = $type->trainingMaterials()
+            ->where('training_materials.is_active', true)
+            ->where('training_materials.is_required', true)
+            ->orderBy('training_materials.code')
+            ->get();
+
+        if ($materials->isEmpty()) {
+            return;
+        }
+
+        $existing = $event->materialAssignments()
+            ->get()
+            ->keyBy(fn (TrainingMaterialAssignment $assignment): string => (string) $assignment->training_material_id);
+        $order = 1;
+
+        foreach ($materials as $material) {
+            $assignment = $existing->get((string) $material->getKey());
+
+            if ($assignment !== null) {
+                $snapshot = (array) $assignment->material_snapshot;
+                $snapshot['is_required'] = true;
+                $assignment->update([
+                    'is_required' => true,
+                    'sort_order' => $order,
+                    'material_snapshot' => $snapshot,
+                ]);
+                $order++;
+
+                continue;
+            }
+
+            $schema = $this->schemaForMaterial($event, $material);
+            $components = $schema?->components
+                ?? [['key' => 'nilai', 'label' => 'Nilai', 'weight' => 100, 'maxScore' => 100]];
+
+            TrainingMaterialAssignment::query()->create([
+                'training_event_id' => $event->getKey(),
+                'training_material_id' => $material->getKey(),
+                'sort_order' => $order,
+                'is_required' => true,
+                'material_snapshot' => [
+                    'code' => $material->code,
+                    'name' => $material->name,
+                    'names_by_gender' => $material->names_by_gender,
+                    'components' => $components,
+                    'is_required' => true,
+                ],
+            ]);
+            $order++;
+        }
+
+        $nextOrder = $order;
+
+        foreach ($event->materialAssignments()->where('is_required', false)->orderBy('sort_order')->orderBy('id')->get() as $additional) {
+            $additional->update(['sort_order' => $nextOrder++]);
         }
     }
 

@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * disimpan sebagai objek `names_by_gender`. Komponen penilaian tinggal di
  * `assessment_schemas`, bukan di sini.
  */
-#[Fillable(['code', 'name', 'names_by_gender', 'is_active'])]
+#[Fillable(['code', 'name', 'names_by_gender', 'is_active', 'is_required'])]
 class TrainingMaterial extends Model
 {
     /** @use HasFactory<TrainingMaterialFactory> */
@@ -34,6 +34,7 @@ class TrainingMaterial extends Model
         return [
             'names_by_gender' => 'array',
             'is_active' => 'boolean',
+            'is_required' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
@@ -83,5 +84,21 @@ class TrainingMaterial extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Batasi query ke materi wajib.
+     */
+    public function scopeRequired(Builder $query): Builder
+    {
+        return $query->where('is_required', true);
+    }
+
+    /**
+     * Batasi query ke materi tambahan.
+     */
+    public function scopeAdditional(Builder $query): Builder
+    {
+        return $query->where('is_required', false);
     }
 }

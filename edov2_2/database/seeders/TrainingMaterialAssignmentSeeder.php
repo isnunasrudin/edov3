@@ -50,11 +50,13 @@ class TrainingMaterialAssignmentSeeder extends Seeder
                 ],
                 [
                     'sort_order' => $index + 1,
+                    'is_required' => (bool) $material->is_required,
                     'material_snapshot' => [
                         'code' => $material->code,
                         'name' => $material->name,
                         'names_by_gender' => $material->names_by_gender,
                         'components' => $schema->components,
+                        'is_required' => (bool) $material->is_required,
                     ],
                 ],
             );

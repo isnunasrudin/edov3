@@ -35,27 +35,27 @@ function remove(id) {
 function submit() {
     error.value = '';
 
-    router.put(`/sh3d0w/kaderisasi/${props.eventId}/materi`, { material_ids: selected.value }, {
+    router.put(`/sh3d0w/kaderisasi/${props.eventId}/materi`, { additional_material_ids: selected.value }, {
         preserveScroll: true,
         onSuccess: () => {
             emit('close');
-            showToast('Materi event diperbarui.', 'success');
+            showToast('Materi tambahan event diperbarui.', 'success');
         },
         onError: (errors) => {
-            error.value = errors.material_ids ?? 'Materi gagal disimpan.';
+            error.value = errors.additional_material_ids ?? errors.material_ids ?? 'Materi tambahan gagal disimpan.';
         },
     });
 }
 </script>
 
 <template>
-    <BaseModal :open="open" title="Atur Materi" subtitle="Materi baru menyalin nama dan skema penilaian dari katalog." size="lg" @close="emit('close')">
+    <BaseModal :open="open" title="Materi Tambahan" subtitle="Materi tambahan dipilih manual untuk event ini, di luar materi wajib jenis pengkaderan." size="lg" @close="emit('close')">
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <section>
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Belum dipilih</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Materi tambahan tersedia</h3>
                     <ul v-if="unselected.length" class="mt-2 space-y-1.5">
                         <li v-for="row in unselected" :key="row.id" class="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-xs">
                             <span class="min-w-0"><span class="block font-mono text-[10px] text-muted">{{ row.code }}</span>{{ row.name }}</span>
@@ -64,11 +64,11 @@ function submit() {
                             </button>
                         </li>
                     </ul>
-                    <p v-else class="mt-2 text-xs text-muted">Semua materi sudah dipilih.</p>
+                    <p v-else class="mt-2 text-xs text-muted">Semua materi tambahan yang tersedia sudah dipilih.</p>
                 </section>
 
                 <section>
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Ditugaskan ({{ selected.length }})</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Ditambahkan ke event ({{ selected.length }})</h3>
                     <ul v-if="selected.length" class="mt-2 space-y-1.5">
                         <li v-for="(id, index) in selected" :key="id" class="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-brand/40 bg-brand-soft px-3 text-xs text-brand">
                             <span class="min-w-0"><span class="block font-mono text-[10px]">{{ index + 1 }} · {{ options.find((row) => row.id === id)?.code ?? '' }}</span>{{ options.find((row) => row.id === id)?.name ?? id }}</span>
@@ -77,15 +77,15 @@ function submit() {
                             </button>
                         </li>
                     </ul>
-                    <p v-else class="mt-2 text-xs text-muted">Belum ada materi yang ditugaskan.</p>
+                    <p v-else class="mt-2 text-xs text-muted">Belum ada materi tambahan pada event ini.</p>
                 </section>
             </div>
 
-            <p class="text-[11px] text-muted">Materi yang sudah memiliki nilai tidak dapat dilepas. Urutan mengikuti urutan pilihan.</p>
+            <p class="text-[11px] text-muted">Materi wajib dikelola dari jenis pengkaderan dan tidak dapat dilepas di sini. Materi tambahan yang sudah memiliki nilai tidak dapat dilepas.</p>
 
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary min-h-11" @click="emit('close')">Batal</button>
-                <button type="submit" class="btn-primary min-h-11" :disabled="!options.length">Simpan Materi</button>
+                <button type="submit" class="btn-primary min-h-11">Simpan Materi Tambahan</button>
             </div>
         </form>
     </BaseModal>

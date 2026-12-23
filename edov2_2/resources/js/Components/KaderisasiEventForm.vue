@@ -13,8 +13,9 @@ const props = defineProps({
     submitError: { type: String, default: '' },
     submitLabel: { type: String, default: '' },
     showRegistration: { type: Boolean, default: true },
+    cancelable: { type: Boolean, default: false },
 });
-const emit = defineEmits(['submit']);
+const emit = defineEmits(['submit', 'cancel']);
 const prefix = useId();
 const field = (key) => `${prefix}-${key}`;
 const errors = ref({});
@@ -73,6 +74,11 @@ function populate(item) {
 }
 
 watch(() => [props.item?.id, props.item?.updated_at], () => populate(props.item), { immediate: true });
+
+function cancel() {
+    populate(props.item);
+    if (props.cancelable) emit('cancel');
+}
 
 function addOrganizer(id) {
     if (id && !form.organizerIds.includes(id)) form.organizerIds.push(id);
@@ -282,7 +288,7 @@ async function submit() {
                 {{ dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua perubahan tersimpan.' }}
             </p>
             <div class="ml-auto flex items-center justify-end gap-2">
-                <button v-if="item" type="button" class="btn-secondary min-h-11" :disabled="!dirty" @click="populate(item)">Batalkan</button>
+                <button v-if="item || cancelable" type="button" class="btn-secondary min-h-11" :disabled="!cancelable && !dirty" @click="cancel">Batalkan</button>
                 <button type="submit" :class="[item ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="!!item && !dirty">
                     <i :class="['ph-light', item ? 'ph-floppy-disk' : 'ph-plus']" aria-hidden="true"></i>
                     {{ submitLabel || (item ? 'Simpan Kegiatan' : 'Buat Event') }}

@@ -23,6 +23,7 @@ class TrainingMaterialAssignmentFactory extends Factory
             'training_event_id' => TrainingEvent::factory(),
             'training_material_id' => TrainingMaterial::factory(),
             'sort_order' => 1,
+            'is_required' => false,
             'material_snapshot' => [
                 'code' => 'MAT-01',
                 'name' => 'Materi contoh',
@@ -32,5 +33,15 @@ class TrainingMaterialAssignmentFactory extends Factory
                 ],
             ],
         ];
+    }
+
+    /**
+     * Penugasan materi wajib.
+     */
+    public function required(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_required' => true,
+        ]);
     }
 }

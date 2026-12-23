@@ -18,7 +18,7 @@ const modalOpen = ref(false);
 const editing = ref(null);
 const deleting = ref(null);
 const error = ref('');
-const form = reactive({ code: '', name: '', names_by_gender: { L: '', P: '' }, is_active: true, training_type_codes: [] });
+const form = reactive({ code: '', name: '', names_by_gender: { L: '', P: '' }, is_active: true, is_required: false, training_type_codes: [] });
 
 function openForm(row = null) {
     editing.value = row;
@@ -26,6 +26,7 @@ function openForm(row = null) {
     form.name = row?.name ?? '';
     form.names_by_gender = { L: row?.names_by_gender?.L ?? row?.name ?? '', P: row?.names_by_gender?.P ?? row?.name ?? '' };
     form.is_active = row?.is_active ?? true;
+    form.is_required = row?.is_required ?? false;
     form.training_type_codes = [...(row?.training_type_codes ?? [])];
     error.value = '';
     modalOpen.value = true;
@@ -44,6 +45,7 @@ function submit() {
         name: pascalCase(form.name),
         names_by_gender: { L: pascalCase(form.names_by_gender.L), P: pascalCase(form.names_by_gender.P) },
         is_active: form.is_active,
+        is_required: form.is_required,
         training_type_codes: form.training_type_codes,
     };
     const options = {
@@ -91,6 +93,7 @@ function confirmDelete() {
                     <tr>
                         <th scope="col" class="th">Kode</th>
                         <th scope="col" class="th">Nama</th>
+                        <th scope="col" class="th">Sifat</th>
                         <th scope="col" class="th">Jenis</th>
                         <th scope="col" class="th">Status</th>
                         <th scope="col" class="th text-right">Aksi</th>
@@ -102,6 +105,9 @@ function confirmDelete() {
                         <td class="td">
                             <p class="text-sm font-semibold">{{ row.name }}</p>
                             <p class="text-[11px] text-muted">L: {{ row.names_by_gender?.L || row.name }} · P: {{ row.names_by_gender?.P || row.name }}</p>
+                        </td>
+                        <td class="td">
+                            <span :class="['badge', row.is_required ? 'bg-brand-soft text-brand' : 'border border-line bg-elevated text-muted']">{{ row.is_required ? 'Wajib' : 'Tambahan' }}</span>
                         </td>
                         <td class="td max-w-56 text-[11px]">{{ row.training_type_codes.join(', ') || '—' }}</td>
                         <td class="td">
@@ -149,7 +155,20 @@ function confirmDelete() {
                     </label>
                 </div>
                 <fieldset>
-                    <legend class="label">Jenis pengkaderan <span class="text-danger">*</span></legend>
+                    <legend class="label">Sifat materi <span class="text-danger">*</span></legend>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <label :class="['flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs', form.is_required ? 'border-brand bg-brand-soft text-brand' : 'border-line']">
+                            <input v-model="form.is_required" type="radio" :value="true" class="mt-0.5 h-4 w-4 text-brand" />
+                            <span><span class="block font-semibold">Materi Wajib</span><span class="block text-[11px] text-muted">Otomatis masuk ke setiap event jenis pengkaderan yang dipilih.</span></span>
+                        </label>
+                        <label :class="['flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs', !form.is_required ? 'border-brand bg-brand-soft text-brand' : 'border-line']">
+                            <input v-model="form.is_required" type="radio" :value="false" class="mt-0.5 h-4 w-4 text-brand" />
+                            <span><span class="block font-semibold">Materi Tambahan</span><span class="block text-[11px] text-muted">Dipilih manual pada tiap event sesuai kebutuhan.</span></span>
+                        </label>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend class="label">Jenis pengkaderan <span v-if="form.is_required" class="text-danger">*</span><span v-else class="font-normal text-muted">(opsional)</span></legend>
                     <div class="grid gap-1.5 sm:grid-cols-2">
                         <label v-for="type in formalTypes" :key="type.code" class="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 text-xs">
                             <input :checked="form.training_type_codes.includes(type.code)" type="checkbox" class="h-4 w-4 rounded border-line text-brand" @change="toggleType(type.code)" />

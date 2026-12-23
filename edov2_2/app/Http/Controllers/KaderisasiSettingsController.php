@@ -50,6 +50,7 @@ class KaderisasiSettingsController extends Controller
                 'name' => $material->name,
                 'names_by_gender' => $material->names_by_gender ?? [],
                 'is_active' => (bool) $material->is_active,
+                'is_required' => (bool) $material->is_required,
                 'training_type_codes' => $material->trainingTypes->pluck('code')->values()->all(),
                 'assignments_count' => (int) $material->assignments_count,
             ])->all(),
@@ -88,6 +89,7 @@ class KaderisasiSettingsController extends Controller
                 'name' => $data['name'],
                 'names_by_gender' => $data['names_by_gender'],
                 'is_active' => $data['is_active'],
+                'is_required' => $data['is_required'],
             ]);
 
             $this->syncMaterialTypes($material, $data['training_type_codes']);
@@ -109,6 +111,7 @@ class KaderisasiSettingsController extends Controller
                 'name' => $data['name'],
                 'names_by_gender' => $data['names_by_gender'],
                 'is_active' => $data['is_active'],
+                'is_required' => $data['is_required'],
             ]);
 
             $this->syncMaterialTypes($material, $data['training_type_codes']);
@@ -230,7 +233,7 @@ class KaderisasiSettingsController extends Controller
     }
 
     /**
-     * @return array{code: string, name: string, names_by_gender: array<string, string>, is_active: bool, training_type_codes: list<string>}
+     * @return array{code: string, name: string, names_by_gender: array<string, string>, is_active: bool, is_required: bool, training_type_codes: list<string>}
      */
     private function validatedMaterial(Request $request, ?TrainingMaterial $material = null): array
     {
@@ -244,15 +247,19 @@ class KaderisasiSettingsController extends Controller
             'names_by_gender.L' => ['nullable', 'string', 'max:255'],
             'names_by_gender.P' => ['nullable', 'string', 'max:255'],
             'is_active' => ['boolean'],
+            'is_required' => ['sometimes', 'boolean'],
             'training_type_codes' => ['array'],
             'training_type_codes.*' => ['string', 'exists:training_types,code'],
         ]);
 
         $codes = array_values(array_unique(array_map('strval', $data['training_type_codes'] ?? [])));
+        $isRequired = array_key_exists('is_required', $data)
+            ? (bool) $data['is_required']
+            : (bool) ($material?->is_required ?? false);
 
-        if ($codes === []) {
+        if ($isRequired && $codes === []) {
             throw ValidationException::withMessages([
-                'training_type_codes' => 'Pilih minimal satu jenis pengkaderan.',
+                'training_type_codes' => 'Pilih minimal satu jenis pengkaderan untuk materi wajib.',
             ]);
         }
 
@@ -266,6 +273,7 @@ class KaderisasiSettingsController extends Controller
                 'P' => TextNormalizer::pascal((string) ($data['names_by_gender']['P'] ?? $name)) ?? '',
             ],
             'is_active' => (bool) ($data['is_active'] ?? true),
+            'is_required' => $isRequired,
             'training_type_codes' => $codes,
         ];
     }

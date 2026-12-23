@@ -107,7 +107,7 @@ curl -sI http://127.0.0.1:5173/@vite/client | head -1
 curl -s -H 'Host: dev-edo.pelajartrenggalek.or.id' http://127.0.0.1:5173/@vite/client | head -1
 
 # Mode gateway: halaman Laravel lewat Vite
-curl -s http://127.0.0.1:5173/dashboard | head -1
+curl -s http://127.0.0.1:5173/sh3d0w | head -1
 
 # Cek hot file
 cat public/hot

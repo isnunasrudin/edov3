@@ -61,6 +61,7 @@ package "Identity, Access, and Organization" {
         channel : string
         normalized_value : string
         verified_at : datetime
+        deleted_at : datetime
         created_at : datetime
         updated_at : datetime
     }
@@ -136,6 +137,7 @@ package "Identity, Access, and Organization" {
     }
     entity "position_types" as POSITION_TYPES {
         id : ulid <<PK>>
+        parent_id : ulid <<FK>>
         role_id : ulid <<FK>>
         organization_code : string <<FK>>
         code : string
@@ -144,6 +146,7 @@ package "Identity, Access, and Organization" {
         type : string
         allows_multiple_holders : boolean
         restricted_to_village_or_institution_units : boolean
+        allowed_levels : json
         is_active : boolean
         sort_order : integer
         is_default : boolean
@@ -157,6 +160,7 @@ package "Identity, Access, and Organization" {
         position_type_id : ulid <<FK>>
         historical_name : string
         status : string
+        deleted_at : datetime
         created_at : datetime
         updated_at : datetime
     }
@@ -215,6 +219,7 @@ package "Training and Certification" {
         status : string
         is_external : boolean
         certificate_file_id : ulid <<FK>>
+        deleted_at : datetime
         created_at : datetime
         updated_at : datetime
     }
@@ -229,6 +234,7 @@ package "Training and Certification" {
         name : string
         names_by_gender : json
         is_active : boolean
+        is_required : boolean
         created_at : datetime
         updated_at : datetime
     }
@@ -246,6 +252,7 @@ package "Training and Certification" {
         training_material_id : ulid <<FK>>
         sort_order : int
         material_snapshot : json
+        is_required : boolean
         created_at : datetime
         updated_at : datetime
     }
@@ -468,6 +475,7 @@ package "Membership Numbers and Cards" {
         status : string
         submitted_at : datetime
         processed_at : datetime
+        deleted_at : datetime
         created_at : datetime
         updated_at : datetime
     }
@@ -600,6 +608,7 @@ ORGANIZATIONAL_UNITS ||--o{ LEADERSHIP_TERMS : has
 LEADERSHIP_TERMS ||--o{ MEMBERSHIPS : covers
 MEMBERS |o--o{ MEMBERSHIPS : holds
 POSITION_TYPES ||--o{ MEMBERSHIPS : assigns
+POSITION_TYPES |o--o{ POSITION_TYPES : parent
 ROLES |o--o{ POSITION_TYPES : grants
 USERS ||--o{ ORGANIZATIONAL_UNIT_USERS : receives
 ORGANIZATIONAL_UNITS ||--o{ ORGANIZATIONAL_UNIT_USERS : scopes

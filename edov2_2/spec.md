@@ -8,7 +8,7 @@ Frontend dashboard internal sudah ada. Sekarang menambahkan frontend publik leng
 1. Halaman publik yang lengkap: Beranda, Fitur, Pengkaderan, Statistik Pimpinan, Hubungi Kami, EDOPedia.
 2. Auth publik: Masuk, Buat Akun, Lupa Sandi.
 3. Statistik Pimpinan publik dengan ringkasan dan checklist kelengkapan PAC.
-4. Integrasi navigasi ke dashboard internal (`/dashboard/*`).
+4. Integrasi navigasi ke dashboard internal (`/sh3d0w/*`).
 5. Konsisten dengan design system: Plus Jakarta Sans, JetBrains Mono, palet biru, double-bezel card, floating header, motion spring, dark mode.
 
 ## 3. Di luar cakupan
@@ -90,7 +90,7 @@ Katalog dapat dicari dan dipakai tanpa login melalui menu publik. Ada satu conto
   - Jenis kelamin (segmented Laki-laki/Perempuan).
   - Kata sandi + hint min. 8.
   - Persetujuan PD & PRT.
-  - Buat Akun membuka `/dashboard/pribadi/profil` (atau Pengkaderan Saya jika mendaftar sebuah kegiatan) dan menyimpan identitas dasar di sesi demo saja. Email/WhatsApp dan sandi tidak disimpan.
+  - Buat Akun membuka `/me/profil` (atau Pengkaderan Saya jika mendaftar sebuah kegiatan) dan menyimpan identitas dasar di sesi demo saja. Email/WhatsApp dan sandi tidak disimpan.
   - `/register?t=…` menampilkan event yang tertaut. Event tidak ditemukan atau belum/tidak lagi buka tidak dapat didaftarkan. Saat buka, akun baru atau akun demo aktif dapat membuat pengajuan `SUBMITTED` yang belum terklasifikasi, sekali per akun/event.
 - `/reset-pass`
   - Email / No. WhatsApp.
@@ -100,39 +100,39 @@ Katalog dapat dicari dan dipakai tanpa login melalui menu publik. Ada satu conto
 ### 4.4 Dashboard
 Pindah ke:
 ```
-/dashboard
-/dashboard/persuratan
-/dashboard/persuratan/surat-masuk
-/dashboard/persuratan/surat-keluar
-/dashboard/persuratan/template-surat
-/dashboard/persuratan/template-surat/editor
-/dashboard/persuratan/template-surat/tulis
-/dashboard/persuratan/nomor-sertifikat
-/dashboard/persuratan/nomor-sertifikat/pengaturan
-/dashboard/persuratan/pengaturan
-/dashboard/anggota
-/dashboard/anggota/:id
-/dashboard/pribadi
-/dashboard/pribadi/profil
-/dashboard/pribadi/pendidikan
-/dashboard/pribadi/pengkaderan
-/dashboard/pribadi/keanggotaan
-/dashboard/pribadi/kta
-/dashboard/pimpinan
-/dashboard/pimpinan/:id
-/dashboard/kaderisasi
-/dashboard/kaderisasi/:id
-/dashboard/kaderisasi/pengaturan
-/dashboard/jenis-jabatan
-/dashboard/jenis-surat
-/dashboard/alamat
+/sh3d0w
+/sh3d0w/persuratan
+/sh3d0w/persuratan/surat-masuk
+/sh3d0w/persuratan/surat-keluar
+/sh3d0w/persuratan/template-surat
+/sh3d0w/persuratan/template-surat/editor
+/sh3d0w/persuratan/template-surat/tulis
+/sh3d0w/persuratan/nomor-sertifikat
+/sh3d0w/persuratan/nomor-sertifikat/pengaturan
+/sh3d0w/persuratan/pengaturan
+/sh3d0w/anggota
+/sh3d0w/anggota/:id
+/me
+/me/profil
+/me/pendidikan
+/me/pengkaderan
+/me/keanggotaan
+/me/kta
+/sh3d0w/pimpinan
+/sh3d0w/pimpinan/:id
+/sh3d0w/kaderisasi
+/sh3d0w/kaderisasi/:id
+/sh3d0w/kaderisasi/pengaturan
+/sh3d0w/jenis-jabatan
+/sh3d0w/jenis-surat
+/sh3d0w/alamat
 ```
 Semua link internal, search result, dan redirect login demo diperbarui. Nama pimpinan dan anggota di tabel menjadi tautan ke halaman detail; ikon mata juga membuka detail. Modal edit di list Data Anggota dihapus; edit biodata hanya lewat form inline Detail Anggota, sedangkan modal list hanya untuk tambah anggota.
 
-Menu operasional lama berada di **Ruang Pimpinan** (`/dashboard`). Akun pribadi mewakili Pimpinan melalui konteks jabatan, bukan sebagai pemilik data organisasi. **Ruang Pribadi** (`/dashboard/pribadi`) memiliki sidebar Data Saya terpisah dan tidak menampilkan pencarian atau notifikasi organisasi. Pemisahan ini adalah navigasi demo, bukan izin server.
+Menu operasional lama berada di **Ruang Pimpinan** (`/sh3d0w`). Akun pribadi mewakili Pimpinan melalui konteks jabatan, bukan sebagai pemilik data organisasi. **Ruang Pribadi** (`/me`) memiliki sidebar Data Saya terpisah dan tidak menampilkan pencarian atau notifikasi organisasi. Pemisahan ini adalah navigasi demo, bukan izin server.
 
 Dashboard **Persuratan**:
-- Submenu: **Surat Masuk**, **Surat Keluar**, **Template Surat**, dan **Nomor Sertifikat**. URL lama `/dashboard/persuratan` tetap membuka arsip masuk (atau keluar dengan `?jenis=keluar`); kedua editor dan namespace draf tetap independen. Splash berada di shell Blade, bukan di dalam editor. Tombol Editor menampilkannya sebelum kunjungan Inertia, dan akses URL langsung menampilkannya sejak HTML awal. Indikator berulang selama pemuatan; splash memudar setelah editor selesai inisialisasi dan durasi minimal 3 detik terpenuhi. Draf tetap dimuat di balik splash dan splash tidak masuk hasil cetak.
+- Submenu: **Surat Masuk**, **Surat Keluar**, **Template Surat**, dan **Nomor Sertifikat**. URL lama `/sh3d0w/persuratan` tetap membuka arsip masuk (atau keluar dengan `?jenis=keluar`); kedua editor dan namespace draf tetap independen. Splash berada di shell Blade, bukan di dalam editor. Tombol Editor menampilkannya sebelum kunjungan Inertia, dan akses URL langsung menampilkannya sejak HTML awal. Indikator berulang selama pemuatan; splash memudar setelah editor selesai inisialisasi dan durasi minimal 3 detik terpenuhi. Draf tetap dimuat di balik splash dan splash tidak masuk hasil cetak.
 - **Template Surat** memakai satu katalog publik tanpa pemilik atau pemilih Pimpinan. **Admin Demo** saja dapat membuat, mengubah, dan menghapus template dari Ruang Pimpinan. Nama wajib dan unik dalam katalog; dokumen menyimpan isi, kop/header, footer, format, pengaturan kertas, dan pemisah halaman. Halaman publik tidak menampilkan aksi pengelolaan. Salinan dan draf sesi terpisah per template dan akun demo/tamu, serta tidak memakai kedua namespace draf editor biasa. Menghapus template juga menghapus draf sesi yang bersumber darinya dengan konfirmasi. Perubahan admin terlihat pada katalog sesi yang sama hingga halaman dimuat ulang, bukan publikasi lintas pengguna atau perangkat. Penjagaan admin masih prototipe frontend, bukan otorisasi server.
 - Arsip mengacu pada sumber `/srv/edo-old/mail`: `NomorSurat.code` adalah nomor surat lengkap, dengan klasifikasi lama A/B/C. Label lama dipertahankan; arsip baru dapat memilih kode indeks dari katalog IPNU atau IPPNU. Jalur manual menerima nomor lengkap sebagaimana tertulis di dokumen dan tidak menggunakan seri otomatis. Catat perihal, tanggal surat, tanggal diterima/dikirim, kop dan keterangan opsional, serta PDF asli (maks. 10 MB untuk sesi demo). Data contoh lama tanpa PDF boleh tetap tanpa berkas. Halaman tidak mengirim surat.
 - **Data Master → Pengaturan Persuratan** dibuka dari sidebar untuk mengatur format dan urutan nomor. Kode indeks dikelola di **Data Master → Jenis Surat**.
@@ -144,39 +144,39 @@ Dashboard **Persuratan**:
 - **Pengaturan Nomor Sertifikat** dibuka dari Nomor Sertifikat dan terpisah dari aturan surat. Atur format, digit minimum, dan reset tahunan/per masa khidmat/bakti berdasarkan tanggal terbit. Seri wajib per banom dan jenis pengkaderan (jenjang formal atau nama jenis nonformal); MAKESTA dari penyelenggara berbeda melanjutkan hitungan yang sama selama cakupan resetnya sama. Jenis dicatat saat nomor diterbitkan. Reset per periode memakai periode PC Trenggalek sesuai banom; `{periode}` memakai urutan kepengurusan PC dalam angka Romawi. Format membutuhkan `{kegiatan}` sebagai penanda jenis; `{id_kegiatan}` opsional dan tidak memisahkan seri. Pratinjau tidak mengalokasikan nomor; nomor otomatis baru dicatat saat simpan, tidak ditulis ulang, dan tetap dicadangkan bila catatan dihapus. Nomor manual tidak menambah urutan otomatis, tetapi nomor lengkap yang sedang dicatat tidak boleh dipakai ulang.
 - Penghapusan peserta, anggota, event, dan perubahan penyelenggara yang memutus cakupan ditolak selama masih ada nomor terkait. Menghapus nomor tidak menghapus peserta atau berkas sertifikat. Pencatatan ini tidak menerbitkan sertifikat dan hanya tersimpan di sesi demo.
 
-Dashboard **Kaderisasi** `/dashboard/kaderisasi`:
+Dashboard **Kaderisasi** `/sh3d0w/kaderisasi`:
 - Satu baris statistik: **MAKESTA**, **LAKMUD**, **Lainnya**, dan **Jumlah Anggota**. Di layar sempit baris dapat digeser mendatar tanpa melebarkan halaman.
 - Tiga kartu pengkaderan menghitung anggota unik per kelompok di antara pendaftaran `OK`; tidak menyatakan kelulusan atau kelas anggota. Jumlah Anggota mempertahankan total contoh yang sama dengan beranda.
 - Tabel **Event Pengkaderan**: pencarian (termasuk seluruh penyelenggara), filter tipe, paginasi; aksi buat, buka detail, ubah, dan hapus.
-- **Buat Event** dan edit inline memakai `KaderisasiEventForm`: pilih jenjang formal atau masukkan nama non-formal; tautkan satu atau lebih pimpinan, atau isi nama penyelenggara eksternal. Isi tanggal/jam, durasi, tempat, logo, dan pengaturan pendaftaran. Tipe/nama panjang ditampilkan dari referensi jenjang, bukan field duplikat.
+- **Buat Event** dan edit inline memakai `KaderisasiEventForm`: pilih jenjang formal atau masukkan nama non-formal; tautkan satu atau lebih pimpinan, atau isi nama penyelenggara eksternal. Jika daftar penyelenggara masih kosong, memilih pimpinan otomatis menambahkan banom pasangan dengan alamat yang sama dan keduanya tetap dapat diubah/dilepas. Isi tanggal/jam, durasi, tempat, logo, dan pengaturan pendaftaran. Tipe/nama panjang ditampilkan dari referensi jenjang, bukan field duplikat.
 - Pendaftaran membutuhkan kedua tanggal yang berurutan, kecuali dibuka paksa. Kuota internal dan eksternal terpisah; kosong berarti tanpa batas. Pendaftaran tak terklasifikasi dan peserta ditolak tidak mengisi kuota.
 
-Detail event `/dashboard/kaderisasi/:id` (tab melalui `?tab=`):
+Detail event `/sh3d0w/kaderisasi/:id` (tab melalui `?tab=`):
 - Hero: identitas, logo, penyelenggara, jadwal, status kegiatan, jumlah relasi peserta, dan sisa kuota per kategori. Tautan `/register?t=…` tersedia ketika dibuka dan membaca event yang tersedia di sesi prototipe.
-- Tab **Kegiatan**: edit inline dengan aturan yang sama seperti pembuatan. Event yang masih terkait Nomor Sertifikat tidak dapat dihapus. Jika tidak dirujuk, menghapus event juga menghapus pendaftaran, penugasan, nilai, tim, pengaturan pembayaran, dan berkas event, bukan akun anggota atau referensi global.
-- Tab **Peserta**: pilih akun dari Data Anggota. Satu akun per event; relasi baru `SUBMITTED` dan belum terklasifikasi. Edit status `SUBMITTED/INVITED/OK/REJECTED`, klasifikasi internal/eksternal, dan sertifikat opsional (PDF/JPG/PNG/WebP, maks. 5 MB). Persetujuan perlu klasifikasi. Status tetap dapat diubah tanpa menghapus nilai atau nomor sertifikat. Pendaftaran yang memiliki nilai atau nomor sertifikat tidak bisa dilepas sebelum referensi tersebut dihapus.
-- Tab **Materi**: **Atur Materi** menugaskan materi katalog sesuai jenjang formal dengan urutan dan snapshot kode, nama, serta skema komponennya. Penugasan yang sudah dinilai tidak dapat dilepas.
+- Tab **Kegiatan**: tampilan baca terlebih dahulu dengan tombol **Edit Kegiatan**; form edit dapat dibatalkan. Aturannya sama seperti pembuatan. Event yang masih terkait Nomor Sertifikat tidak dapat dihapus. Jika tidak dirujuk, menghapus event juga menghapus pendaftaran, penugasan, nilai, tim, dan berkas event, bukan akun anggota atau referensi global.
+- Tab **Peserta**: tambah peserta memakai search dropdown AJAX ke data anggota aktif (query kosong tidak menampilkan hasil, pencarian nama/NIA, mengecualikan peserta terdaftar). Satu akun per event; relasi baru `SUBMITTED` dan belum terklasifikasi. Edit status `SUBMITTED/INVITED/OK/REJECTED`, klasifikasi internal/eksternal, dan sertifikat opsional. Persetujuan perlu klasifikasi. Status tetap dapat diubah tanpa menghapus nilai atau nomor sertifikat. Pendaftaran yang memiliki nilai atau nomor sertifikat tidak bisa dilepas sebelum referensi tersebut dihapus.
+- Tab **Materi**: materi dibedakan menjadi **Materi Wajib** (otomatis dari jenis pengkaderan, tidak dapat dilepas) dan **Materi Tambahan** (dipilih manual per event). Penugasan menyalin snapshot kode, nama, komponen, dan status wajib; penugasan yang sudah dinilai tidak dapat dilepas.
 - Tab **Nilai**: matriks peserta `OK`, editor komponen, nilai akhir saat semua materi terisi, dan predikat bila ada rentang yang disalin ke event. Salinan predikat tidak berubah karena edit global; dapat disalin ulang sebelum ada nilai.
 - Tab **Administrasi**: checklist dari template global, termasuk item per materi. Simpan, unduh, ganti, atau hapus berkas event. Berkas yang tidak lagi masuk checklist tetap tersedia.
 - Tab **Pengaturan Event**: daftar instruktur/pelatih, maksimal satu penanggung jawab, serta biaya sertifikat, penerima, dan bukti opsional. Tidak memberikan hak akses atau memproses uang.
 - `DateRangePicker` reusable dipakai pada tanggal kegiatan dan rentang pendaftaran. Tidak ada persistensi, policy server, atau integrasi impor/ekspor pada tahap prototipe ini.
 
-Pengaturan global `/dashboard/kaderisasi/pengaturan`:
+Pengaturan global `/sh3d0w/kaderisasi/pengaturan`:
 - **Katalog Materi**: kode unik, nama (termasuk variasi opsional), deskripsi, tujuan jenjang, skema komponen, urutan dan status aktif. Materi yang sedang digunakan tidak dapat dihapus; nonaktifkan agar tidak dapat ditugaskan ulang.
 - **Penilaian**: skema default per jenjang dengan bobot total 100%, serta rentang predikat 0–100 tanpa celah/tumpang tindih apabila digunakan. Mengubah referensi tidak menulis ulang snapshot penugasan atau nilai.
 - **Template Administrasi**: konfigurasi checklist per jenjang/nama kegiatan. Checklist tidak memiliki berkas; unggahan disimpan per event, terpisah dari bukti pembayaran.
 
 ### 4.5 Detail pimpinan & anggota
-#### 4.5.1 Pimpinan `/dashboard/pimpinan/:id`
+#### 4.5.1 Pimpinan `/sh3d0w/pimpinan/:id`
 - **Tambah Pimpinan**: pilih master wilayah dan satu atau dua banom, atau pilih Komisariat serta isi nama instansi. Nama/tingkat diturunkan dan pasangan wilayah–banom tidak boleh ganda. Pimpinan baru tidak mendapat periode otomatis.
 - Hero: logo pimpinan (fallback EDO), nama/tingkat/banom, wilayah, periode aktif, dan pilihan **Periode yang dilihat** (`?period=`).
 - Tab **Informasi**: wilayah induk dan identitas baca-saja; alamat sekretariat, logo, kontak, dan kanal resmi dapat diedit.
-- Tab **Periode**: tanggal mulai/sampai, Surat Pengesahan (opsional, unggahan sesi lokal), ketua/sekretaris dari referensi jabatan, dan aksi **Aktifkan** terpisah. Tolak periode ganda/beririsan dan penghapusan jika masih berisi keanggotaan.
-- Tab **Keanggotaan**: tabel dibatasi pada periode yang dilihat. Tambah menyimpan pengajuan, edit hanya jabatan, persetujuan terpisah. Pindah periode memvalidasi semua pilihan sebelum memindahkan; data historis tanpa akun bersifat baca-saja.
+- Tab **Periode**: CRUD periode (tambah, ubah, hapus) dengan tanggal mulai/sampai, nomor SK, Surat Pengesahan PDF/JPG/PNG, urutan kepengurusan, dan aksi **Aktifkan** terpisah. Tolak periode ganda/beririsan, urutan duplikat, dan penghapusan jika masih berisi keanggotaan; aktivasi mengubah keanggotaan periode lebih lama menjadi `ALUMNI`.
+- Tab **Keanggotaan**: tabel selalu difilter periode lewat dropdown (default periode aktif; tidak pernah menampilkan seluruh periode sekaligus). Tersedia **Attach** anggota dengan pilihan periode, pencarian anggota, tree jabatan, dan status, serta **Detach** dengan konfirmasi. Data historis tanpa akun bersifat baca-saja.
 - Tab **Pengkaderan**: event yang merujuk pimpinan sebagai penyelenggara. Tidak dibatasi oleh periode yang dilihat.
 - Empty state “Pimpinan tidak ditemukan” + tautan kembali.
 
-#### 4.5.2 Anggota `/dashboard/anggota/:id`
+#### 4.5.2 Anggota `/sh3d0w/anggota/:id`
 - Hero: foto/inisial, nama, panggilan turunan dari nama, banom turunan dari jenis kelamin, NIA dari relasi nomor anggota jika ada, serta kecamatan domisili.
 - Ringkasan: pendidikan, jabatan, pimpinan terkait, dan tahun masuk.
 - Tab **Biodata** berupa **form inline dua kolom**, dengan komponen dan aturan simpan yang sama dengan dialog **Tambah Anggota**:
@@ -193,29 +193,29 @@ Pengaturan global `/dashboard/kaderisasi/pengaturan`:
 - Tab **KTA**: pratinjau dari NIA dan tautan ke layanan KTA dengan `?anggota=…`. NIA tidak berarti KTA resmi sudah terbit.
 - Detail Anggota memakai `?tab=`. Data yang tidak tersedia menampilkan kondisi kosong dan tautan kembali.
 
-#### 4.5.3 Ruang Pribadi (`/dashboard/pribadi`)
+#### 4.5.3 Ruang Pribadi (`/me`)
 - Mengacu pada `edo-mono` (`fe/layouts/menu.js`, dashboard `Personal`, halaman `/y`, dan `be/routes/me.php`): Beranda Pribadi menampilkan ringkasan akun dan aksi **Gunakan Jabatan** dari keanggotaan `OK` yang periodenya aktif. Ini membuka Ruang Pimpinan tanpa mengganti identitas atau mengubah izin. Impersonate tetap terpisah.
 - Menu **Data Saya** mengikuti akun demo aktif, bukan ID dari URL. **Profil Saya** dan **Pendidikan Saya** memakai form biodata/pendidikan yang sama dengan data anggota. **Pengkaderan Saya** menampilkan riwayat, nomor dan berkas sertifikat bila tersedia, serta dapat mendaftar kegiatan terbuka. Tautan `?t=` menunjuk kegiatan dari halaman publik. **Keanggotaan Saya** menerima pengajuan baru (`SUBMITTED`) tanpa aksi admin untuk mengubah jabatan atau menyetujui. Pendaftaran dan pengajuan yang masih menunggu boleh ditarik sesuai penjagaan relasi. **KTA Saya** hanya menampilkan pratinjau dari NIA sendiri; pengajuan dan penerbitan resmi belum tersambung.
-- `/dashboard/profil` lama mengarah ke halaman Data Saya yang sesuai, termasuk parameter `?tab=pengkaderan&t=…`.
+- `/me/profil` lama mengarah ke halaman Data Saya yang sesuai, termasuk parameter `?tab=pengkaderan&t=…`.
 - Perpindahan **Pribadi ↔ Pimpinan** memakai splash yang sama dengan editor, dengan judul sesuai ruang tujuan. Splash ruang menunggu navigasi selesai dan tampil minimal 700 ms; editor tetap minimal 3 detik dan menunggu inisialisasi. Pindah menu atau filter dalam ruang yang sama tidak memakai splash ruang.
 
 ### 4.6 Dashboard data master
-- **Jenis Jabatan** `/dashboard/jenis-jabatan`
-  - CRUD referensi jenis jabatan IPNU & IPPNU.
-  - Field: organisasi, kode, nama, grup, tipe (Pengurus/Anggota), hanya PR/PK, aktif, urutan.
+- **Jenis Jabatan** `/sh3d0w/jenis-jabatan`
+  - CRUD referensi jenis jabatan IPNU & IPPNU dalam tampilan **tree** Banom → Kategori → Jabatan → sub-jabatan bertingkat (tampilan compact).
+  - Field: organisasi, induk jabatan, kode, nama, kategori, tipe (Pengurus/Anggota), level pimpinan yang diizinkan (PP/PW/PC/PCI/PAC/PK/PR), aktif, urutan.
   - **Anggota default wajib ada** per organisasi; tidak dapat dihapus, dinonaktifkan, atau diubah nama/tipe/organisasinya.
-  - Tipe Anggota otomatis **hanya untuk PR/PK**.
+  - Tipe Anggota dan data lama bertanda PR/PK otomatis **hanya untuk PK/PR**; batas level baru mengikuti `allowed_levels` dan diwarisi turunan dari induknya.
   - Kode dan nama unik per organisasi; jenis yang sudah dipakai penugasan tidak dapat dihapus.
   - Penugasan menyimpan ID jenis jabatan sehingga perubahan label tidak mengubah relasi. Identitas (kode, banom, tipe, dan batas tingkat) jenis yang sudah dipakai dikunci.
-- **Jenis Surat** `/dashboard/jenis-surat`
+- **Jenis Surat** `/sh3d0w/jenis-surat`
   - Satu katalog kode indeks untuk Surat Masuk dan Surat Keluar, dengan lingkup IPNU, IPPNU, dan Bersama (IPNU–IPPNU), serta kelompok Umum, Khusus, dan Bersama (PA IPNU Konbes 2023 Pasal 12; PA IPPNU Konbes 2024 Pasal 22–23).
   - Kelola nama, kode yang peka kapitalisasi, kelompok, dan status aktif. Kode yang dirujuk tidak dapat dihapus atau diubah identitasnya; arsip menyimpan cuplikan saat dicatat. Perubahan hanya tersimpan di sesi demo.
-- **Alamat** `/dashboard/alamat`
-  - Pohon wilayah memakai AJAX baca-saja (`GET /dashboard/alamat/data`). Awalnya hanya provinsi; membuka cabang mengambil anak langsung dengan `parentId`. Cabang yang berhasil dimuat disimpan selama halaman terbuka; tersedia status memuat dan coba lagi saat gagal.
+- **Alamat** `/sh3d0w/alamat`
+  - Pohon wilayah bertampilan **compact** memakai AJAX baca-saja (`GET /sh3d0w/alamat/data`). Awalnya hanya provinsi; membuka cabang mengambil anak langsung dengan `parentId`. Cabang yang berhasil dimuat disimpan selama halaman terbuka; tersedia status memuat dan coba lagi saat gagal.
   - Pencarian nama/kode via `q` mencakup cabang yang belum dibuka dan menampilkan hasil beserta jalur induknya. Server membatasi 50 kecocokan langsung per pencarian.
   - Tambah, ubah, dan hapus tetap di store demo. Perubahan sesi digabung dengan hasil baca server dan ikut terlihat pada form Anggota dan Pimpinan. Node yang masih punya turunan atau dipakai tidak bisa dihapus. Komisariat tetap dikelola dari Tambah Pimpinan dan bukan pilihan domisili anggota.
 - **Periode, Penugasan, dan Pendidikan tidak memiliki halaman master terpisah.**
-  - Halaman `/dashboard/periode`, `/dashboard/jabatan`, dan `/dashboard/pendidikan` dihapus.
+  - Halaman `/sh3d0w/periode`, `/sh3d0w/jabatan`, dan `/sh3d0w/pendidikan` dihapus.
   - Data relasinya tetap tersedia di detail pimpinan dan detail anggota.
 - **SearchSelect** dipakai pada form relasi surat/anggota/pimpinan/program dan filter anggota/pimpinan.
 - **ConfirmModal** untuk semua aksi hapus/lepas: surat, anggota, pimpinan, program, periode, keanggotaan, jenis jabatan, dan alamat.
@@ -227,15 +227,15 @@ Pengaturan global `/dashboard/kaderisasi/pengaturan`:
 - Pengelolaan kontekstual dari detail anggota/pimpinan: attach, detach, dan modifikasi keanggotaan.
 
 ### 4.7 Dashboard layanan
-- **Impersonate** `/dashboard/impersonate`
+- **Impersonate** `/sh3d0w/impersonate`
   - Daftar pimpinan PC/PAC/PK/PR; pencarian; filter organisasi.
   - Konfirmasi modal “Masuk sebagai pimpinan?”.
   - Banner mode impersonate demo + tombol keluar.
-- **Sinkronisasi SISTA & Sirekan** `/dashboard/sinkronisasi`
+- **Sinkronisasi SISTA & Sirekan** `/sh3d0w/sinkronisasi`
   - Metrik total/cocok/perlu verifikasi/terakhir sinkron.
   - Kartu sumber SISTA & Sirekan; aksi sinkron (demo), status, record.
   - Tabel riwayat sinkronisasi.
-- **Kartu Tanda Anggota** `/dashboard/kta`
+- **Kartu Tanda Anggota** `/sh3d0w/kta`
   - Pemilih anggota (cari/filter), preview KTA digital dengan QR/barcode.
   - Aksi cetak/unduh demo.
 - **EDOPedia** — tautan eksternal di grup nav “Layanan”.
@@ -348,8 +348,8 @@ Pengaturan global `/dashboard/kaderisasi/pengaturan`:
 - [x] Nav Beranda/Fitur/Pengkaderan scroll ke section yang benar.
 - [x] `/statistik/pimpinan` menampilkan ringkasan + checklist + expand.
 - [x] `/login`, `/register`, `/reset-pass` berfungsi sebagai UI dengan validasi.
-- [x] Login demo mengarah ke `/dashboard`.
-- [x] Dashboard lama tetap berfungsi di `/dashboard/*`.
+- [x] Login demo mengarah ke `/sh3d0w`.
+- [x] Dashboard lama tetap berfungsi di `/sh3d0w/*`.
 - [x] Halaman Impersonate, Sinkronisasi, dan KTA dapat diakses dari sidebar Layanan.
 - [x] Halaman Jenis Jabatan dan Alamat tersedia di grup Data Master dengan CRUD.
 - [x] Default Anggota wajib ada dan aturan hanya PR/PK diterapkan pada form keanggotaan.

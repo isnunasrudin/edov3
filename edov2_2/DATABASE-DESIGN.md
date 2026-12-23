@@ -23,7 +23,7 @@ Semua FK mengikuti tipe PK tujuan. ULID dapat menjadi ID publik, tetapi akses ke
 |---|---|
 | `created_at` dan `updated_at` | Untuk tabel yang isinya dapat berubah, seperti anggota, pimpinan, pendaftaran, skor, surat, template, draf, dan batch sinkronisasi. `updated_at` mencatat perubahan terakhir pada baris. |
 | `created_at` saja | Untuk versi aturan penomoran, registrasi nomor, alokasi, audit, percobaan sinkronisasi, dan tabel penghubung sederhana. Jika tabel punya status waktu khusus, seperti `notifications.read_at` atau `contact_verifications.consumed_at`, gunakan timestamp khusus tersebut. |
-| `deleted_at` | Untuk penghapusan logis yang bisa dipulihkan pada `users`, `member_education_records`, dan surat berstatus `DRAFT`. Simpan NULL selama aktif. |
+| `deleted_at` | Untuk penghapusan logis yang bisa dipulihkan pada `users`, `member_contacts`, `memberships`, `training_enrollments`, `membership_card_requests`, `member_education_records`, dan surat berstatus `DRAFT`. Simpan NULL selama aktif. Kontak aktif unik lewat indeks parsial `member_contacts_active_unique (channel, normalized_value) WHERE deleted_at IS NULL`. |
 | `archived_at`, `voided_at`, dan `revoked_at` | `archived_at` menandai arsip anggota, pimpinan, surat, atau template. `voided_at` membatalkan nomor sertifikat. `revoked_at` mencabut nomor anggota. Nomor dan alokasi resmi tetap disimpan dan tetap dihitung dalam aturan keunikan. |
 
 Timestamp kejadian disimpan dalam UTC. Kolom tanggal bisnis memakai `DATE`, dengan zona waktu organisasi untuk menentukan tanggal, bulan, atau tahun penomoran. Pemulihan data memastikan pengenal unik tetap valid. Email akun, pengenal eksternal, dan nomor resmi yang telah dipakai tetap dicadangkan selama riwayatnya dipertahankan.
@@ -66,6 +66,7 @@ erDiagram
     ORGANIZATIONAL_UNITS |o--o{ ORGANIZATIONAL_UNITS : parent
     ORGANIZATIONS ||--o{ ORGANIZATIONAL_UNITS : belongs_to
     ORGANIZATIONS ||--o{ POSITION_TYPES : defines
+    POSITION_TYPES |o--o{ POSITION_TYPES : parent
     ORGANIZATIONAL_UNITS ||--o{ LEADERSHIP_TERMS : has
     LEADERSHIP_TERMS ||--o{ MEMBERSHIPS : covers
     MEMBERS |o--o{ MEMBERSHIPS : holds
@@ -129,6 +130,7 @@ erDiagram
         string channel
         string normalized_value
         datetime verified_at
+        datetime deleted_at
         datetime created_at
         datetime updated_at
     }
@@ -204,6 +206,7 @@ erDiagram
     }
     POSITION_TYPES {
         ulid id PK
+        ulid parent_id FK
         ulid role_id FK
         string organization_code FK
         string code
@@ -212,6 +215,7 @@ erDiagram
         string type
         boolean allows_multiple_holders
         boolean restricted_to_village_or_institution_units
+        json allowed_levels
         boolean is_active
         datetime created_at
         datetime updated_at
@@ -223,6 +227,7 @@ erDiagram
         ulid position_type_id FK
         string historical_name
         string status
+        datetime deleted_at
         datetime created_at
         datetime updated_at
     }
@@ -241,6 +246,7 @@ erDiagram
 
 - **Penugasan langsung.** `organizational_unit_users` menghubungkan akun, pimpinan, dan role dengan PK gabungan `(user_id, organizational_unit_id, role_id)`. Satu akun boleh memegang beberapa role berbeda di satu pimpinan dan tidak memerlukan profil anggota. Indeks PK mendukung pencarian akses per akun dan pimpinan. Indeks `(organizational_unit_id, user_id)` mendukung daftar akun yang ditugaskan pada pimpinan.
 - **Jabatan aktif.** `position_types.role_id` disediakan untuk kompatibilitas skema, tetapi tidak dipakai: jabatan kepengurusan tidak memberi akses aplikasi. Akses hanya berasal dari penugasan role fungsional pada `organizational_unit_users`.
+- **Hierarki dan level jabatan.** `position_types.parent_id` membentuk hierarki jabatan multi-level (self-FK RESTRICT, `parent_id <> id`). `allowed_levels` menyimpan daftar level pimpinan yang diizinkan (`pp`, `pw`, `pc`, `pci`, `pac`, `pk`, `pr`); `NULL`/kosong berarti semua level. Anak mewarisi batas level induk, boleh lebih sempit, tetapi tidak boleh melebihi induk. Data lama dengan `restricted_to_village_or_institution_units = true` atau tipe Anggota tetap dibatasi PK/PR. Batas level divalidasi di backend untuk keanggotaan dan attach pimpinan.
 - **Jabatan anggota default.** Setiap banom punya tepat satu jenis jabatan bertipe `Anggota` dengan `is_default = true`, dijaga check constraint dan unique index parsial. Jabatan ini hanya berlaku pada PR/PK (`restricted_to_village_or_institution_units`), dipakai untuk mengisi jabatan anggota secara otomatis, dan tidak ditampilkan sebagai kursi jabatan. `sort_order` mengatur urutan tampil pada Data Master.
 - **Izin dalam kode.** Tindakan yang dapat dilakukan ditetapkan melalui pemetaan `roles.code` ke kemampuan di aplikasi. Gabungkan kemampuan dari role yang sah dalam pimpinan yang sedang diakses. Role yang tidak dikenal tidak memberi akses. Admin Aplikasi ditentukan menggunakan daftar ULID akun dari konfigurasi deployment yang dibaca dan diperiksa oleh kode. Penugasan role di pimpinan tidak dapat memberi hak tingkat aplikasi.
 - **Konteks sesi.** Simpan `active_organizational_unit_id` dan, bila pengguna memilih bertindak lewat jabatan tertentu, `active_membership_id` di data sesi login. Backend memeriksa kepemilikan jabatan, status periode, dan penugasan langsung yang masih berlaku saat mengakses data. Pilihan sesi tidak memberi izin tersendiri. Catat perubahan penugasan dan perpindahan konteks yang perlu dilacak di audit.
@@ -321,6 +327,7 @@ erDiagram
         string status
         boolean is_external
         ulid certificate_file_id FK
+        datetime deleted_at
         datetime created_at
         datetime updated_at
     }
@@ -335,6 +342,7 @@ erDiagram
         string name
         json names_by_gender
         boolean is_active
+        boolean is_required
         datetime created_at
         datetime updated_at
     }
@@ -352,6 +360,7 @@ erDiagram
         ulid training_material_id FK
         int sort_order
         json material_snapshot
+        boolean is_required
         datetime created_at
         datetime updated_at
     }
@@ -437,7 +446,8 @@ erDiagram
 
 - Penyelenggara harus satu atau lebih pimpinan yang sah, atau satu nama penyelenggara eksternal. Relasi event tidak bergantung pada periode pimpinan. Satu penanggung jawab per kegiatan.
 - Pendaftaran unik per `(training_event_id, member_id)`. Mulai `SUBMITTED` dengan klasifikasi kosong. Persetujuan `OK` memerlukan klasifikasi. Kuota internal dan eksternal diperiksa dalam transaksi ketika klasifikasi berubah. `NULL` berarti tanpa batas, sedangkan kuota eksternal nol berarti tertutup.
-- Penugasan unik per `(training_event_id, training_material_id)`. Snapshot memuat kode, nama, komponen, batas nilai, dan bobot. Pertahankan snapshot materi setelah ada nilai. Skor unik per `(enrollment_id, material_assignment_id)`. Gunakan FK komposit terhadap `training_event_id` pada kedua referensi skor untuk mencegah pencampuran event. Skor akhir diturunkan setelah semua materi yang berlaku lengkap.
+- Materi katalog memiliki `is_required`: materi wajib mengikuti jenis pengkaderan dan otomatis ditugaskan saat event dibuat, sedangkan materi tambahan dapat dipilih manual per event. `training_material_assignments.is_required` dan snapshot menyimpan klasifikasi tersebut; materi wajib tidak dapat dilepas.
+- Penugasan unik per `(training_event_id, training_material_id)`. Snapshot memuat kode, nama, komponen, batas nilai, bobot, dan `is_required`. Pertahankan snapshot materi setelah ada nilai. Skor unik per `(enrollment_id, material_assignment_id)`. Gunakan FK komposit terhadap `training_event_id` pada kedua referensi skor untuk mencegah pencampuran event. Skor akhir diturunkan setelah semua materi yang berlaku lengkap. Pendaftaran yang dihapus memakai `deleted_at` dan dipulihkan saat anggota didaftarkan kembali pada event yang sama.
 - Saat kegiatan dibuat, salin paket `grade_bands` untuk jenis kaderisasi ke `training_events.grade_bands_snapshot`. Setiap entri menyimpan `minimum_score`, `maximum_score`, dan `name`. Simpan array kosong jika jenis kaderisasi belum memiliki rentang. Aplikasi memvalidasi format, batas, dan rentang yang tumpang tindih sebelum snapshot disimpan. Gunakan satu aturan batas yang konsisten agar setiap nilai mendapat paling banyak satu predikat.
 - Perubahan pada `grade_bands` hanya menjadi bawaan untuk kegiatan baru. Untuk kegiatan lama, **Hitung Ulang** adalah tindakan eksplisit yang mengganti snapshot dengan paket terbaru dan menghitung kembali predikat semua peserta berdasarkan nilai yang sudah tersimpan. Jalankan dalam satu transaksi dan jangan ubah angka nilai peserta. Jika paket baru tidak valid, pertahankan snapshot lama.
 - Berkas event unik per `(training_event_id, attachment_type, session_key)`. TOR/LPJ memakai kunci sesi tetap (kosong). Foto atau berkas lain memakai kunci sesi turunan slug `item_name` pada `training_checklist_items`, sehingga setiap item checklist punya satu slot unggahan.
@@ -662,6 +672,7 @@ erDiagram
         string status
         datetime submitted_at
         datetime processed_at
+        datetime deleted_at
         datetime created_at
         datetime updated_at
     }

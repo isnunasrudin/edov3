@@ -70,6 +70,7 @@ Table training_enrollments {
   status text [not null, default: 'SUBMITTED']
   is_external boolean
   certificate_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  deleted_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
@@ -97,6 +98,7 @@ Table training_materials {
   name text [not null]
   names_by_gender jsonb [not null]
   is_active boolean [not null, default: true]
+  is_required boolean [not null, default: false]
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
@@ -117,6 +119,7 @@ Table training_material_assignments {
   training_material_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
   sort_order integer [not null]
   material_snapshot jsonb [not null]
+  is_required boolean [not null, default: false]
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   indexes {

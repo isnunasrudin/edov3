@@ -331,7 +331,7 @@ Gunakan skala ini; jangan menulis `z-[9999]`.
 - Label **di atas** input, `text-xs font-semibold`, jarak 6px. Tidak ada floating label.
 - Input `h-10`, `rounded-xl`, border `line/70`, padding horizontal 14px.
 - Focus: border `brand` + ring 2px `brand/20`.
-- Wajib: tanda `*` berwarna `danger`; error di bawah field; helper text boleh di bawah.
+- Wajib: tanda `*` berwarna `danger`; error di bawah field. Hindari helper text yang redundan; tampilkan hanya bila benar-benar diperlukan.
 - Placeholder hanya contoh, bukan pengganti label.
 - Modal form: grid 2 kolom di `sm`, 1 kolom di mobile.
 - Tombol submit memakai loading/disabled state bila terhubung API.
@@ -582,20 +582,19 @@ Gunakan maksimal **satu** tombol primary per layar. Aksi sekunder memakai `btn-s
 - Stack: Laravel 13 · Inertia 3 · Vue 3.5 · Tailwind CSS 4 · Vite 8.
 - Font Plus Jakarta Sans & JetBrains Mono dimuat lewat plugin `bunny()` di `vite.config.js`.
 - Ikon Phosphor Light di-self-host dari paket npm `@phosphor-icons/web` dan di-import di `app.js`.
-- Headline angka memakai `resources/js/data/aggregates.js`; tabel detail memakai baris contoh dari `stores/dashboard.js` dan diberi label “data contoh”.
+- Dashboard utama memakai data server (Inertia props/controller Laravel); fixture di `resources/js/data/` dan `stores/dashboard.js` hanya untuk komponen lama/fallback.
 - Tanggal organisasi dihitung dengan zona `Asia/Jakarta` (`utils/format.js: todayISO`), bukan UTC.
-- Data masih dummy di `resources/js/data/` dan `stores/dashboard.js`.
-- Belum ada model/controller/migration untuk fitur dashboard; sambungkan ke API saat backend siap.
+- Jangan menambah state store baru untuk data yang sudah tersedia lewat controller server.
 - Jangan menambah dependensi animasi berat tanpa alasan; motion saat ini cukup dengan CSS + IntersectionObserver.
 - Simpan `DESIGN.md` di root project Laravel dan perbarui saat token/komponen berubah.
 
 ### 11.6 Model Data Pimpinan
 
 - `pimpinan` menyimpan identitas organisasi + kontak/sosial + alamat sekretariat. Tidak ada Ketua, Sekretaris, jumlah pengurus, atau SK di level ini.
-- `periode` menyimpan masa khidmat dan metadata SK: `skNomor`, `skTanggal`, `skBerkas`.
-- `jabatan` adalah sumber tunggal Ketua/Sekretaris per periode. Jabatan historis tanpa data anggota memakai `anggotaId: null` + `namaEksternal`.
-- Ketua/Sekretaris dan jumlah pengurus diturunkan lewat helper di `stores/dashboard.js` (`periodeAktif`, `ketuaPeriode`, `sekretarisPeriode`, `jumlahPengurusPeriode`, `ketuaPimpinan`, `jumlahPengurusPimpinan`). Jangan menyimpan ulang field tersebut di `pimpinan`.
-- Pimpinan baru otomatis mendapat periode pertama berstatus `Dijadwalkan`; pengurus dan SK diisi dari tab Periode/Keanggotaan.
+- `leadership_terms` menyimpan masa khidmat (mulai, selesai, urutan), status aktif, nomor SK, dan berkas Surat Pengesahan; hanya satu periode aktif per pimpinan.
+- `position_types` menyimpan jenis jabatan hierarkis (`parent_id`) dan batas level pimpinan (`allowed_levels`); anak mewarisi batas induk dan boleh lebih sempit.
+- Ketua/Sekretaris dan jumlah pengurus diturunkan dari keanggotaan per periode; jangan menyimpan ulang field tersebut di `organizational_units`.
+- Pimpinan baru tidak otomatis mendapat periode; periode ditambahkan eksplisit lewat tab Periode. Keanggotaan selalu ditampilkan dengan filter periode, mendukung Attach/Detach, dan divalidasi terhadap banom serta level jabatan.
 
 ---
 

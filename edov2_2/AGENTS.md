@@ -19,6 +19,10 @@ Before relying on a package's API, confirm its installed version:
 - Use the existing gender/banom helpers and constants where available (for example `banomFromGender()` in `resources/js/utils/anggota.js` and `Member::GENDERS` in PHP). Do not invert or duplicate this mapping in new code.
 - `IPNU` and `IPPNU` are organization/banom codes (`organization_code`), not gender values; member gender remains `L`/`P`. Apply the same mapping to forms, validation, member display, NIA numbering, KTA, certificates, and seed data.
 
+- **Jenis jabatan hierarkis:** `position_types.parent_id` membentuk pohon jabatan; `allowed_levels` menyimpan batas level pimpinan (`pp`, `pw`, `pc`, `pci`, `pac`, `pk`, `pr`). Anak mewarisi batas induk, boleh lebih sempit, tidak boleh melebihi induk. Kosong berarti semua level; data lama bertanda PR/PK atau tipe Anggota tetap dibatasi PK/PR.
+- **Materi pengkaderan:** `training_materials.is_required` membedakan materi wajib (otomatis dari jenis pengkaderan) dan materi tambahan (manual per event). Snapshot penugasan menyimpan `is_required` dan klasifikasi materi tidak mengubah riwayat nilai.
+- **Soft delete relasi anggota:** `member_contacts`, `memberships`, `training_enrollments`, dan `membership_card_requests` memakai `deleted_at`; anggota memakai `archived_at` (`deleted_at` di model Member). Kontak aktif unik lewat indeks parsial `WHERE deleted_at IS NULL`; lampiran relasi yang dihapus dipulihkan saat ditambahkan kembali.
+
 ## Skills Activation
 
 This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.

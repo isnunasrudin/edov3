@@ -76,11 +76,11 @@ CREATE TABLE member_contacts (
     channel text NOT NULL,
     normalized_value text NOT NULL,
     verified_at timestamptz,
+    deleted_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE (member_id, channel),
-    UNIQUE (channel, normalized_value)
+    UNIQUE (member_id, channel)
 );
 
 CREATE TABLE contact_verifications (
@@ -176,6 +176,7 @@ CREATE TABLE organizational_unit_users (
 
 CREATE TABLE position_types (
     id ulid NOT NULL,
+    parent_id ulid,
     role_id ulid,
     organization_code text COLLATE "C" NOT NULL,
     code text NOT NULL,
@@ -184,6 +185,7 @@ CREATE TABLE position_types (
     type text NOT NULL,
     allows_multiple_holders boolean NOT NULL,
     restricted_to_village_or_institution_units boolean NOT NULL,
+    allowed_levels jsonb,
     is_active boolean NOT NULL DEFAULT true,
     sort_order integer NOT NULL DEFAULT 10,
     is_default boolean NOT NULL DEFAULT false,
@@ -191,6 +193,8 @@ CREATE TABLE position_types (
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE (organization_code, code),
+    CHECK (parent_id IS NULL OR parent_id <> id),
+    CHECK (allowed_levels IS NULL OR jsonb_typeof(allowed_levels) = 'array'),
     CHECK (NOT is_default OR type = 'Anggota')
 );
 
@@ -201,6 +205,7 @@ CREATE TABLE memberships (
     position_type_id ulid NOT NULL,
     historical_name text,
     status text NOT NULL,
+    deleted_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -277,6 +282,7 @@ CREATE TABLE training_enrollments (
     status text NOT NULL DEFAULT 'SUBMITTED',
     is_external boolean,
     certificate_file_id ulid,
+    deleted_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -298,6 +304,7 @@ CREATE TABLE training_materials (
     name text NOT NULL,
     names_by_gender jsonb NOT NULL,
     is_active boolean NOT NULL DEFAULT true,
+    is_required boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
@@ -319,6 +326,7 @@ CREATE TABLE training_material_assignments (
     training_material_id ulid NOT NULL,
     sort_order integer NOT NULL,
     material_snapshot jsonb NOT NULL,
+    is_required boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -621,6 +629,7 @@ CREATE TABLE membership_card_requests (
     status text NOT NULL,
     submitted_at timestamptz NOT NULL,
     processed_at timestamptz,
+    deleted_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
@@ -819,6 +828,9 @@ ALTER TABLE organizational_unit_users
 
 ALTER TABLE organizational_unit_users
     ADD FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE RESTRICT;
+
+ALTER TABLE position_types
+    ADD FOREIGN KEY (parent_id) REFERENCES position_types (id) ON DELETE RESTRICT;
 
 ALTER TABLE position_types
     ADD FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE RESTRICT;
@@ -1095,10 +1107,14 @@ CREATE UNIQUE INDEX letter_numbering_rules_default_version_unique
 CREATE UNIQUE INDEX member_numbers_one_active
     ON member_numbers (member_id) WHERE revoked_at IS NULL;
 
+CREATE UNIQUE INDEX member_contacts_active_unique
+    ON member_contacts (channel, normalized_value) WHERE deleted_at IS NULL;
+
 CREATE UNIQUE INDEX position_types_one_default_per_organization
     ON position_types (organization_code) WHERE is_default;
 
 CREATE INDEX addresses_parent_code_idx ON addresses (parent_id, code);
+CREATE INDEX position_types_parent_idx ON position_types (parent_id);
 CREATE INDEX organizational_units_organization_address_idx ON organizational_units (organization_code, address_id);
 CREATE INDEX organizational_unit_users_unit_lookup_idx
     ON organizational_unit_users (organizational_unit_id, user_id);

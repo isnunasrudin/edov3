@@ -65,10 +65,11 @@ Table member_contacts {
   channel text [not null]
   normalized_value text [not null]
   verified_at timestamptz
+  deleted_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   indexes {
-    (channel, normalized_value) [unique]
+    (channel, normalized_value) [unique, name: 'member_contacts_active_unique', note: 'Parsial: WHERE deleted_at IS NULL']
     (member_id, channel) [unique]
   }
 }
@@ -179,6 +180,7 @@ Table organizational_unit_users {
 
 Table position_types {
   id varchar(26) [pk, not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  parent_id varchar(26) [note: 'Induk hierarki jabatan; FK ke position_types.id']
   role_id varchar(26)
   organization_code text [not null, note: 'Uses the PostgreSQL C collation']
   code text [not null]
@@ -187,6 +189,7 @@ Table position_types {
   type text [not null]
   allows_multiple_holders boolean [not null]
   restricted_to_village_or_institution_units boolean [not null]
+  allowed_levels jsonb [note: 'Daftar level pimpinan yang diizinkan: pp, pw, pc, pci, pac, pk, pr; NULL/[] = semua level']
   is_active boolean [not null, default: true]
   sort_order integer [not null, default: 10, note: 'Urutan tampil pada Data Master']
   is_default boolean [not null, default: false, note: 'Jabatan anggota default per banom; hanya tipe Anggota, otomatis di PK/PR']
@@ -195,8 +198,11 @@ Table position_types {
   indexes {
     (organization_code, code) [unique]
     organization_code [unique, name: 'position_types_one_default_per_organization', note: 'Parsial: WHERE is_default']
+    (parent_id) [name: 'position_types_parent_idx']
   }
   checks {
+    `parent_id IS NULL OR parent_id <> id`
+    `allowed_levels IS NULL OR jsonb_typeof(allowed_levels) = 'array'`
     `NOT is_default OR type = 'Anggota'`
   }
 }
@@ -208,6 +214,7 @@ Table memberships {
   position_type_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
   historical_name text
   status text [not null]
+  deleted_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
@@ -297,6 +304,7 @@ Table training_enrollments {
   status text [not null, default: 'SUBMITTED']
   is_external boolean
   certificate_file_id varchar(26) [note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
+  deleted_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   checks {
@@ -324,6 +332,7 @@ Table training_materials {
   name text [not null]
   names_by_gender jsonb [not null]
   is_active boolean [not null, default: true]
+  is_required boolean [not null, default: false]
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
@@ -344,6 +353,7 @@ Table training_material_assignments {
   training_material_id varchar(26) [not null, note: 'Lowercase ULID; PostgreSQL domain is defined in the SQL schema']
   sort_order integer [not null]
   material_snapshot jsonb [not null]
+  is_required boolean [not null, default: false]
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   indexes {
@@ -696,6 +706,7 @@ Table membership_card_requests {
   status text [not null]
   submitted_at timestamptz [not null]
   processed_at timestamptz
+  deleted_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }
@@ -869,6 +880,7 @@ Ref: leadership_terms.approval_letter_file_id > files.id [delete: restrict]
 Ref: organizational_unit_users.user_id > users.id [delete: cascade]
 Ref: organizational_unit_users.organizational_unit_id > organizational_units.id [delete: restrict]
 Ref: organizational_unit_users.role_id > roles.id [delete: restrict]
+Ref: position_types.parent_id > position_types.id [delete: restrict]
 Ref: position_types.role_id > roles.id [delete: restrict]
 Ref: position_types.organization_code > organizations.code [delete: restrict]
 Ref: memberships.leadership_term_id > leadership_terms.id [delete: restrict]

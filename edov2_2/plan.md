@@ -231,23 +231,23 @@ Membangun frontend publik EDO v2 di project Laravel + Inertia + Vue yang sudah a
 /login                  Auth/Login
 /register               Auth/Register
 /reset-pass             Auth/ResetPassword
-/dashboard              Dashboard/Ringkasan
-/dashboard/persuratan   Dashboard/Persuratan
-/dashboard/anggota      Dashboard/Anggota
-/dashboard/anggota/{id} Dashboard/AnggotaDetail
-/dashboard/pribadi      Dashboard/PribadiData (Beranda Pribadi)
-/dashboard/pribadi/{bagian} Dashboard/PribadiData (Profil, Pendidikan, Pengkaderan, Keanggotaan, KTA)
-/dashboard/profil       Redirect kompatibilitas ke Data Saya
-/dashboard/pimpinan     Dashboard/Pimpinan
-/dashboard/pimpinan/{id} Dashboard/PimpinanDetail
-/dashboard/kaderisasi   Dashboard/Kaderisasi
-/dashboard/kaderisasi/{id} Dashboard/KaderisasiDetail
-/dashboard/kaderisasi/pengaturan Dashboard/KaderisasiPengaturan
-/dashboard/impersonate  Dashboard/Impersonate
-/dashboard/sinkronisasi Dashboard/Sinkronisasi
-/dashboard/kta          Dashboard/Kta
-/dashboard/jenis-jabatan Dashboard/JenisJabatan
-/dashboard/alamat      Dashboard/Alamat
+/sh3d0w                Dashboard/Ringkasan
+/sh3d0w/persuratan      Dashboard/Persuratan
+/sh3d0w/anggota         Dashboard/Anggota
+/sh3d0w/anggota/{id}    Dashboard/AnggotaDetail
+/me                     Dashboard/PribadiData (Beranda Pribadi)
+/me/{bagian}            Dashboard/PribadiData (Profil, Pendidikan, Pengkaderan, Keanggotaan, KTA)
+/me/profil              Redirect kompatibilitas ke Data Saya
+/sh3d0w/pimpinan        Dashboard/Pimpinan
+/sh3d0w/pimpinan/{id}   Dashboard/PimpinanDetail
+/sh3d0w/kaderisasi      Dashboard/Kaderisasi
+/sh3d0w/kaderisasi/{id} Dashboard/KaderisasiDetail
+/sh3d0w/kaderisasi/pengaturan Dashboard/KaderisasiPengaturan
+/sh3d0w/impersonate     Dashboard/Impersonate
+/sh3d0w/sinkronisasi    Dashboard/Sinkronisasi
+/sh3d0w/kta             Dashboard/Kta
+/sh3d0w/jenis-jabatan   Dashboard/JenisJabatan
+/sh3d0w/alamat          Dashboard/Alamat
 ```
 
 ## Fase pekerjaan
@@ -659,6 +659,21 @@ Implementasi: `/dashboard/persuratan/tulis-baru` menggunakan `SuratEditorV2.vue`
 - [ ] Uji akses dicabut saat sesi aktif, jaringan lambat, perubahan serentak, dokumen panjang, pemulihan snapshot, dan rollback. Pantau kegagalan sinkronisasi serta latensi tanpa mencatat isi surat di log.
 - [ ] Mulai dengan pengguna terbatas. Perluas hanya setelah gerbang sebelumnya lulus; pertahankan editor lokal sebagai jalur cadangan.
 
+### Fase 27 — Penyempurnaan lintas modul (Desember 2026)
+
+- [x] **Prefix ruang pengguna:** seluruh ruang pribadi memakai `/me`, ruang organisasi memakai `/sh3d0w`; `/dashboard` dan `/dashboard/pribadi` dialihkan/dihapus dari navigasi. Komponen pribadi, sidebar, header, splash, dan test route diselaraskan.
+- [x] **Pimpinan — Periode CRUD:** `LeadershipTermController` + route `POST/PUT|PATCH/DELETE /sh3d0w/pimpinan/{unit}/periode`, aktivasi `POST …/aktifkan`, unduh Surat Pengesahan `GET /surat-pengesahan-pimpinan/{unit}/{term}`. Validasi rentang/irisan, urutan 1–3999, duplikat, guard hapus periode yang masih memiliki anggota, dan aktivasi satu periode aktif dengan penyesuaian status anggota lama menjadi `ALUMNI`. Form `MasaKhidmatFormModal` dan tab Periode memakai tampilan baca dulu, tombol tambah/edit/hapus/aktifkan, serta label Masa Khidmat/Masa Bakti.
+- [x] **Pimpinan — Keanggotaan Attach/Detach:** `PimpinanMembershipController` + route `POST/DELETE /sh3d0w/pimpinan/{unit}/keanggotaan`. Modal Attach memakai dropdown periode, pencarian anggota, tree jabatan, status; validasi banom, level, aktif, duplikat, restore soft-delete, dan tombol Detach dengan konfirmasi. Tab Keanggotaan selalu difilter periode lewat query `?periode=`/`?period=`, default periode aktif, dan tidak pernah menampilkan seluruh anggota lintas periode.
+- [x] **Kaderisasi — Kegiatan dan Peserta:** tab Kegiatan menjadi mode baca dengan tombol **Edit Kegiatan**; form edit dapat dibatalkan. Tambah Peserta memakai komponen AJAX `AjaxSearchSelect` ke endpoint `GET /sh3d0w/kaderisasi/{event}/peserta/search` (query kosong `items: []`, mencari nama/NIA, mengecualikan peserta terdaftar), serta restore enrollment soft-delete saat ditambahkan ulang.
+- [x] **Kaderisasi — Materi wajib/tambahan:** migrasi `2026_12_24_000001_add_required_flag_to_training_materials.php` menambahkan `is_required` pada `training_materials` dan `training_material_assignments`. Materi wajib mengikuti jenis pengkaderan dan otomatis ditugaskan saat event dibuat; materi tambahan dipilih manual per event lewat modal, endpoint `POST/DELETE /sh3d0w/kaderisasi/{event}/materi/tambahan`, dan `PUT /materi` dengan `additional_material_ids`. Materi wajib tidak dapat dilepas dan materi bernilai tidak dapat dihapus. Katalog menampilkan sifat Wajib/Tambahan.
+- [x] **Kaderisasi — Penyelenggara otomatis:** saat daftar penyelenggara masih kosong dan memilih pimpinan, `OrganizerUnits::withCounterpart()`/form otomatis menambahkan banom pasangan dengan alamat yang sama (mis. PC IPNU Trenggalek → PC IPPNU Trenggalek), hanya untuk penambahan pertama; hasilnya tetap dapat dilepas/diubah.
+- [x] **Kebersihan UI:** helper text/hint/subtitle yang redundan dihapus di seluruh komponen dan halaman; dipertahankan error validasi, label field, status kosong, metadata, dan pesan konfirmasi penting.
+- [x] **Tree compact:** tree Alamat dan Jenis Jabatan dirapatkan (padding baris, tombol, badge, indentasi, dan nested card dihapus) agar hemat ruang.
+- [x] **Jenis Jabatan — Tree dan multi-level:** migrasi `2026_12_25_000001_add_hierarchy_and_levels_to_position_types.php` menambahkan `position_types.parent_id` dan `allowed_levels`. Manajemen Jenis Jabatan menjadi tree Banom → Kategori → Jabatan → sub-jabatan rekursif dengan tambah sub-jabatan, edit, hapus ber-guard anak, pilihan induk bebas siklus, dan tampilan compact. `JabatanTreePicker` serta payload opsi keanggotaan ikut mendukung hierarki.
+- [x] **Jenis Jabatan — Batas level:** `allowed_levels` mendukung PP, PW, PC, PCI, PAC, PK, PR; kosong berarti semua level. Anak mewarisi batas induk (termasuk turunan dalam), boleh lebih sempit tetapi tidak boleh melebihi induk; perubahan induk memvalidasi kompatibilitas turunan. Validasi anggota mandiri dan Attach Pimpinan memakai `PositionType::allowsUnitLevel()`; data lama bertanda PR/PK atau tipe Anggota tetap fallback PK/PR. Tree dan form menampilkan level efektif/mengikuti induk.
+- [x] **Database dan dokumentasi:** `DATABASE-DESIGN.md`, `DATABASE-SCHEMA.sql`, `DATABASE-SCHEMA.dbml`, DBML domain, `DATABASE-ERD.puml`, dan `AGENTS.md` diselaraskan dengan kolom/relasi baru: soft delete relasi anggota, `is_required` materi, hierarki dan `allowed_levels` jabatan.
+- [x] **Verifikasi:** test fitur baru `PimpinanPeriodCrudTest`, `PimpinanMembershipAttachTest`, `KaderisasiManagementTest`, `JenisJabatanTreeTest`, `TextNormalizationTest`, dan penyesuaian test soft-delete; semua SFC Vue terkompilasi, `pint`, dan `git diff --check` bersih.
+
 ## Penyelarasan struktur edo-mono → edov3
 
 Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-mapping.md#kontrak-biodata-anggota-tahap-01). Tidak menjalankan build, tes, atau QA pada tahap awal ini.
@@ -681,13 +696,13 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 - [x] **Admin Aplikasi (dev):** satu akun terdaftar lewat ULID di `ADMIN_ULIDS`. Admin melihat semua unit (23) di pemilih pimpinan dan melewati policy; akun demo `test@example.com` bukan admin. Jika database di-reset, akun harus dibuat ulang dan ULID di `.env` diperbarui.
 - [x] **Konvensi bahasa:** kode backend berbahasa Inggris — identifier, nama kelas, nama file (`Access`, `Contact`, `AddressReferenceController`, `config/access.php`), kode role (`correspondence_admin`, dst.), dan pesan respons (validasi, flash, abort). **Komentar dan docblock tetap bahasa Indonesia.** Copy UI Vue tetap Indonesia.
 
-- **Route `/` sekarang publik**, dashboard dipindah ke `/dashboard`. Semua link internal dashboard wajib diperbarui.
+- **Route `/` sekarang publik**, ruang pribadi memakai `/me` dan ruang pimpinan memakai `/sh3d0w`; `/dashboard` lama tidak lagi dipakai di navigasi. Semua link internal mengikuti prefix baru.
 - **Statistik Pimpinan** memakai data kurasi dari halaman publik acuan; angka tidak real-time.
 - **Google login & Turnstile** hanya UI/prototipe; tidak ada integrasi.
 - **Fitur dashboard** tersedia di grup nav Layanan (Impersonate, Sinkronisasi, KTA); kartu publik mengarah ke `/login`.
 - **Quote** memakai carousel manual (bukan autoplay) agar aman untuk reduced motion.
 - **Halaman Data Master:** hanya Jenis Jabatan dan Alamat. Halaman Periode/Penugasan/Pendidikan dihapus; data relasinya tetap dipakai di detail pimpinan/anggota.
-- **Detail pimpinan/anggota memakai route dinamis** dan membaca store frontend; belum ada API.
+- **Detail pimpinan/anggota memakai route dinamis** `/sh3d0w/pimpinan/{id}` dan `/sh3d0w/anggota/{id}` dengan data server melalui controller Inertia.
 - **Pimpinan tidak menyimpan Ketua/Sekretaris/jumlah pengurus/SK.** Semuanya diturunkan dari `periode` + `jabatan`; SK adalah metadata per periode.
 - **QA refactor pimpinan/periode masuk Fase 18** dan belum dijalankan sampai ada instruksi.
 - **Mekanisme mengikuti source `../../edo-mono`:** dialog jabatan/keanggotaan, filter banom, is_anggota PK/PR, migrasi periode, dan pengelolaan masa khidmat di detail pimpinan.
@@ -697,7 +712,7 @@ Cakupan terpisah dari editor surat. Acuan kontrak: [pemetaan edo-mono](edo-mono-
 - Semua menu publik acuan tersedia dan bisa diakses.
 - Halaman publik responsif, dark mode, dan konsisten dengan dashboard.
 - Form login/register/reset tervalidasi dan memberi feedback.
-- Dashboard tetap berfungsi setelah pindah ke `/dashboard/*`.
+- Dashboard tetap berfungsi di `/sh3d0w/*`; ruang pribadi memakai `/me/*`.
 - Pimpinan/anggota punya halaman detail dengan biodata + relasi.
 - Keanggotaan bisa ditambah, diubah, dilepas, dan dipindahkan periodenya.
 - Masa khidmat bisa ditambah/diubah/dihapus dari detail pimpinan.

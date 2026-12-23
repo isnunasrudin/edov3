@@ -46,6 +46,7 @@ Table membership_card_requests {
   status text [not null]
   submitted_at timestamptz [not null]
   processed_at timestamptz
+  deleted_at timestamptz
   created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
   updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
 }

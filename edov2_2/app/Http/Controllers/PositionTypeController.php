@@ -7,6 +7,7 @@ use App\Support\Access;
 use App\Support\TextNormalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -37,34 +38,31 @@ class PositionTypeController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         if ($search !== '') {
+            $like = '%'.mb_strtolower($search).'%';
             $query->where(fn ($builder) => $builder
-                ->where('name', 'ilike', '%'.$search.'%')
-                ->orWhere('code', 'ilike', '%'.$search.'%'));
+                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(code) LIKE ?', [$like]));
         }
 
-        $positions = $query
-            ->withCount('memberships')
+        $ordered = clone $query;
+        $ordered->withCount('memberships')
             ->orderBy('organization_code')
             ->orderByDesc('is_default')
             ->orderBy('sort_order')
-            ->paginate(8)
-            ->withQueryString();
+            ->orderBy('name');
+
+        $positions = (clone $ordered)->paginate(8)->withQueryString();
+        $allPositions = (clone $ordered)->get();
+        $showEmptyCategories = $search === ''
+            && ! in_array($request->query('type'), PositionType::TYPES, true)
+            && ! in_array($request->query('status'), ['aktif', 'nonaktif'], true);
+        $orgFilter = in_array($request->query('org'), ['IPNU', 'IPPNU'], true)
+            ? (string) $request->query('org')
+            : null;
 
         return Inertia::render('Dashboard/JenisJabatan', [
-            'positions' => $positions->through(fn (PositionType $type): array => [
-                'id' => $type->getKey(),
-                'org' => $type->organization_code,
-                'code' => $type->code,
-                'name' => $type->name,
-                'category' => $type->category,
-                'type' => $type->type,
-                'active' => (bool) $type->is_active,
-                'default' => (bool) $type->is_default,
-                'multiple' => (bool) $type->allows_multiple_holders,
-                'restricted' => (bool) $type->restricted_to_village_or_institution_units,
-                'order' => $type->sort_order,
-                'used' => $type->memberships_count,
-            ]),
+            'positions' => $positions->through(fn (PositionType $type): array => $this->positionRow($type)),
+            'tree' => $this->buildTree($allPositions, $showEmptyCategories, $orgFilter),
             'filters' => [
                 'q' => $search,
                 'org' => $request->query('org', 'semua'),
@@ -79,6 +77,91 @@ class PositionTypeController extends Controller
             ],
             'canManage' => app(Access::class)->hasAnyCapability($request->user(), 'setting.manage'),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function positionRow(PositionType $type): array
+    {
+        return [
+            'id' => $type->getKey(),
+            'org' => $type->organization_code,
+            'code' => $type->code,
+            'name' => $type->name,
+            'category' => $type->category,
+            'type' => $type->type,
+            'active' => (bool) $type->is_active,
+            'default' => (bool) $type->is_default,
+            'multiple' => (bool) $type->allows_multiple_holders,
+            'restricted' => (bool) $type->restricted_to_village_or_institution_units,
+            'order' => $type->sort_order,
+            'used' => (int) ($type->memberships_count ?? 0),
+        ];
+    }
+
+    /**
+     * Susun jenis jabatan menjadi pohon banom -> kategori -> jabatan.
+     *
+     * @param  Collection<int, PositionType>  $positions
+     * @return list<array<string, mixed>>
+     */
+    private function buildTree($positions, bool $showEmptyCategories, ?string $orgFilter = null): array
+    {
+        $tree = [];
+        $organizations = $orgFilter === null ? ['IPNU', 'IPPNU'] : [$orgFilter];
+
+        foreach ($organizations as $org) {
+            $orgPositions = $positions->where('organization_code', $org);
+
+            if ($orgPositions->isEmpty() && ! $showEmptyCategories) {
+                continue;
+            }
+
+            $categories = [];
+            $unknownCategories = $orgPositions
+                ->pluck('category')
+                ->filter(fn ($category): bool => ! in_array($category, PositionType::CATEGORIES, true))
+                ->unique()
+                ->values()
+                ->all();
+
+            foreach ([...PositionType::CATEGORIES, ...$unknownCategories] as $category) {
+                $rows = $orgPositions
+                    ->where('category', $category)
+                    ->sortBy(fn (PositionType $type): string => sprintf(
+                        '%s-%s-%s',
+                        $type->is_default ? '1' : '0',
+                        str_pad((string) $type->sort_order, 3, '0', STR_PAD_LEFT),
+                        mb_strtolower((string) $type->name),
+                    ))
+                    ->values();
+
+                if ($rows->isEmpty() && ! $showEmptyCategories) {
+                    continue;
+                }
+
+                $categories[] = [
+                    'id' => 'kategori:'.$org.':'.$category,
+                    'type' => 'category',
+                    'name' => $category,
+                    'organization_code' => $org,
+                    'count' => $rows->count(),
+                    'children' => $rows->map(fn (PositionType $type): array => $this->positionRow($type))->all(),
+                ];
+            }
+
+            $tree[] = [
+                'id' => 'banom:'.$org,
+                'type' => 'banom',
+                'name' => $org,
+                'organization_code' => $org,
+                'count' => $orgPositions->count(),
+                'children' => $categories,
+            ];
+        }
+
+        return $tree;
     }
 
     /**

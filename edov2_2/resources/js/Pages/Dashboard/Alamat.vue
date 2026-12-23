@@ -145,7 +145,7 @@ function confirmDelete() {
                 <button type="button" class="btn-secondary min-h-11" @click="retry">Coba Lagi</button>
             </div>
             <template v-else>
-                <div v-if="tree.length" class="space-y-2 p-3 sm:p-4">
+                <div v-if="tree.length" class="space-y-1 p-2 sm:p-2.5">
                     <AlamatTreeNode
                         v-for="node in tree"
                         :key="node.id"

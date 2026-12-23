@@ -7,15 +7,16 @@ const props = defineProps({
     error: { type: String, default: '' },
     categories: { type: Array, required: true },
     types: { type: Array, required: true },
+    preset: { type: Object, default: null },
 });
 
 const emit = defineEmits(['submit', 'cancel']);
 
 const form = reactive({
-    organization_code: props.row?.org ?? 'IPNU',
+    organization_code: props.row?.org ?? props.preset?.organization_code ?? 'IPNU',
     code: props.row?.code ?? '',
     name: props.row?.name ?? '',
-    category: props.row?.category ?? 'Pengurus Harian',
+    category: props.row?.category ?? props.preset?.category ?? 'Pengurus Harian',
     type: props.row?.type ?? 'Pengurus',
     allows_multiple_holders: props.row?.multiple ?? false,
     restricted_to_village_or_institution_units: props.row?.restricted ?? false,

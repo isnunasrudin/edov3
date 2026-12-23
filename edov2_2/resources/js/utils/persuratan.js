@@ -10,6 +10,7 @@ export const JENIS_SURAT_PATH = '/sh3d0w/jenis-surat';
 export const NOMOR_SERTIFIKAT_PATH = `${PERSURATAN_PATH}/nomor-sertifikat`;
 export const PENGATURAN_SERTIFIKAT_PATH = `${NOMOR_SERTIFIKAT_PATH}/pengaturan`;
 export const PENGATURAN_PERSURATAN_PATH = `${PERSURATAN_PATH}/pengaturan`;
+export const PENGESAHAN_PATH = `${PERSURATAN_PATH}/pengesahan`;
 
 export const ARSIP_SURAT = {
     masuk: {

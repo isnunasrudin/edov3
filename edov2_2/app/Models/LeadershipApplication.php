@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['leadership_term_id', 'applicant_id', 'authority_id', 'kind', 'status', 'term_start', 'term_end', 'checklist', 'request_letter_id', 'result_letter_id'])]
+#[Fillable(['leadership_term_id', 'applicant_id', 'authority_id', 'kind', 'status', 'term_start', 'term_end', 'checklist', 'request_letter_id', 'result_letter_id', 'recommendation_request_letter_id', 'recommendation_result_letter_id'])]
 class LeadershipApplication extends Model
 {
     use HasUlids;
@@ -23,6 +23,15 @@ class LeadershipApplication extends Model
     protected function casts(): array
     {
         return ['checklist' => 'array', 'term_start' => 'date', 'term_end' => 'date'];
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->status === 'ISSUED') {
+            return $this->kind === 'RECOMMENDATION' ? 'Rekomendasi Diterbitkan' : 'Pengesahan Diterbitkan';
+        }
+
+        return self::STATUS_LABELS[$this->status] ?? $this->status;
     }
 
     public function term(): BelongsTo
@@ -43,5 +52,25 @@ class LeadershipApplication extends Model
     public function events(): HasMany
     {
         return $this->hasMany(LeadershipApplicationEvent::class);
+    }
+
+    public function requestLetter(): BelongsTo
+    {
+        return $this->belongsTo(Letter::class, 'request_letter_id');
+    }
+
+    public function resultLetter(): BelongsTo
+    {
+        return $this->belongsTo(Letter::class, 'result_letter_id');
+    }
+
+    public function recommendationRequestLetter(): BelongsTo
+    {
+        return $this->belongsTo(Letter::class, 'recommendation_request_letter_id');
+    }
+
+    public function recommendationResultLetter(): BelongsTo
+    {
+        return $this->belongsTo(Letter::class, 'recommendation_result_letter_id');
     }
 }

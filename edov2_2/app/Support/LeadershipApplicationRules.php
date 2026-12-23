@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Address;
 use App\Models\LeadershipApplication;
+use App\Models\Letter;
 use App\Models\OrganizationalUnit;
 use Illuminate\Support\Facades\DB;
 
@@ -66,10 +67,20 @@ final class LeadershipApplicationRules
             return null;
         }
 
-        return LeadershipApplication::query()->where('kind', 'RECOMMENDATION')->where('status', 'ISSUED')
+        return LeadershipApplication::query()->whereKeyNot($application->id)
+            ->where('kind', 'RECOMMENDATION')->where('status', 'ISSUED')
             ->where('applicant_id', $application->applicant_id)->where('authority_id', $pac->getKey())
             ->where('leadership_term_id', $application->leadership_term_id)
             ->whereDate('term_start', $application->term_start)->whereDate('term_end', $application->term_end)
             ->whereNotNull('result_letter_id')->latest('id')->first();
+    }
+
+    public function recommendationLetter(LeadershipApplication $application): ?Letter
+    {
+        if ($application->recommendation_result_letter_id !== null) {
+            return Letter::query()->find($application->recommendation_result_letter_id);
+        }
+
+        return $this->recommendation($application)?->resultLetter;
     }
 }

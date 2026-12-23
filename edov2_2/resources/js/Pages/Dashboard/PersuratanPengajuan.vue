@@ -1,17 +1,40 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import ConfirmModal from '@/Components/ConfirmModal.vue';
+import { showToast } from '@/composables/useToast';
 import { formatLongDate } from '@/utils/format';
 
 defineOptions({ layout: AppLayout });
-const props = defineProps({ application: Object, actions: Array, recommendation: Object, saveUrl: String });
+const props = defineProps({ application: Object, actions: Array, recommendation: Object, nextAction: Object, canDelete: Boolean, deleteUrl: String, saveUrl: String });
 const labels = { DRAFT: 'Draf', SUBMITTED: 'Diajukan', REVISION: 'Perlu Perbaikan', PROCESSING: 'Sedang Diproses', REJECTED: 'Ditolak', ISSUED: 'Terbit' };
-const actionLabels = { submit: 'Kirim Pengajuan', accept: 'Terima untuk Diproses', revise: 'Minta Perbaikan', reject: 'Tolak', issue: 'Terbitkan Surat' };
-const title = computed(() => props.application.kind === 'RECOMMENDATION' ? 'Permohonan Rekomendasi' : 'Permohonan Pengesahan');
+const actionLabels = computed(() => ({
+    submit: 'Kirim Pengajuan', accept: 'Terima untuk Diproses', revise: 'Minta Perbaikan', reject: 'Tolak',
+    issue: props.application.kind === 'RECOMMENDATION' ? 'Terbitkan Rekomendasi' : 'Terbitkan Pengesahan',
+}));
+const title = computed(() => props.application.kind === 'RECOMMENDATION' ? 'Permohonan Rekomendasi Pengesahan' : 'Permohonan Pengesahan');
 const action = ref(props.actions.includes('submit') ? 'submit' : '');
+const startingNext = ref(false);
+const confirmDeleteOpen = ref(false);
+const deleting = ref(false);
 const form = useForm({ action: '', note: '', number: '', date: '', files: {}, links: {}, pdf: null });
+const statusLabel = computed(() => {
+    if (props.application.status === 'ISSUED') {
+        return props.application.kind === 'RECOMMENDATION' ? 'Rekomendasi Diterbitkan' : 'Pengesahan Diterbitkan';
+    }
+
+    return labels[props.application.status] ?? props.application.status;
+});
+const eventLabel = (event) => {
+    if (event.action === 'ISSUED') {
+        return event.stage === 'RECOMMENDATION' ? 'Rekomendasi Diterbitkan' : 'Pengesahan Diterbitkan';
+    }
+    if (event.action === 'RATIFICATION_STARTED') return 'Ajukan Pengesahan';
+
+    return labels[event.action] ?? event.action;
+};
 const latest = computed(() => props.application.history.find((event) => event.action === 'SUBMITTED'));
 
 function chooseFile(slot, file) {
@@ -24,6 +47,26 @@ function chooseRecommendation(slot, checked) {
     delete form.files[slot];
     if (checked) form.links[slot] = props.recommendation.id;
     else delete form.links[slot];
+}
+
+function startNext() {
+    if (!props.nextAction || startingNext.value) return;
+    startingNext.value = true;
+    router.post(props.nextAction.url, { kind: props.nextAction.kind }, {
+        onError: (errors) => {
+            showToast(Object.values(errors).flat()[0] ?? 'Pengajuan tidak dapat dibuka.', 'error');
+        },
+        onFinish: () => { startingNext.value = false; },
+    });
+}
+
+function deleteDraft() {
+    if (!props.deleteUrl || deleting.value) return;
+    deleting.value = true;
+    router.delete(props.deleteUrl, {
+        onError: (errors) => showToast(errors.application ?? 'Draf pengajuan gagal dihapus.', 'error'),
+        onFinish: () => { deleting.value = false; confirmDeleteOpen.value = false; },
+    });
 }
 
 function submit() {
@@ -40,7 +83,11 @@ function submit() {
     <Head :title="title" />
     <PageHeader :title="title" icon="ph-seal-check">
         <template #actions>
-            <Link :href="application.status === 'DRAFT' ? application.period_url : application.inbox_url" class="btn-secondary min-h-10">Kembali</Link>
+            <button v-if="nextAction" type="button" class="btn-primary min-h-10" :disabled="startingNext" @click="startNext">
+                {{ startingNext ? 'Membuka…' : nextAction.label }}
+            </button>
+            <button v-if="canDelete" type="button" class="btn-secondary min-h-10 hover:text-danger" :disabled="deleting" @click="confirmDeleteOpen = true">Hapus Draf</button>
+            <Link :href="application.pengesahan_url" class="btn-secondary min-h-10">Kembali ke Pengesahan</Link>
         </template>
     </PageHeader>
     <div class="mt-6 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -49,9 +96,10 @@ function submit() {
                 <div><dt class="label">Pemohon</dt><dd>{{ application.applicant }}</dd></div>
                 <div><dt class="label">Pimpinan Tujuan</dt><dd>{{ application.authority }}</dd></div>
                 <div><dt class="label">Periode</dt><dd><Link :href="application.period_url" class="text-brand hover:underline">{{ formatLongDate(application.term_start) }} – {{ formatLongDate(application.term_end) }}</Link></dd></div>
-                <div><dt class="label">Status</dt><dd>{{ labels[application.status] }}</dd></div>
+                <div><dt class="label">Status</dt><dd>{{ statusLabel }}</dd></div>
                 <div v-if="application.request_number"><dt class="label">Surat Permohonan</dt><dd>{{ application.request_number }} · {{ formatLongDate(application.request_date) }}</dd></div>
                 <div v-if="application.result_number"><dt class="label">Surat Hasil</dt><dd>{{ application.result_number }} · {{ formatLongDate(application.result_date) }}</dd><Link v-if="application.result_url" :href="application.result_url" class="text-brand hover:underline">Detail surat</Link><a v-else-if="application.result_pdf" :href="application.result_pdf" class="text-brand hover:underline">Unduh PDF</a></div>
+                <div v-if="recommendation"><dt class="label">Rekomendasi PAC</dt><dd>{{ recommendation.number }}</dd></div>
             </dl>
 
             <section v-if="latest?.files.length" class="border-t border-line pt-4">
@@ -103,12 +151,17 @@ function submit() {
             <p v-if="!application.history.length" class="mt-2 text-sm text-muted">Pengajuan belum dikirim.</p>
             <ol v-else class="mt-2 divide-y divide-line">
                 <li v-for="event in application.history" :key="event.id" class="space-y-1 py-3">
-                    <p class="text-sm font-semibold">{{ labels[event.action] }}</p>
-                    <p class="text-xs text-muted">{{ event.actor }} · {{ formatLongDate(event.date.slice(0, 10)) }}</p>
+                    <p class="text-sm font-semibold">{{ eventLabel(event) }}</p>
+                    <p class="text-xs text-muted">{{ event.actor }} · {{ formatLongDate(event.date.slice(0, 10)) }}<span v-if="event.stage"> · {{ event.stage === 'RECOMMENDATION' ? 'Tahap Rekomendasi' : 'Tahap Pengesahan' }}</span></p>
                     <p v-if="event.note" class="whitespace-pre-wrap break-words text-sm">{{ event.note }}</p>
                     <a v-for="file in event.files" :key="file.label" :href="file.url" class="block break-all text-xs text-brand hover:underline">{{ file.label }}: {{ file.name }}</a>
                 </li>
             </ol>
         </aside>
     </div>
+
+    <ConfirmModal :open="confirmDeleteOpen" title="Hapus draf pengajuan?"
+        message="Draf pengajuan yang belum pernah dikirim akan dihapus permanen."
+        confirm-label="Hapus Draf"
+        @close="!deleting && (confirmDeleteOpen = false)" @confirm="deleteDraft" />
 </template>

@@ -255,8 +255,8 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
                                             <Link v-for="application in row.applications" :key="application.kind" :href="application.url" class="text-xs font-semibold text-brand hover:underline">
                                                 {{ application.kind === 'RECOMMENDATION' ? 'Lihat Rekomendasi' : 'Lihat Pengesahan' }}
                                             </Link>
-                                            <button v-if="['pr', 'pk'].includes(row.unit_level) && !row.applications.some(app => app.kind === 'RECOMMENDATION' && app.status !== 'REJECTED')" type="button" class="btn-secondary btn-sm" :disabled="applicationBusy" @click="startApplication(row, 'RECOMMENDATION')">Minta Rekomendasi</button>
-                                            <button v-if="['pac', 'pr', 'pk'].includes(row.unit_level) && !row.approval_letter_number && !row.approval_letter_url && !row.applications.some(app => app.kind === 'RATIFICATION' && app.status !== 'REJECTED')" type="button" class="btn-secondary btn-sm" :disabled="applicationBusy" @click="startApplication(row, 'RATIFICATION')">Ajukan Pengesahan</button>
+                                            <button v-if="['pr', 'pk'].includes(row.unit_level) && !row.applications.some(app => app.kind === 'RECOMMENDATION' && app.status !== 'REJECTED')" type="button" class="btn-secondary btn-sm" :disabled="applicationBusy" @click="startApplication(row, 'RECOMMENDATION')">Minta Rekomendasi Pengesahan</button>
+                                            <button v-if="['pac', 'pr', 'pk'].includes(row.unit_level) && !row.approval_letter_url && !row.applications.some(app => app.kind === 'RATIFICATION' && app.status !== 'REJECTED')" type="button" class="btn-secondary btn-sm" :disabled="applicationBusy" @click="startApplication(row, 'RATIFICATION')">Ajukan Pengesahan</button>
                                         </div>
                                     </td>
                                     <td class="td text-xs">{{ row.ketua ?? '—' }}</td>

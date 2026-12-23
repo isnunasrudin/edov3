@@ -5,7 +5,7 @@ import SearchPalette from './SearchPalette.vue';
 import ThemeToggle from './ThemeToggle.vue';
 import NotificationMenu from './NotificationMenu.vue';
 import UserMenu from './UserMenu.vue';
-import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
+import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PENGESAHAN_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
 
 import { BAGIAN_PRIBADI } from '@/utils/pribadi';
 
@@ -25,6 +25,8 @@ const titles = {
     [TEMPLATE_SURAT_PATH]: 'Template Surat',
     [NOMOR_SERTIFIKAT_PATH]: 'Nomor Sertifikat',
     [PENGATURAN_SERTIFIKAT_PATH]: 'Pengaturan Nomor Sertifikat',
+    [PENGESAHAN_PATH]: 'Pengesahan',
+    [`${PENGESAHAN_PATH}/buat`]: 'Buat Pengajuan',
     [PENGATURAN_PERSURATAN_PATH]: 'Pengaturan Persuratan',
     '/sh3d0w/persuratan/tulis': 'Tulis Surat',
     '/sh3d0w/anggota': 'Data Anggota',
@@ -51,6 +53,7 @@ const pageTitle = computed(() => {
     if (currentPath.value === PERSURATAN_PATH) return (ARSIP_SURAT[page.props.jenis] ?? ARSIP_SURAT.masuk).label;
     if (titles[currentPath.value]) return titles[currentPath.value];
     if (currentPath.value.startsWith('/sh3d0w/pimpinan/')) return 'Detail Pimpinan';
+    if (currentPath.value.startsWith('/sh3d0w/persuratan/pengajuan')) return 'Detail Pengajuan';
     if (currentPath.value.startsWith('/sh3d0w/anggota/')) return 'Detail Anggota';
     if (currentPath.value.startsWith('/sh3d0w/kaderisasi/')) return 'Detail Kaderisasi';
 

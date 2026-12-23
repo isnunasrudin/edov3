@@ -35,6 +35,13 @@ const styles = {
     Berhasil: 'bg-success-soft text-success',
     Sebagian: 'bg-accent-soft text-accent',
     Gagal: 'bg-danger-soft text-danger',
+    'Rekomendasi Diterbitkan': 'bg-success-soft text-success',
+    'Pengesahan Diterbitkan': 'bg-success-soft text-success',
+    Draf: 'border border-line bg-elevated text-muted',
+    Diajukan: 'bg-info-soft text-info',
+    'Perlu Perbaikan': 'bg-accent-soft text-accent',
+    'Sedang Diproses': 'bg-accent-soft text-accent',
+    Terbit: 'bg-success-soft text-success',
 };
 
 const classes = computed(

@@ -4,7 +4,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { batalkanSplashAktif, mulaiSplashRuang } from '@/utils/navigationSplash';
 import { formatNumber } from '@/utils/format';
 import { DATA_SAYA } from '@/utils/pribadi';
-import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
+import { ARSIP_SURAT, JENIS_SURAT_PATH, NOMOR_SERTIFIKAT_PATH, PENGATURAN_PERSURATAN_PATH, PENGATURAN_SERTIFIKAT_PATH, PENGESAHAN_PATH, PERSURATAN_PATH, TEMPLATE_SURAT_PATH } from '@/utils/persuratan';
 
 defineProps({
     open: { type: Boolean, default: false },
@@ -43,6 +43,7 @@ const subjudul = computed(() => (
 const suratLinks = [
     ARSIP_SURAT.masuk,
     ARSIP_SURAT.keluar,
+    { href: PENGESAHAN_PATH, label: 'Pengesahan', icon: 'ph-seal-check' },
     { href: TEMPLATE_SURAT_PATH, label: 'Template Surat', icon: 'ph-files' },
     { href: NOMOR_SERTIFIKAT_PATH, label: 'Nomor Sertifikat', icon: 'ph-certificate' },
 ];
@@ -50,6 +51,7 @@ const persuratanExpanded = ref(true);
 const activeSuratHref = computed(() => {
     if (currentPath.value === PERSURATAN_PATH) return (ARSIP_SURAT[page.props.jenis] ?? ARSIP_SURAT.masuk).href;
     if (currentPath.value === PENGATURAN_SERTIFIKAT_PATH) return NOMOR_SERTIFIKAT_PATH;
+    if (currentPath.value === PENGESAHAN_PATH || currentPath.value.startsWith(`${PENGESAHAN_PATH}/`) || currentPath.value.startsWith(`${PERSURATAN_PATH}/pengajuan`)) return PENGESAHAN_PATH;
     return currentPath.value;
 });
 watch(activeSuratHref, (href) => {

@@ -91,6 +91,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/sh3d0w/persuratan/surat-masuk', [LetterArchiveController::class, 'incoming'])->name('persuratan.masuk');
         Route::get('/sh3d0w/persuratan/surat-keluar', [LetterArchiveController::class, 'outgoing'])->name('persuratan.keluar');
         Route::get('/sh3d0w/persuratan/surat/{entry}', [LetterArchiveController::class, 'show'])->name('persuratan.surat.show');
+        Route::get('/sh3d0w/persuratan/pengesahan', [LeadershipApplicationController::class, 'index'])->name('persuratan.pengesahan');
+        Route::get('/sh3d0w/persuratan/pengesahan/buat', [LeadershipApplicationController::class, 'wizard'])->middleware('can:letters.manage')->name('persuratan.pengesahan.wizard');
         Route::get('/sh3d0w/persuratan/template-surat', [LetterTemplateController::class, 'index'])->name('persuratan.template-surat');
         Route::get('/sh3d0w/jenis-surat', [LetterIndexCodeController::class, 'index'])->name('jenis-surat');
     });
@@ -128,8 +130,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/sh3d0w/persuratan/pengaturan', [LetterNumberingRuleController::class, 'index'])->name('persuratan.pengaturan');
     Route::get('/sh3d0w/persuratan/pengaturan/checklist', [LeadershipApplicationSettingsController::class, 'index'])->middleware('can:settings.manage')->name('persuratan.checklist');
     Route::put('/sh3d0w/persuratan/pengaturan/checklist', [LeadershipApplicationSettingsController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.checklist.update');
+    Route::get('/sh3d0w/persuratan/pengajuan', [LeadershipApplicationController::class, 'create'])->middleware('can:letters.manage')->name('persuratan.pengajuan.create');
     Route::get('/sh3d0w/persuratan/pengajuan/{application}', [LeadershipApplicationController::class, 'show'])->name('persuratan.pengajuan.show');
     Route::post('/sh3d0w/persuratan/pengajuan/{application}', [LeadershipApplicationController::class, 'act'])->name('persuratan.pengajuan.act');
+    Route::delete('/sh3d0w/persuratan/pengajuan/{application}', [LeadershipApplicationController::class, 'destroy'])->name('persuratan.pengajuan.destroy');
     Route::get('/sh3d0w/persuratan/pengajuan/{application}/berkas/{event}/{slot}', [LeadershipApplicationController::class, 'download'])->name('persuratan.pengajuan.file');
     Route::put('/sh3d0w/persuratan/pengaturan/{banom}', [LetterNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.pengaturan.update');
     Route::get('/sh3d0w/persuratan/tulis', fn () => redirect()->route('persuratan.keluar'))->name('persuratan.tulis');

@@ -337,6 +337,7 @@ class MemberProfileController extends Controller
         if ($nationalId !== null) {
             $hash = NationalId::hash($nationalId);
             $conflict = Member::query()
+                ->active()
                 ->where('national_id_lookup_hash', $hash)
                 ->whereKeyNot($member->getKey())
                 ->exists();
@@ -408,11 +409,12 @@ class MemberProfileController extends Controller
                 throw ValidationException::withMessages([$channel => 'Kontak ini sudah dipakai anggota lain.']);
             }
 
-            MemberContact::query()->updateOrCreate(
+            MemberContact::withTrashed()->updateOrCreate(
                 ['member_id' => $member->getKey(), 'channel' => $channel],
                 [
                     'normalized_value' => $normalized['subject'],
                     'verified_at' => $verified ? now() : null,
+                    'deleted_at' => null,
                 ],
             );
         }

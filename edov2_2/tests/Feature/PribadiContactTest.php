@@ -59,7 +59,7 @@ class PribadiContactTest extends TestCase
             'email' => '',
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->assertDatabaseMissing('member_contacts', [
+        $this->assertSoftDeleted('member_contacts', [
             'member_id' => $member->id,
             'channel' => 'email',
         ]);

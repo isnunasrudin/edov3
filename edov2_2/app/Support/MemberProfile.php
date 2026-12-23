@@ -6,6 +6,7 @@ use App\Models\Address;
 use App\Models\CertificateNumber;
 use App\Models\LeadershipTerm;
 use App\Models\Member;
+use App\Models\MemberContact;
 use App\Models\MemberNumber;
 use App\Models\MembershipCard;
 use App\Models\MembershipCardRequest;
@@ -50,7 +51,10 @@ final class MemberProfile
             && $member->user_id !== null
             && $member->user_id === $request->user()->getKey();
 
-        $contacts = $member->contacts->keyBy('channel');
+        $contacts = MemberContact::query()
+            ->where('member_id', $member->getKey())
+            ->get()
+            ->keyBy('channel');
         $access = app(Access::class);
 
         $completionFields = [

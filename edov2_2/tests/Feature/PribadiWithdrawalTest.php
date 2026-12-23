@@ -38,7 +38,7 @@ class PribadiWithdrawalTest extends TestCase
         $this->delete(route('pribadi.pengkaderan.pendaftaran.destroy', $accepted))->assertSessionHasErrors('event');
         $this->delete(route('pribadi.pengkaderan.pendaftaran.destroy', $pending))->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->assertModelMissing($pending);
+        $this->assertSoftDeleted('training_enrollments', ['id' => $pending->id]);
         $this->assertModelExists($accepted);
         $this->assertModelExists($other);
     }
@@ -231,7 +231,7 @@ class PribadiWithdrawalTest extends TestCase
         $this->delete(route('pribadi.keanggotaan.destroy', $active))->assertSessionHasErrors('membership');
         $this->delete(route('pribadi.keanggotaan.destroy', $pending))->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->assertModelMissing($pending);
+        $this->assertSoftDeleted('memberships', ['id' => $pending->id]);
         $this->assertModelExists($active);
         $this->assertModelExists($other);
     }
@@ -256,7 +256,7 @@ class PribadiWithdrawalTest extends TestCase
         $this->delete(route('pribadi.kta.pengajuan.destroy', $processed))->assertSessionHasErrors('request');
         $this->delete(route('pribadi.kta.pengajuan.destroy', $pending))->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->assertModelMissing($pending);
+        $this->assertSoftDeleted('membership_card_requests', ['id' => $pending->id]);
         $this->assertModelExists($processed);
         $this->assertModelExists($other);
     }

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * Pendaftaran seorang anggota pada satu event pengkaderan.
@@ -27,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class TrainingEnrollment extends Model
 {
     /** @use HasFactory<TrainingEnrollmentFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, SoftDeletes;
 
     /** Pendaftaran masuk, menunggu keputusan. */
     public const STATUS_SUBMITTED = 'SUBMITTED';

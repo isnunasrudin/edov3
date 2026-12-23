@@ -6,6 +6,7 @@ use App\Models\Address;
 use App\Models\LeadershipTerm;
 use App\Models\Member;
 use App\Models\Membership;
+use App\Models\MembershipCardRequest;
 use App\Models\Organization;
 use App\Models\OrganizationalUnit;
 use App\Models\OrganizationalUnitUser;
@@ -103,6 +104,85 @@ class MemberCrudTest extends TestCase
         $member = Member::query()->where('name', 'Anggota Baru')->sole();
         $this->delete(route('anggota.destroy', $member))->assertRedirect();
         $this->assertNotNull($member->fresh()->archived_at);
+    }
+
+    public function test_archiving_member_releases_identity_and_contacts_and_archives_relations(): void
+    {
+        $admin = User::factory()->create();
+        config(['access.admin_ulids' => [$admin->ulid]]);
+        Organization::factory()->create(['code' => 'IPNU']);
+        $unit = OrganizationalUnit::factory()->create(['organization_code' => 'IPNU']);
+        $this->actingAs($admin)->withSession([
+            'dashboard_mode' => 'ORGANIZATION',
+            'active_organizational_unit_id' => $unit->id,
+        ]);
+
+        $this->post(route('anggota.store'), [
+            'name' => 'anggota lama',
+            'gender' => 'L',
+            'national_id' => '3503010101990001',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $oldMember = Member::query()->where('name', 'Anggota Lama')->sole();
+        $this->patch(route('anggota.kontak.update', $oldMember), [
+            'email' => 'reusable@example.com',
+            'whatsapp' => '081234567890',
+            'verified' => true,
+        ])->assertSessionHasNoErrors();
+
+        $education = $oldMember->educationRecords()->create([
+            'level' => 'S1',
+            'institution_name' => 'Universitas Brawijaya',
+        ]);
+        $membership = Membership::factory()->create(['member_id' => $oldMember->id]);
+        $enrollment = TrainingEnrollment::factory()->create(['member_id' => $oldMember->id]);
+        $cardRequest = MembershipCardRequest::factory()->create(['member_id' => $oldMember->id]);
+
+        $this->delete(route('anggota.destroy', $oldMember))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertNotNull($oldMember->fresh()->archived_at);
+        $this->assertSoftDeleted('member_contacts', [
+            'member_id' => $oldMember->id,
+            'channel' => 'email',
+        ]);
+        $this->assertSoftDeleted('member_contacts', [
+            'member_id' => $oldMember->id,
+            'channel' => 'whatsapp',
+        ]);
+        $this->assertSoftDeleted('member_education_records', ['id' => $education->id]);
+        $this->assertSoftDeleted('memberships', ['id' => $membership->id]);
+        $this->assertSoftDeleted('training_enrollments', ['id' => $enrollment->id]);
+        $this->assertSoftDeleted('membership_card_requests', ['id' => $cardRequest->id]);
+
+        $this->post(route('anggota.store'), [
+            'name' => 'anggota baru',
+            'gender' => 'L',
+            'national_id' => '3503010101990001',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $newMember = Member::query()->where('name', 'Anggota Baru')->sole();
+        $this->assertSame($oldMember->national_id_lookup_hash, $newMember->national_id_lookup_hash);
+
+        $this->patch(route('anggota.kontak.update', $newMember), [
+            'email' => 'reusable@example.com',
+            'whatsapp' => '081234567890',
+            'verified' => true,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('member_contacts', [
+            'member_id' => $newMember->id,
+            'channel' => 'email',
+            'normalized_value' => 'reusable@example.com',
+            'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('member_contacts', [
+            'member_id' => $newMember->id,
+            'channel' => 'whatsapp',
+            'normalized_value' => '+6281234567890',
+            'deleted_at' => null,
+        ]);
     }
 
     public function test_parent_unit_manager_can_manage_members_in_descendant_units(): void
@@ -206,7 +286,7 @@ class MemberCrudTest extends TestCase
         $this->delete(route('anggota.pengkaderan.destroy', [$member, $enrollment]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
-        $this->assertModelMissing($enrollment);
+        $this->assertSoftDeleted('training_enrollments', ['id' => $enrollment->id]);
     }
 
     public function test_member_without_permission_cannot_create_or_delete(): void

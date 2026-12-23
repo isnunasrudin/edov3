@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Address;
 use App\Models\Member;
+use App\Models\MemberContact;
 use App\Models\MemberNumber;
 use App\Models\Membership;
+use App\Models\MembershipCardRequest;
+use App\Models\TrainingEnrollment;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\NationalId;
@@ -13,6 +16,7 @@ use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -142,7 +146,32 @@ class MemberController extends Controller
         abort_if($member->archived_at !== null, 404);
         abort_unless($this->canManageMemberRecord($request->user(), $member), 403);
 
-        $member->update(['archived_at' => now()]);
+        DB::transaction(function () use ($member): void {
+            MemberContact::query()
+                ->where('member_id', $member->getKey())
+                ->delete();
+
+            $member->educationRecords()->delete();
+
+            Membership::query()
+                ->where('member_id', $member->getKey())
+                ->delete();
+
+            TrainingEnrollment::query()
+                ->where('member_id', $member->getKey())
+                ->delete();
+
+            MembershipCardRequest::query()
+                ->where('member_id', $member->getKey())
+                ->delete();
+
+            MemberNumber::query()
+                ->where('member_id', $member->getKey())
+                ->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+
+            $member->delete();
+        });
 
         return back();
     }
@@ -202,7 +231,7 @@ class MemberController extends Controller
 
         if ($nationalId !== null) {
             $hash = NationalId::hash($nationalId);
-            $conflict = Member::query()->where('national_id_lookup_hash', $hash)->exists();
+            $conflict = Member::query()->active()->where('national_id_lookup_hash', $hash)->exists();
 
             if ($conflict) {
                 throw ValidationException::withMessages([

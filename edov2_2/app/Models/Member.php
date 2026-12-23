@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'user_id',
@@ -33,7 +34,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Member extends Model
 {
     /** @use HasFactory<MemberFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, SoftDeletes;
+
+    public const DELETED_AT = 'archived_at';
 
     /**
      * Kode gender yang dikenali aplikasi beserta labelnya.

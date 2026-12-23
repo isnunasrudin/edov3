@@ -9,7 +9,6 @@ const props = defineProps({
     mode: { type: String, default: 'range' },
     withTime: { type: Boolean, default: false },
     placeholder: { type: String, default: 'Pilih tanggal' },
-    hint: { type: String, default: '' },
     error: { type: String, default: '' },
     required: { type: Boolean, default: false },
     disabled: { type: Boolean, default: false },
@@ -44,12 +43,9 @@ const display = computed(() => {
     return `${startText} – ${endText}`;
 });
 
-const describedBy = computed(() => {
-    const ids = [];
-    if (props.hint) ids.push(`${props.id}-hint`);
-    if (props.error) ids.push(`${props.id}-error`);
-    return ids.length ? ids.join(' ') : undefined;
-});
+const describedBy = computed(() => (
+    props.error ? `${props.id}-error` : undefined
+));
 
 const monthLabel = computed(() =>
     view.value.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
@@ -342,7 +338,6 @@ onBeforeUnmount(() => {
             </button>
         </div>
 
-        <p v-if="hint" :id="`${id}-hint`" class="mt-1 text-[11px] text-muted">{{ hint }}</p>
         <p v-if="error" :id="`${id}-error`" class="mt-1 text-[11px] font-medium text-danger">{{ error }}</p>
 
         <Teleport to="body">

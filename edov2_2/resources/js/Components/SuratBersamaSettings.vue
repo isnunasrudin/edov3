@@ -68,7 +68,7 @@ function submit() {
                     <label for="format-surat-bersama" class="label">Format nomor</label>
                     <textarea id="format-surat-bersama" ref="input" v-model="template" rows="2" maxlength="160" class="input h-auto py-2 font-mono"
                         :aria-invalid="!!(error || masalah)" aria-describedby="petunjuk-format-bersama" @input="error = ''"></textarea>
-                    <p id="petunjuk-format-bersama" class="mt-1 text-xs" :class="error || masalah ? 'text-danger' : 'text-muted'">{{ error || masalah || 'Pilih komponen untuk menyisipkannya pada posisi kursor.' }}</p>
+                    <p v-if="error || masalah" id="petunjuk-format-bersama" class="mt-1 text-xs text-danger">{{ error || masalah }}</p>
                     <div class="mt-2 flex flex-wrap gap-1.5">
                         <button v-for="(label, key) in TOKEN_SURAT_BERSAMA" :key="key" type="button" class="chip font-mono" :title="label" @click="sisipkan(key)">{{ labelToken(key) }}</button>
                     </div>
@@ -77,20 +77,17 @@ function submit() {
             </div>
             <aside class="min-w-0 rounded-2xl border border-line bg-elevated/40 p-4">
                 <h3 class="text-sm font-bold">Pratinjau IPNU → IPPNU</h3>
-                <p class="mt-1 text-xs text-muted">Contoh: kepengurusan VII dan VIII, September 2026. Seri, reset, dan digit mengikuti aturan tiap penerbit.</p>
                 <dl v-if="contoh.length" class="mt-3 space-y-2">
                     <div v-for="row in contoh" :key="row.label" class="rounded-xl border border-line bg-surface p-3">
                         <dt class="text-xs text-muted">{{ row.label }}</dt>
                         <dd class="mt-1 break-all font-mono text-sm font-semibold text-brand">{{ row.nomor }}</dd>
                     </div>
                 </dl>
-                <p v-else class="mt-3 text-xs text-muted">Perbaiki format untuk melihat contoh.</p>
             </aside>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-            <p class="text-xs text-muted">Format disimpan untuk {{ jenis.kode }}. Arsip lama tidak berubah.</p>
             <button type="submit" class="btn-primary min-h-10">Simpan Format</button>
         </div>
     </form>
-    <p v-else class="p-5 text-sm text-muted">Tambahkan kode di Data Master → Jenis Surat dengan lingkup Bersama.</p>
+    <p v-else class="p-5 text-sm text-muted">Belum ada kode Bersama.</p>
 </template>

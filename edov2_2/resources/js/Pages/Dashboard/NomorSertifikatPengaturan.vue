@@ -51,7 +51,6 @@ function simpan(payload) {
     </PageHeader>
     <div class="card mt-6 overflow-hidden">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line bg-elevated/40 px-4 py-3 sm:px-5">
-            <p class="text-xs text-muted">Jika reset per periode, sistem memakai masa khidmat/bakti PC Trenggalek sesuai banom dan tanggal terbit.</p>
             <div class="w-full sm:w-40">
                 <label for="aturan-sertifikat-banom" class="label">Banom</label>
                 <select id="aturan-sertifikat-banom" :value="banom" class="select" @change="replaceQuery({ banom: $event.target.value === 'IPNU' ? null : $event.target.value })">

@@ -368,7 +368,6 @@ onBeforeUnmount(() => {
                     </button>
 
                     <div class="mt-2 flex items-center justify-between gap-2">
-                        <p class="text-[10px] text-muted">Pilih warna atau masukkan kode hex.</p>
                         <button type="button" class="chip !py-1 !text-[10px]" @click="closePanel()">Selesai</button>
                     </div>
                 </div>

@@ -94,7 +94,6 @@ function saveBands() {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h3 class="text-sm font-semibold">Komponen penilaian</h3>
-                    <p class="mt-1 text-xs text-muted">Total bobot harus 100%. Skema materi khusus (jika ada) tetap tersimpan.</p>
                 </div>
                 <button v-if="canManage" type="button" class="btn-add btn-sm min-h-10" @click="addComponent"><i class="ph-light ph-plus" aria-hidden="true"></i> Komponen</button>
             </div>
@@ -128,7 +127,6 @@ function saveBands() {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h3 class="text-sm font-semibold">Rentang predikat</h3>
-                    <p class="mt-1 text-xs text-muted">Berlaku untuk event baru; event lama memakai tombol Hitung Ulang.</p>
                 </div>
                 <button v-if="canManage" type="button" class="btn-add btn-sm min-h-10" @click="addBand"><i class="ph-light ph-plus" aria-hidden="true"></i> Rentang</button>
             </div>

@@ -82,7 +82,7 @@ function tambah() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Atur Rentang Predikat" subtitle="Berlaku untuk semua event dengan jenis pengkaderan ini. Simpan lalu pakai Hitung Ulang pada event." size="lg" @close="emit('close')">
+    <BaseModal :open="open" title="Atur Rentang Predikat" size="lg" @close="emit('close')">
         <div class="space-y-4 p-5">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
 

@@ -73,7 +73,6 @@ watch(() => props.term, (term) => {
             />
             <span>
                 <span class="block text-sm font-semibold">Saya adalah Anggota (Khusus PK &amp; PR)</span>
-                <span class="block text-xs text-muted">Tanpa jabatan pengurus. Checklist ini hanya tersedia untuk pimpinan PK atau PR.</span>
             </span>
         </label>
 

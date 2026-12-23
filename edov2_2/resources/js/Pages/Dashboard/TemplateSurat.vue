@@ -63,10 +63,6 @@ function simpan(payload) {
             </button>
         </template>
     </PageHeader>
-    <p class="mt-3 flex items-start gap-2 text-xs text-muted">
-        <i class="ph-light ph-info mt-0.5 shrink-0" aria-hidden="true"></i>
-        <span>Template Admin tersedia bagi semua pengguna. Template Saya hanya terlihat dan dapat dikelola oleh akun pembuatnya.</span>
-    </p>
     <div class="card mt-6 overflow-hidden">
         <DetailTabBar :tabs="tabs" :active="jenisAktif" label="Jenis template surat" @change="jenisAktif = $event" />
         <section v-show="jenisAktif === 'admin'" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" tabindex="0">

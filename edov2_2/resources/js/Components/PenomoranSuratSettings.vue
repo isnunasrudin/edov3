@@ -100,7 +100,6 @@ function submit() {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-bold">Struktur nomor {{ banom }}</h3>
-                        <p class="mt-1 text-xs text-muted">Atur urutan komponen dan pemisah, misalnya tanda garis miring.</p>
                     </div>
                     <button type="button" class="btn-ghost btn-sm" :disabled="!canManage" @click="form.template = formatAwal; error = ''">Kembalikan format awal</button>
                 </div>
@@ -108,12 +107,11 @@ function submit() {
                     <label for="template-nomor-surat" class="label">Format nomor {{ dokumen }}</label>
                     <textarea id="template-nomor-surat" ref="input" v-model="form.template" rows="2" maxlength="160" required :disabled="!canManage" class="input h-auto py-2 font-mono"
                         :aria-invalid="!!masalahFormat" aria-describedby="petunjuk-template"></textarea>
-                    <p id="petunjuk-template" class="mt-1 text-xs" :class="masalahFormat ? 'text-danger' : 'text-muted'">{{ masalahFormat || 'Pilih komponen untuk menyisipkannya di posisi kursor.' }}</p>
+                    <p v-if="masalahFormat" id="petunjuk-template" class="mt-1 text-xs text-danger">{{ masalahFormat }}</p>
                     <div class="mt-2 flex flex-wrap gap-1.5" aria-label="Komponen format nomor">
                         <button v-for="(label, key) in tokenTersedia" :key="key" type="button" :disabled="!canManage" class="chip font-mono" :title="label"
                             :aria-label="`Sisipkan ${token(key)}: ${label}`" @click="sisipkan(key)">{{ token(key) }}</button>
                     </div>
-                    <p v-if="form.template.includes('{periode}')" class="mt-2 text-xs text-muted"><code>{periode}</code> memakai urutan kepengurusan {{ sertifikat ? `PC ${banom} Trenggalek` : 'penerbit' }} dari Detail Pimpinan → Periode. Contoh: ke-20 ditulis <code>XX</code>.</p>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div v-if="sertifikat">
@@ -145,20 +143,15 @@ function submit() {
             </div>
             <aside class="min-w-0 rounded-2xl border border-line bg-elevated/40 p-4" aria-label="Pratinjau penomoran">
                 <h3 class="text-sm font-bold">{{ sertifikat ? 'Pratinjau nomor peserta' : 'Pratinjau urutan A, B, lalu SK' }}</h3>
-                <p class="mt-1 text-xs text-muted">Contoh untuk satu penerbit, kepengurusan ke-20, tanggal 14 Agustus 2026, tanpa riwayat nomor.</p>
                 <dl v-if="preview.length" class="mt-3 space-y-2">
                     <div v-for="row in preview" :key="row.label" class="rounded-xl border border-line bg-surface p-3">
                         <dt class="text-xs font-semibold text-muted">{{ row.label }}</dt>
                         <dd class="mt-1 break-all font-mono text-sm font-semibold text-brand">{{ row.nomor }}</dd>
                     </div>
                 </dl>
-                <p v-else class="mt-3 text-xs text-muted">Perbaiki format untuk melihat contoh nomor.</p>
-                <p v-if="sertifikat" class="mt-3 text-xs leading-relaxed text-muted">Nomor berlanjut antar kegiatan dan penyelenggara yang jenisnya sama. MAKESTA dan LAKMUD punya seri masing-masing, begitu pula IPNU dan IPPNU. Reset mengikuti tanggal terbit.</p>
-                <p v-else class="mt-3 text-xs leading-relaxed text-muted">Cakupan reset ditentukan dari tanggal surat. Hitungan memakai nomor otomatis yang sudah tercatat, bukan nomor manual atau arsip contoh. Untuk Surat Bersama, alokasi penerbit ini mengikuti aturan seri dan reset di sini.</p>
             </aside>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-            <p class="text-xs text-muted">Perubahan berlaku untuk nomor berikutnya. Nomor yang sudah tercatat tidak ditulis ulang.</p>
             <button type="submit" class="btn-primary min-h-10" :disabled="!canManage"><i class="ph-light ph-check" aria-hidden="true"></i> Simpan Aturan</button>
         </div>
     </form>

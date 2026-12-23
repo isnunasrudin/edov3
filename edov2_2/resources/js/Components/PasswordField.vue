@@ -7,7 +7,6 @@ const props = defineProps({
     id: { type: String, required: true },
     label: { type: String, required: true },
     error: { type: String, default: '' },
-    hint: { type: String, default: '' },
     autocomplete: { type: String, default: 'current-password' },
     placeholder: { type: String, default: '' },
 });
@@ -17,12 +16,9 @@ const caps = ref(false);
 
 const type = computed(() => (show.value ? 'text' : 'password'));
 
-const describedBy = computed(() => {
-    const ids = [];
-    if (props.hint) ids.push(`${props.id}-hint`);
-    if (props.error) ids.push(`${props.id}-error`);
-    return ids.length ? ids.join(' ') : undefined;
-});
+const describedBy = computed(() => (
+    props.error ? `${props.id}-error` : undefined
+));
 
 function checkCaps(event) {
     caps.value = event.getModifierState?.('CapsLock') ?? false;
@@ -75,7 +71,6 @@ function checkCaps(event) {
         <p v-if="caps" class="mt-1 text-[11px] font-medium text-accent" aria-live="polite">
             Caps Lock aktif
         </p>
-        <p v-if="hint" :id="`${id}-hint`" class="mt-1 text-[11px] text-muted">{{ hint }}</p>
         <p v-if="error" :id="`${id}-error`" class="mt-1 text-[11px] font-medium text-danger">
             {{ error }}
         </p>

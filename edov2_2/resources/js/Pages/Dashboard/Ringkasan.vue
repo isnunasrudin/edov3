@@ -64,15 +64,14 @@ function exportOverview() {
     </div>
 
     <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard v-for="kpi in kpis" :key="kpi.label" :label="kpi.label" :value="formatNumber(kpi.value)" :hint="kpi.hint" :icon="kpi.icon" :tone="kpi.tone" />
+        <StatCard v-for="kpi in kpis" :key="kpi.label" :label="kpi.label" :value="formatNumber(kpi.value)" :icon="kpi.icon" :tone="kpi.tone" />
     </div>
 
     <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <BarChart :data="distribution" :total="totalMembers" title="Distribusi Anggota per Kecamatan" subtitle="Kecamatan dengan anggota terbanyak" />
+        <BarChart :data="distribution" :total="totalMembers" title="Distribusi Anggota per Kecamatan" />
 
         <article class="card card-lift p-5">
             <h3 class="text-sm font-bold">Pengkaderan Anggota</h3>
-            <p class="mt-1 text-xs text-muted">Anggota dengan pendaftaran disetujui</p>
             <dl class="mt-4 divide-y divide-line">
                 <div v-for="row in pengkaderan" :key="row.label" class="flex items-center justify-between gap-2 py-2.5 text-xs">
                     <dt class="font-medium">{{ row.label }}</dt>
@@ -86,7 +85,7 @@ function exportOverview() {
     <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <article class="card overflow-hidden lg:col-span-2">
             <div class="flex items-center justify-between border-b border-line px-5 py-4">
-                <div><h3 class="text-sm font-bold">Surat Terbaru</h3><p class="text-xs text-muted">5 aktivitas terakhir</p></div>
+                <h3 class="text-sm font-bold">Surat Terbaru</h3>
                 <div class="flex flex-wrap justify-end gap-3">
                     <Link href="/sh3d0w/persuratan?jenis=masuk" class="text-xs font-bold text-brand hover:underline">Surat Masuk</Link>
                     <Link href="/sh3d0w/persuratan?jenis=keluar" class="text-xs font-bold text-brand hover:underline">Surat Keluar</Link>
@@ -132,5 +131,4 @@ function exportOverview() {
         </article>
     </div>
 
-    <p class="mt-6 text-center text-[11px] text-muted">Data dashboard dihitung dari arsip surat, anggota, dan kegiatan di database.</p>
 </template>

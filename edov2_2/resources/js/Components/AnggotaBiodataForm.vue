@@ -142,7 +142,6 @@ function removePhoto() {
                     </span>
                     <div>
                         <h3 class="text-sm font-bold">Identitas</h3>
-                        <p class="text-[11px] text-muted">Data pribadi anggota, terpisah dari keanggotaan pimpinan.</p>
                     </div>
                 </div>
 
@@ -163,7 +162,7 @@ function removePhoto() {
                     <p v-if="errors.nama" :id="fieldId('nama-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.nama }}</p>
                 </div>
 
-                <fieldset :disabled="!!genderLock" :aria-describedby="fieldId('gender-hint')">
+                <fieldset :disabled="!!genderLock">
                     <legend class="label">Jenis kelamin <span v-if="!genderLock" class="text-danger">*</span></legend>
                     <div class="grid grid-cols-2 gap-2">
                         <label v-for="option in GENDER_OPTIONS" :key="option.value" class="relative">
@@ -188,9 +187,6 @@ function removePhoto() {
                         </label>
                     </div>
                     <p v-if="errors.gender" :id="fieldId('gender-error')" class="mt-1 text-[11px] font-medium text-danger">{{ errors.gender }}</p>
-                    <p :id="fieldId('gender-hint')" class="mt-2 text-[11px] text-muted">
-                        {{ genderLock ? `Tidak dapat diubah dari biodata karena sudah ada ${genderLock}.` : 'Banom mengikuti jenis kelamin; keanggotaan diatur terpisah.' }}
-                    </p>
                 </fieldset>
 
                 <div class="flex min-h-6 items-center gap-2 text-xs text-muted" aria-live="polite">
@@ -281,7 +277,6 @@ function removePhoto() {
                     </span>
                     <div>
                         <h3 class="text-sm font-bold">Domisili &amp; foto</h3>
-                        <p class="text-[11px] text-muted">Mengisi domisili tidak mengubah keanggotaan pimpinan.</p>
                     </div>
                 </div>
 
@@ -301,9 +296,6 @@ function removePhoto() {
                         @update:model-value="selectAddress"
                     />
                 </div>
-                <p v-if="legacyAddress" class="rounded-xl bg-elevated px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    Domisili contoh ini baru tercatat sampai kecamatan. Pilih desa/kelurahan jika sudah diketahui.
-                </p>
 
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div v-for="key in ['rt', 'rw']" :key="key">
@@ -342,7 +334,6 @@ function removePhoto() {
                                 <button v-if="imageMime(form.picture)" type="button" class="btn-ghost btn-sm min-h-11" @click="editPhoto(form.picture)">Edit foto</button>
                                 <button v-if="form.picture" type="button" class="btn-ghost btn-sm min-h-11" @click="removePhoto">Hapus</button>
                             </div>
-                            <p class="mt-1 text-[11px] text-muted">JPG/PNG/WebP · berkas awal maks. 10 MB. Potongan persegi dipakai saat biodata disimpan.</p>
                             <input ref="fileInput" type="file" :accept="IMAGE_TYPES.join(',')" hidden @change="onPhoto" />
                             <ImageCropDialog ref="photoEditor" title="Atur Foto Profil" :aspect-ratio="1" :max-dimension="512" data-url />
                         </div>
@@ -352,11 +343,6 @@ function removePhoto() {
         </div>
 
         <div class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:justify-between">
-            <p v-if="editing" class="flex items-center gap-2 text-[11px] text-muted">
-                <span :class="['h-1.5 w-1.5 rounded-full', dirty ? 'bg-accent' : 'bg-success']" aria-hidden="true"></span>
-                {{ dirty ? 'Ada perubahan yang belum disimpan.' : 'Tidak ada perubahan.' }}
-            </p>
-            <p v-else class="text-[11px] text-muted">Nomor anggota dan keanggotaan tidak dibuat dari form ini.</p>
             <div class="flex items-center justify-end gap-2">
                 <button type="button" class="btn-secondary min-h-11" :disabled="editing && !dirty" @click="cancel">{{ editing ? 'Batalkan' : 'Batal' }}</button>
                 <button type="submit" :class="[editing ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="editing && !dirty">

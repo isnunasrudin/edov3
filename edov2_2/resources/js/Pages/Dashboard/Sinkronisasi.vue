@@ -46,7 +46,6 @@ function visit(page = 1) {
                 </div>
                 <StatusBadge :status="provider.active ? 'Aktif' : 'Non-aktif'" />
             </div>
-            <p class="mt-3 text-xs text-muted">{{ configured ? 'Siap melakukan sinkronisasi.' : 'Eksekusi belum tersedia sampai kredensial API dikonfigurasi.' }}</p>
         </article>
         <EmptyState v-if="!providers.length" icon="ph-cloud-check" title="Belum ada provider" description="Tambahkan provider sinkronisasi terlebih dahulu." />
     </div>
@@ -54,7 +53,6 @@ function visit(page = 1) {
     <div class="card mt-4 overflow-hidden">
         <div class="border-b border-line px-4 py-3 sm:px-5">
             <h2 class="text-sm font-bold">Riwayat Sinkronisasi</h2>
-            <p class="mt-0.5 text-xs text-muted">Batch yang dijalankan beserta jumlah item.</p>
         </div>
         <div v-if="batches.data.length" class="overflow-x-auto">
             <table class="tbl min-w-[620px]">
@@ -81,5 +79,4 @@ function visit(page = 1) {
         </div>
     </div>
 
-    <p class="mt-4 text-[11px] text-muted"><i class="ph-light ph-info mr-1" aria-hidden="true"></i> Skema sinkronisasi sudah tersedia; eksekusi menunggu kredensial API SISTA/Sirekan.</p>
 </template>

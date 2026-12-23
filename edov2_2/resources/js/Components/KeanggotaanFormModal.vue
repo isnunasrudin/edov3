@@ -112,7 +112,6 @@ function submit() {
     <BaseModal
         :open="open"
         :title="mandiri ? 'Ajukan Keanggotaan' : item ? 'Ubah Jabatan' : 'Tambah Keanggotaan'"
-        :subtitle="mandiri ? 'Ajukan keanggotaan untuk akun sendiri. Persetujuan tetap dilakukan oleh pengurus.' : item ? 'Untuk pindah periode, gunakan aksi pada detail pimpinan.' : 'Tautkan satu anggota ke pimpinan dan masa khidmat/bakti tertentu.'"
         @close="$emit('close')"
     >
         <form class="space-y-4 p-5" novalidate @submit.prevent="submit">
@@ -144,7 +143,7 @@ function submit() {
 
             <label v-if="allowAnggota" class="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-elevated/40 p-3">
                 <input type="checkbox" :checked="form.isAnggota" class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand" @change="setAnggota($event.target.checked)" />
-                <span><span class="block text-sm font-semibold">Sebagai anggota</span><span class="block text-xs text-muted">Khusus PR dan PK, tanpa jabatan pengurus.</span></span>
+                <span class="text-sm font-semibold">Sebagai anggota</span>
             </label>
             <SearchSelect id="keanggotaan-jabatan" v-model="form.roleId" :label="form.isAnggota ? 'Jenis anggota' : 'Jabatan pengurus'" :options="roleOptions" :error="errors.roleId" :disabled="!form.pimpinanId" required placeholder="Pilih jabatan" search-placeholder="Cari nama atau kode jabatan…" />
 

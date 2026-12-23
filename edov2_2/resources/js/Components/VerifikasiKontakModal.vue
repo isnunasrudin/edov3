@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
 
 <template>
     <BaseModal :open="!!tiket" :title="`Verifikasi ${kanal?.label ?? 'kontak'}`" size="lg"
-        :subtitle="viaEmail ? 'Masukkan kode OTP dari email demo.' : 'Kirim pesan. Nomor akan diambil dari pengirimnya.'" @close="$emit('close')">
+        @close="$emit('close')">
         <div v-if="tiket" class="space-y-4 p-5">
             <div class="flex items-start gap-2 rounded-xl bg-brand-soft p-3 text-xs text-brand">
                 <i class="ph-light ph-info mt-0.5 text-base" aria-hidden="true"></i>

@@ -134,10 +134,7 @@ function submit() {
                             <span class="grid h-9 w-9 place-items-center rounded-2xl bg-brand-soft text-brand">
                                 <i class="ph-light ph-key text-base" aria-hidden="true"></i>
                             </span>
-                            <div>
-                                <p class="text-sm font-bold">Tetapkan kata sandi</p>
-                                <p class="text-[11px] text-muted">Minimal 8 karakter.</p>
-                            </div>
+                            <p class="text-sm font-bold">Tetapkan kata sandi</p>
                         </div>
 
                         <form class="space-y-4" novalidate @submit.prevent="submit">
@@ -182,10 +179,7 @@ function submit() {
                             <span class="grid h-9 w-9 place-items-center rounded-2xl bg-brand-soft text-brand">
                                 <i class="ph-light ph-lock-key text-base" aria-hidden="true"></i>
                             </span>
-                            <div>
-                                <p class="text-sm font-bold">Reset kata sandi</p>
-                                <p class="text-[11px] text-muted">Kami akan mengirim tautan pemulihan.</p>
-                            </div>
+                            <p class="text-sm font-bold">Reset kata sandi</p>
                         </div>
 
                         <form class="space-y-4" novalidate @submit.prevent="submit">
@@ -249,10 +243,6 @@ function submit() {
                         </Link>
                     </p>
 
-                    <p class="mt-4 flex items-start gap-2 rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
-                        <i class="ph-light ph-info mt-0.5 text-base" aria-hidden="true"></i>
-                        Reset lewat WhatsApp belum tersedia. Gunakan email terdaftar.
-                    </p>
                 </div>
 
                 <p class="mt-6 text-center text-[10px] leading-relaxed text-white/60">

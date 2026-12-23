@@ -36,14 +36,13 @@ function submit() {
     <BaseModal
         :open="open"
         title="Pindah Periode"
-        subtitle="Pindahkan keanggotaan dalam pimpinan yang sama."
         size="md"
         @close="$emit('close')"
     >
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <div class="rounded-xl bg-elevated px-4 py-3 text-xs text-muted">
                 <p><span class="font-semibold text-ink">Periode asal:</span> {{ sourceLabel }}</p>
-                <p class="mt-1">{{ count }} keanggotaan akan dipindahkan. Status tidak diubah.</p>
+                <p class="mt-1">{{ count }} keanggotaan akan dipindahkan.</p>
             </div>
 
             <SearchSelect

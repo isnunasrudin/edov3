@@ -131,7 +131,6 @@ function confirmDelete() {
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold">Administrasi Kegiatan</h2>
-                <p class="mt-1 text-xs text-muted">Checklist mengikuti jenis kegiatan. Unggah berkas untuk item checklist atau tambahkan berkas lain.</p>
             </div>
             <span class="badge bg-brand-soft text-brand">{{ attachments.length }} berkas tersimpan</span>
         </div>
@@ -151,12 +150,10 @@ function confirmDelete() {
                 <div :class="requiresSession ? 'sm:col-span-2' : ''">
                     <label for="berkas-file" class="label">Berkas <span class="text-danger">*</span></label>
                     <input id="berkas-file" ref="fileInput" type="file" class="input min-h-11 py-2 text-xs" :accept="uploadType === 'photo' ? 'image/jpeg,image/png,image/webp' : 'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp'" @change="onFile" />
-                    <p class="mt-1 text-[11px] text-muted">{{ uploadType === 'photo' ? 'JPG, PNG, atau WebP · maks. 10 MB.' : 'PDF, DOC, DOCX, JPG, PNG, atau WebP · maks. 20 MB.' }}</p>
                 </div>
             </div>
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                <p class="max-w-sm text-[11px] text-muted">Unggahan baru menggantikan berkas dengan jenis dan nama sesi yang sama.</p>
                 <button type="submit" class="btn-primary min-h-11" :disabled="submitting">
                     <i class="ph-light ph-upload-simple" aria-hidden="true"></i>
                     Simpan Berkas

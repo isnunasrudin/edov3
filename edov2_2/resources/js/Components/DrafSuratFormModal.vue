@@ -67,7 +67,7 @@ function submit() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Tulis Surat Baru" subtitle="Draf disimpan di server dan bisa diterbitkan" @close="$emit('close')">
+    <BaseModal :open="open" title="Tulis Surat Baru" @close="$emit('close')">
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <p v-if="!units.length" class="rounded-xl bg-accent-soft p-3 text-xs text-accent">

@@ -49,7 +49,7 @@ function submit() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Materi Tambahan" subtitle="Materi tambahan dipilih manual untuk event ini, di luar materi wajib jenis pengkaderan." size="lg" @close="emit('close')">
+    <BaseModal :open="open" title="Materi Tambahan" size="lg" @close="emit('close')">
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
 
@@ -80,8 +80,6 @@ function submit() {
                     <p v-else class="mt-2 text-xs text-muted">Belum ada materi tambahan pada event ini.</p>
                 </section>
             </div>
-
-            <p class="text-[11px] text-muted">Materi wajib dikelola dari jenis pengkaderan dan tidak dapat dilepas di sini. Materi tambahan yang sudah memiliki nilai tidak dapat dilepas.</p>
 
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary min-h-11" @click="emit('close')">Batal</button>

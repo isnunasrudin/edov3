@@ -91,7 +91,6 @@ function tandaiTerverifikasi(jenis, hasil) {
             <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><i class="ph-light ph-address-book text-lg" aria-hidden="true"></i></span>
             <div>
                 <h3 :id="`${prefix}-judul`" class="text-sm font-bold">Kontak &amp; Verifikasi</h3>
-                <p class="mt-0.5 text-xs text-muted">{{ bolehUbah ? 'Email dan WhatsApp opsional. Nomor WhatsApp diambil dari pesan yang Anda kirim saat verifikasi.' : 'Kontak disamarkan. Anggota dapat memperbarui dan memverifikasinya dari Profil Saya.' }}</p>
             </div>
         </div>
         <form class="space-y-4" novalidate @submit.prevent="simpan">
@@ -127,7 +126,6 @@ function tandaiTerverifikasi(jenis, hasil) {
                 </div>
             </div>
             <div v-if="bolehUbah" class="flex flex-wrap items-center justify-between gap-3">
-                <p class="text-xs text-muted">Email yang diubah perlu diverifikasi ulang.</p>
                 <div class="flex flex-wrap gap-2">
                     <button v-if="dirty" type="button" class="btn-ghost btn-sm min-h-11" @click="muat">Batalkan</button>
                     <button type="submit" class="btn-primary btn-sm min-h-11" :disabled="!dirty"><i class="ph-light ph-floppy-disk" aria-hidden="true"></i> Simpan Email</button>

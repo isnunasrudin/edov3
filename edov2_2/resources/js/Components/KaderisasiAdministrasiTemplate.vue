@@ -70,7 +70,6 @@ function simpan() {
             <button v-if="canManage" type="button" class="btn-add btn-sm min-h-10" @click="addRow"><i class="ph-light ph-plus" aria-hidden="true"></i> Item</button>
         </div>
 
-        <p class="text-xs text-muted">Checklist ini menyalin item ke event baru; event lama tetap memakai item saat dibuat. Kunci sesi diturunkan dari nama item.</p>
         <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
 
         <div v-if="rows.length" class="space-y-2">

@@ -142,7 +142,6 @@ function batalkanPengajuanKta() {
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
                     <div>
                         <h2 class="text-sm font-bold">Riwayat pengkaderan</h2>
-                        <p class="mt-0.5 text-xs text-muted">Kegiatan pengkaderan dan sertifikat dari database.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="badge bg-elevated text-muted">{{ profile.trainings.length }} kegiatan</span>
@@ -195,12 +194,10 @@ function batalkanPengajuanKta() {
     </div>
 
     <ConfirmModal v-if="bagian === 'pengkaderan'" :open="!!enrollmentToDelete" title="Hapus kegiatan pengkaderan?"
-        subtitle="Kegiatan akan dihapus dari riwayat pengkaderan Anda."
         :message="`Hapus ${enrollmentToDelete?.event_name ?? enrollmentToDelete?.event ?? 'kegiatan ini'} dari riwayat?`"
         confirm-label="Hapus" @close="enrollmentToDelete = null" @confirm="deleteEnrollment" />
     <TrainingEventPickerModal v-if="bagian === 'pengkaderan'" :open="trainingModalOpen" :units="units" @close="trainingModalOpen = false" @added="trainingAdded" />
     <ConfirmModal v-if="bagian === 'kta'" :open="!!ktaWithdrawal" title="Batalkan pengajuan KTA?"
-        subtitle="Pengajuan akan ditarik dari antrean pengurus."
         message="Batalkan pengajuan KTA ini?"
         confirm-label="Batalkan Pengajuan" @close="ktaWithdrawal = null" @confirm="batalkanPengajuanKta" />
 </template>

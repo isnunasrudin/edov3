@@ -84,7 +84,6 @@ function batal() {
                     {{ item.label }}
                 </button>
             </div>
-            <p class="text-[11px] text-muted">Perubahan langsung disimpan ke profil server.</p>
         </div>
 
         <PendidikanEditor v-if="tab === 'pendidikan'" :profile="profile" />

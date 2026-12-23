@@ -129,9 +129,6 @@ function confirmDelete() {
                 <i class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted" aria-hidden="true"></i>
                 <input id="alamat-search" v-model="query" type="search" class="input h-11 pl-9" placeholder="Cari nama atau kode wilayah…" autocomplete="off" maxlength="120" />
             </div>
-            <p class="text-[11px] text-muted sm:ml-auto">
-                Buka cabang untuk memuat turunannya. Gunakan tombol <b>+</b> untuk menambah wilayah.
-            </p>
             <button v-if="query" class="btn-ghost btn-sm min-h-11" @click="query = ''">
                 <i class="ph-light ph-x text-base" aria-hidden="true"></i>
                 Bersihkan
@@ -148,7 +145,6 @@ function confirmDelete() {
                 <button type="button" class="btn-secondary min-h-11" @click="retry">Coba Lagi</button>
             </div>
             <template v-else>
-                <p v-if="truncated" role="status" class="border-b border-line bg-elevated px-4 py-3 text-xs text-muted">Hasil dibatasi. Persempit pencarian untuk menemukan wilayah lain.</p>
                 <div v-if="tree.length" class="space-y-2 p-3 sm:p-4">
                     <AlamatTreeNode
                         v-for="node in tree"
@@ -171,10 +167,6 @@ function confirmDelete() {
         </div>
     </div>
 
-    <p class="mt-4 text-[11px] text-muted">
-        <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Tambah, ubah, dan hapus tersimpan di database dan langsung dipakai pada form anggota serta pimpinan.
-    </p>
 
     <AlamatFormModal
         :open="formOpen"

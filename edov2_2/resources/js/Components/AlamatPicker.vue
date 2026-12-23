@@ -134,7 +134,6 @@ watch(selected, (node) => {
         <div class="border-b border-line/60 px-3 py-2">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Dipilih</p>
             <p class="mt-0.5 truncate text-xs font-semibold" :class="selected ? 'text-ink' : 'text-muted'">{{ selectedPath || 'Belum dipilih' }}</p>
-            <p class="mt-1 text-[10px] text-muted">Hanya desa/kelurahan yang dapat dipilih.</p>
         </div>
 
         <div class="max-h-64 overflow-y-auto p-2">

@@ -244,7 +244,6 @@ function removeAdditionalMaterial() {
                 Kembali
             </Link>
             <h1 class="text-sm font-semibold md:hidden">Detail Kaderisasi</h1>
-            <span class="hidden truncate text-xs text-muted md:inline">Detail event pengkaderan</span>
         </div>
 
         <div class="card mt-4 overflow-hidden">
@@ -305,7 +304,6 @@ function removeAdditionalMaterial() {
                     <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold">Kegiatan &amp; Pendaftaran</h2>
-                            <p class="mt-1 text-xs text-muted">{{ eventEditing ? 'Perbarui event, pelaksana, dan pengaturan pendaftaran.' : 'Ringkasan informasi kegiatan dan pendaftaran event.' }}</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button v-if="canManage && !eventEditing" type="button" class="btn-secondary min-h-11" @click="eventEditing = true">
@@ -366,7 +364,6 @@ function removeAdditionalMaterial() {
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold">Materi Kegiatan</h2>
-                            <p class="mt-1 text-xs text-muted">Materi wajib mengikuti jenis pengkaderan; materi tambahan ditambahkan manual untuk event ini.</p>
                         </div>
                         <button v-if="canManage" type="button" class="btn-add min-h-11" @click="materiOpen = true">
                             <i class="ph-light ph-plus" aria-hidden="true"></i>
@@ -407,7 +404,7 @@ function removeAdditionalMaterial() {
                                 </button>
                             </li>
                         </ol>
-                        <p v-else class="rounded-xl border border-dashed border-line px-4 py-4 text-xs text-muted">Belum ada materi tambahan pada event ini. Tambahkan manual jika diperlukan.</p>
+                        <p v-else class="rounded-xl border border-dashed border-line px-4 py-4 text-xs text-muted">Belum ada materi tambahan pada event ini.</p>
                     </section>
                 </div>
 
@@ -415,7 +412,6 @@ function removeAdditionalMaterial() {
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <h2 class="text-sm font-bold">Penilaian Peserta</h2>
-                            <p v-if="assignments.length" class="mt-1 text-xs text-muted">Nilai akhir adalah rata-rata materi setelah seluruh materi memiliki nilai.</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button v-if="canManage" type="button" class="btn-secondary min-h-11" @click="predikatOpen = true">Atur Predikat</button>
@@ -474,7 +470,7 @@ function removeAdditionalMaterial() {
         <KaderisasiMateriModal :open="materiOpen" :event-id="id" :options="additionalMaterialOptions" :assigned="additionalAssignedIds" @close="materiOpen = false" />
         <KaderisasiPredikatModal :open="predikatOpen" :event-id="id" :bands="event.band_settings ?? []" @close="predikatOpen = false" />
 
-        <BaseModal :open="!!nilaiEditing" :title="`Nilai ${nilaiEditing?.name ?? 'Peserta'}`" subtitle="Isi semua komponen setiap materi, atau kosongkan semuanya untuk menghapus nilai materi itu." @close="nilaiEditing = null">
+        <BaseModal :open="!!nilaiEditing" :title="`Nilai ${nilaiEditing?.name ?? 'Peserta'}`" @close="nilaiEditing = null">
             <form class="space-y-4 p-5" @submit.prevent="saveNilai">
                 <p v-if="nilaiError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ nilaiError }}</p>
                 <fieldset v-for="assignment in assignments" :key="assignment.id" class="min-w-0 space-y-3 rounded-xl border border-line bg-elevated/40 p-3">

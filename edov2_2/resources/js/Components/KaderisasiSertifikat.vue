@@ -125,7 +125,6 @@ function confirmVoid() {
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold">Nomor Sertifikat</h2>
-                <p class="mt-1 text-xs text-muted">Satu nomor aktif per peserta disetujui. Nomor dibatalkan tetap tersimpan dan nomor baru melanjutkan seri.</p>
             </div>
             <span class="badge bg-brand-soft text-brand">{{ withNumbers }} / {{ accepted.length }} bernomor</span>
         </div>
@@ -182,7 +181,7 @@ function confirmVoid() {
         </div>
         <EmptyState v-else icon="ph-certificate" title="Belum ada peserta disetujui" description="Setujui pendaftaran peserta sebelum menerbitkan nomor sertifikat." />
 
-        <BaseModal :open="!!editing" title="Terbitkan Nomor Sertifikat" subtitle="Nomor mengikuti pengaturan banom dan seri jenis pengkaderan." @close="editing = null">
+        <BaseModal :open="!!editing" title="Terbitkan Nomor Sertifikat" @close="editing = null">
             <form class="space-y-4 p-5" @submit.prevent="submit">
                 <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
                 <div class="rounded-xl border border-line bg-elevated/50 p-3">
@@ -201,7 +200,6 @@ function confirmVoid() {
                         <input id="sertifikat-date" v-model="form.issue_date" type="date" class="input min-h-11" required />
                     </div>
                 </div>
-                <p class="text-[11px] text-muted">Seri berjalan per jenis pengkaderan; nomor yang dibatalkan tidak dipakai ulang.</p>
                 <div class="flex justify-end gap-2 border-t border-line pt-4">
                     <button type="button" class="btn-secondary min-h-11" @click="editing = null">Batal</button>
                     <button type="submit" class="btn-primary min-h-11">Terbitkan</button>
@@ -209,7 +207,7 @@ function confirmVoid() {
             </form>
         </BaseModal>
 
-        <BaseModal :open="!!fileEditing" :title="`Berkas Sertifikat ${fileEditing?.member_name ?? 'Peserta'}`" subtitle="PDF, JPG, PNG, atau WebP · maks. 10 MB." @close="fileEditing = null">
+        <BaseModal :open="!!fileEditing" :title="`Berkas Sertifikat ${fileEditing?.member_name ?? 'Peserta'}`" @close="fileEditing = null">
             <form class="space-y-4 p-5" @submit.prevent="submitFile">
                 <p v-if="fileError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ fileError }}</p>
                 <div>

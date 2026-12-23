@@ -119,7 +119,6 @@ function submit() {
     <BaseModal
         :open="open"
         :title="item ? 'Ubah Alamat' : `Tambah ${levelLabel}`"
-        subtitle="Struktur wilayah mengikuti hierarki provinsi → kabupaten/kota → kecamatan → desa/kelurahan."
         @close="$emit('close')"
     >
         <form class="space-y-4 p-5" @submit.prevent="submit">
@@ -157,14 +156,8 @@ function submit() {
                     placeholder="Contoh: 3503"
                     required
                 />
-                <p class="mt-1 text-[11px] text-muted">Kode mengikuti referensi wilayah; wajib unik.</p>
                 <p v-if="errors.kode" class="mt-1 text-[11px] font-medium text-danger">{{ errors.kode }}</p>
             </div>
-
-            <p class="rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
-                <i class="ph-light ph-tree-structure mr-1" aria-hidden="true"></i>
-                Alamat bertingkat. Tambah turunan dari tombol <b>+</b> pada baris pohon, bukan dari form ini.
-            </p>
 
             <div class="flex items-center justify-end gap-2 pt-1">
                 <button type="button" class="btn-secondary" @click="$emit('close')">Batal</button>

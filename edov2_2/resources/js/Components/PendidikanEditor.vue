@@ -67,7 +67,6 @@ function hapus(row) {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
             <div>
                 <h2 class="text-sm font-bold">Riwayat pendidikan</h2>
-                <p class="mt-0.5 text-xs text-muted">Catat jenjang, institusi, dan tahun pendidikan Anda.</p>
             </div>
             <button type="button" class="btn-add min-h-10" @click="bukaForm()">
                 <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Pendidikan
@@ -95,7 +94,7 @@ function hapus(row) {
         </div>
         <EmptyState v-else class="py-10" icon="ph-graduation-cap" title="Belum ada riwayat pendidikan" description="Tambahkan riwayat pendidikan pertama Anda." />
 
-        <BaseModal :open="formOpen" :title="editing ? 'Ubah Pendidikan' : 'Tambah Pendidikan'" subtitle="Catat jenjang, institusi, dan tahun pendidikan Anda." @close="tutupForm">
+        <BaseModal :open="formOpen" :title="editing ? 'Ubah Pendidikan' : 'Tambah Pendidikan'" @close="tutupForm">
             <PendidikanFormFields :row="editing" :error="error" @submit="simpan" @cancel="tutupForm" />
         </BaseModal>
     </div>

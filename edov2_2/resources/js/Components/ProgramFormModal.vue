@@ -14,7 +14,6 @@ const emit = defineEmits(['close', 'submit']);
     <BaseModal
         :open="open"
         title="Buat Event Pengkaderan"
-        subtitle="Isi data event, penyelenggara, dan pendaftaran peserta."
         size="xl"
         @close="emit('close')"
     >

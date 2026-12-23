@@ -61,13 +61,11 @@ function simpan() {
     <div class="space-y-4">
         <div>
             <h2 class="text-sm font-bold">Pengaturan Event</h2>
-            <p class="mt-1 text-xs text-muted">Tim hanya berlaku untuk event ini. Penugasan tidak memberikan hak akses.</p>
         </div>
 
         <form class="space-y-4 rounded-xl border border-line bg-elevated/40 p-4 sm:p-5" @submit.prevent="simpan">
             <div>
                 <h3 class="text-sm font-semibold">Tim Pengkaderan</h3>
-                <p class="mt-1 text-xs text-muted">Pilih beberapa instruktur/pelatih dan paling banyak satu penanggung jawab.</p>
             </div>
             <p v-if="error" role="alert" class="rounded-lg bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <div class="grid gap-4 sm:grid-cols-2">

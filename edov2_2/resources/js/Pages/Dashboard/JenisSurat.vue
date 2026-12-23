@@ -25,7 +25,6 @@ const banom = computed(() => Object.hasOwn(LINGKUP_KODE, query.value.get('banom'
 
     <div class="card mt-6 overflow-hidden">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line bg-elevated/40 px-4 py-3 sm:px-5">
-            <p class="text-xs text-muted">Katalog ini dipakai pada form Surat Masuk dan Surat Keluar. Perubahan tersimpan di server; kode yang sudah dipakai tidak dapat dihapus.</p>
             <div class="w-full sm:w-52">
                 <label for="jenis-surat-banom" class="label">Lingkup kode</label>
                 <select id="jenis-surat-banom" :value="banom" class="select" @change="replaceQuery({ banom: $event.target.value === 'IPNU' ? null : $event.target.value })">

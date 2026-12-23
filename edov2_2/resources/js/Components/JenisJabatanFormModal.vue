@@ -129,7 +129,6 @@ function submit() {
     <BaseModal
         :open="open"
         :title="item ? 'Ubah Jenis Jabatan' : 'Tambah Jenis Jabatan'"
-        subtitle="Referensi jenis jabatan dan aturan penggunaannya."
         @close="$emit('close')"
     >
         <form class="space-y-4 p-5" @submit.prevent="submit">
@@ -140,7 +139,6 @@ function submit() {
                     Jenis jabatan default <b>Anggota</b> wajib ada, tidak dapat dihapus, dan hanya dapat dipakai oleh PR/PK.
                 </p>
             </div>
-            <p v-else-if="isUsed" class="rounded-xl bg-elevated p-3 text-xs text-muted">Jabatan sudah dirujuk keanggotaan. Banom, kode, tipe, dan batas tingkat dikunci; nama tampilan masih bisa diubah.</p>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -209,9 +207,6 @@ function submit() {
                 />
                 <span>
                     <span class="block text-sm font-semibold">Hanya untuk PR/PK</span>
-                    <span class="block text-[11px] text-muted">
-                        Tipe Anggota otomatis dibatasi untuk PR/PK. Jabatan pengurus dapat dipakai di semua level.
-                    </span>
                 </span>
             </label>
 

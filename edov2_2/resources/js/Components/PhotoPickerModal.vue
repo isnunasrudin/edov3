@@ -60,14 +60,11 @@ async function pilihBerkas(event) {
                 </span>
                 <div class="min-w-0">
                     <p class="text-sm font-semibold">{{ current ? 'Foto saat ini' : 'Belum ada foto' }}</p>
-                    <p class="mt-1 text-[11px] leading-relaxed text-muted">Pilih gambar, atur rasio, lalu simpan. Hasil otomatis dikonversi ke WebP.</p>
                 </div>
             </div>
 
             <div class="rounded-xl border border-dashed border-line/80 bg-surface p-4 text-center">
                 <i class="ph-light ph-image-square text-2xl text-muted" aria-hidden="true"></i>
-                <p class="mt-2 text-xs font-semibold">JPG, PNG, atau WebP · maksimal {{ maxInputMb }} MB</p>
-                <p class="mt-0.5 text-[11px] text-muted">Rasio {{ aspectRatio === 1 ? '1:1' : `tetap (${aspectRatio})` }} · output WebP</p>
                 <button type="button" class="btn-primary mt-3 min-h-10" @click="pilih">
                     <i class="ph-light ph-upload-simple" aria-hidden="true"></i> Pilih dari perangkat
                 </button>

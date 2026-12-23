@@ -138,7 +138,6 @@ function hapus() {
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
         <div>
             <h3 class="text-sm font-bold">Katalog jenis surat {{ labelLingkup }}</h3>
-            <p class="mt-1 text-xs text-muted">Kode peka kapitalisasi. Contoh: <code>SK</code> dan <code>Sk</code> tidak sama.</p>
         </div>
         <button type="button" class="btn-add min-h-10" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Jenis Surat</button>
     </div>
@@ -175,9 +174,8 @@ function hapus() {
         </table>
     </div>
     <EmptyState v-else icon="ph-tag" title="Kode tidak ditemukan" description="Ubah filter atau pilih Tambah Jenis Surat untuk menambahkan kode." />
-    <p class="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">Nonaktifkan kode yang tidak lagi dipakai. Arsip lama tetap menampilkan kode saat surat dicatat.</p>
 
-    <BaseModal :open="modalOpen" :title="editing ? 'Ubah Jenis Surat' : 'Tambah Jenis Surat'" :subtitle="`Katalog ${labelLingkup}`" @close="modalOpen = false">
+    <BaseModal :open="modalOpen" :title="editing ? 'Ubah Jenis Surat' : 'Tambah Jenis Surat'" @close="modalOpen = false">
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <div class="grid gap-3 sm:grid-cols-2">
@@ -192,7 +190,6 @@ function hapus() {
                     </select>
                 </div>
             </div>
-            <p v-if="terkunci" class="text-xs text-muted">Kode dan kelompok terkunci karena sudah dipakai.</p>
             <div>
                 <label for="aturan-nama-kode" class="label">Nama kode <span class="text-danger">*</span></label>
                 <input id="aturan-nama-kode" v-model="form.nama" class="input" maxlength="100" required :data-autofocus="terkunci ? '' : undefined" @blur="form.nama = pascalCase(form.nama)" />

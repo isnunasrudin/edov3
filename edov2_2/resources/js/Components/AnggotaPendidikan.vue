@@ -62,7 +62,6 @@ function remove() {
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold">Riwayat Pendidikan</h2>
-                <p class="mt-1 text-xs text-muted">Sekolah dan perguruan tinggi yang pernah diikuti.</p>
             </div>
             <button type="button" class="btn-add min-h-11" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Pendidikan</button>
         </div>

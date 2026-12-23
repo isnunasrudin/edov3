@@ -176,7 +176,6 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
     <div>
         <div class="flex flex-wrap items-center gap-2">
             <Link href="/sh3d0w/pimpinan" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
-            <span class="text-xs text-muted">Detail pimpinan</span>
         </div>
 
         <section class="card cover-gradient mt-4 overflow-hidden p-6 text-white sm:p-8">

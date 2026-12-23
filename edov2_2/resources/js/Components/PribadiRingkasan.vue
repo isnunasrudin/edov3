@@ -70,7 +70,6 @@ function lepasKonteks() {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h3 id="judul-konteks-pimpinan" class="text-sm font-bold">Pilih Pimpinan</h3>
-                    <p class="mt-1 text-xs text-muted">Gunakan salah satu jabatan aktif Anda untuk membuka Ruang Pimpinan. Ini bukan impersonasi atau pemberian hak akses server.</p>
                 </div>
                 <button v-if="jabatanSaya" type="button" class="btn-ghost btn-sm min-h-10" @click="lepasKonteks">Lepas konteks aktif</button>
             </div>

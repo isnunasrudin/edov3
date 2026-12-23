@@ -49,7 +49,6 @@ function simpan(payload) {
     <div class="card mt-6 overflow-hidden">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line bg-elevated/40 px-4 py-3 sm:px-5">
             <div class="space-y-1">
-                <p class="text-xs leading-relaxed text-muted">Format terpisah per banom. Hitungan berjalan sendiri untuk tiap Pimpinan penerbit.</p>
                 <Link :href="JENIS_SURAT_PATH" :data="banom === 'IPNU' ? {} : { banom }" class="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
                     Kelola kode di Data Master → Jenis Surat <i class="ph-light ph-arrow-up-right" aria-hidden="true"></i>
                 </Link>

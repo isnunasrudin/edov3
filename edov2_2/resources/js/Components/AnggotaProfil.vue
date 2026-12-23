@@ -249,7 +249,6 @@ function issueCard() {
     <div>
         <div v-if="!section" class="flex flex-wrap items-center gap-2">
             <Link href="/sh3d0w/anggota" class="btn-ghost btn-sm min-h-11"><i class="ph-light ph-arrow-left text-base" aria-hidden="true"></i> Kembali</Link>
-            <span class="text-xs text-muted">Detail anggota</span>
         </div>
 
         <section class="card cover-gradient mt-4 overflow-hidden p-6 text-white sm:p-8">
@@ -427,7 +426,7 @@ function issueCard() {
             </div>
         </div>
 
-        <BaseModal :open="contactOpen" title="Edit Kontak" subtitle="Simpan tiap kredensial setelah verifikasi." size="xl" @close="contactOpen = false">
+        <BaseModal :open="contactOpen" title="Edit Kontak" size="xl" @close="contactOpen = false">
             <ProfilKontakForm v-if="contactOpen" :profile="profile" :endpoint="personal ? '/me/kontak' : `/sh3d0w/anggota/${props.profile.id}/kontak`" />
         </BaseModal>
 
@@ -444,7 +443,7 @@ function issueCard() {
             <PendidikanFormFields v-if="educationOpen" :row="educationEditing" :error="educationError" @submit="saveEducation" @cancel="educationOpen = false" />
         </BaseModal>
 
-        <BaseModal :open="requestOpen" :title="requestEditing ? 'Ubah Keanggotaan' : 'Tambahkan Keanggotaan'" subtitle="Data keanggotaan akan disimpan pada profil Anda." @close="requestOpen = false">
+        <BaseModal :open="requestOpen" :title="requestEditing ? 'Ubah Keanggotaan' : 'Tambahkan Keanggotaan'" @close="requestOpen = false">
             <KeanggotaanRequestFormFields v-if="requestOpen" :row="requestEditing" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
         </BaseModal>
 
@@ -453,7 +452,6 @@ function issueCard() {
         </BaseModal>
 
         <ConfirmModal v-if="personal && section === 'keanggotaan'" :open="!!requestToDelete" title="Hapus keanggotaan?"
-            subtitle="Data keanggotaan yang masih menunggu akan dihapus."
             :message="`Hapus keanggotaan untuk ${requestToDelete?.unit ?? 'pimpinan ini'}?`"
             confirm-label="Hapus" @close="requestToDelete = null" @confirm="deleteRequest" />
 

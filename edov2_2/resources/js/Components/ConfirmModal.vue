@@ -4,7 +4,7 @@ import BaseModal from './BaseModal.vue';
 defineProps({
     open: { type: Boolean, default: false },
     title: { type: String, default: 'Konfirmasi' },
-    subtitle: { type: String, default: 'Tindakan ini tidak dapat dibatalkan.' },
+    subtitle: { type: String, default: '' },
     message: { type: String, default: '' },
     confirmLabel: { type: String, default: 'Hapus' },
     danger: { type: Boolean, default: true },

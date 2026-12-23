@@ -133,7 +133,7 @@ function confirmDelete() {
         <EmptyState v-else icon="ph-users-three" title="Belum ada peserta" description="Tambahkan anggota aktif untuk membuat pendaftaran." />
     </div>
 
-    <BaseModal :open="modalOpen" :title="editing ? 'Ubah Pendaftaran' : 'Tambah Peserta'" subtitle="Status dan klasifikasi berlaku untuk event ini saja." @close="modalOpen = false">
+    <BaseModal :open="modalOpen" :title="editing ? 'Ubah Pendaftaran' : 'Tambah Peserta'" @close="modalOpen = false">
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
 
@@ -151,7 +151,6 @@ function confirmDelete() {
                 :autofocus="true"
                 placeholder="Cari dan pilih anggota"
                 search-placeholder="Ketik nama atau NIA…"
-                hint="Ketik minimal 1 karakter. Anggota yang sudah terdaftar tidak ditampilkan."
                 required
             />
 
@@ -169,7 +168,6 @@ function confirmDelete() {
                         <option :value="false">Internal</option>
                         <option :value="true">Eksternal</option>
                     </select>
-                    <p class="mt-1 text-[11px] text-muted">Wajib sebelum menyetujui peserta. Kuota dicek saat menyimpan.</p>
                 </div>
             </div>
             <p v-else class="rounded-xl bg-brand-soft p-3 text-xs text-brand">Pendaftaran baru berstatus Menunggu Konfirmasi. Setelah ditambahkan, buka Ubah untuk memilih klasifikasi dan menyetujui peserta.</p>

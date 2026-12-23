@@ -142,15 +142,12 @@ function confirmDelete() {
                     <i :class="['ph-light shrink-0 text-base', stat.icon]" aria-hidden="true"></i>{{ stat.label }}
                 </h2>
                 <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{{ formatNumber(stat.value) }}</p>
-                <p class="mt-1 text-[11px] text-muted">{{ stat.note }}</p>
             </article>
         </div>
     </div>
-    <p class="mt-2 text-[11px] text-muted">Setiap anggota dihitung sekali per kategori pengkaderan, berdasarkan pendaftaran yang disetujui.</p>
 
     <div class="mt-6">
         <h2 class="text-sm font-bold">Event Pengkaderan</h2>
-        <p class="mt-0.5 text-xs text-muted">Kelola agenda, pelaksana, dan pendaftaran peserta.</p>
     </div>
 
     <div v-reveal class="card mt-3 overflow-hidden">
@@ -243,11 +240,6 @@ function confirmDelete() {
             <Pagination :page="events.current_page" :pages="events.last_page" @update:page="visit" />
         </div>
     </div>
-
-    <p class="mt-4 text-[11px] text-muted">
-        <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Daftar event dan perubahan data tersimpan di database.
-    </p>
 
     <ProgramFormModal :open="programModalOpen" :units="units" :error="createError" @close="programModalOpen = false" @submit="simpanEvent" />
 

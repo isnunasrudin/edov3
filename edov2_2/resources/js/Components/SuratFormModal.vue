@@ -162,7 +162,6 @@ async function submit() {
     <BaseModal
         :open="open"
         :title="tulis ? 'Buat Surat Baru' : `${item ? 'Ubah' : 'Catat'} ${jenisArsip.label}`"
-        :subtitle="tulis ? 'Lengkapi data untuk mengisi dokumen di editor.' : 'Data tersimpan di sesi demo. Mencatat surat tidak mengirimkannya.'"
         size="xl"
         @close="$emit('close')"
     >
@@ -205,9 +204,6 @@ async function submit() {
                 </div>
             </div>
 
-            <p v-if="!item && !pimpinanDefault" class="rounded-xl bg-info-soft px-3 py-2 text-xs text-info">
-                Pilih Pimpinan {{ sisiPimpinan }} di bawah, atau atur pilihan default lewat Beranda Pribadi → Pilih Pimpinan.
-            </p>
             <div class="grid items-start gap-3 sm:grid-cols-2">
                 <SuratPihakField :id="field('pengirim')" v-model="form.pengirim" label="Pengirim" :options="pimpinanOptions" :error="errors.pengirim" :hanya-pimpinan="wajibPimpinan('pengirim')" :terkunci-id="sisiPimpinan === 'pengirim' ? pimpinanWajibId : null" @update:model-value="delete errors.pengirim" />
                 <SuratPihakField :id="field('penerima')" v-model="form.penerima" label="Penerima" :options="pimpinanOptions" :error="errors.penerima" :hanya-pimpinan="wajibPimpinan('penerima')" :terkunci-id="sisiPimpinan === 'penerima' ? pimpinanWajibId : null" @update:model-value="delete errors.penerima" />
@@ -224,8 +220,8 @@ async function submit() {
                         </option>
                         <option v-for="opsi in pilihanKodeIndeks" :key="opsi.value" :value="opsi.value">{{ opsi.label }}</option>
                     </select>
-                    <p :id="field('kodeIndeks-info')" class="mt-1 text-xs" :class="errors.kodeIndeks ? 'text-danger' : 'text-muted'">
-                        {{ errors.kodeIndeks ?? (pratinjau?.field === 'form' ? pratinjau.error : 'Kode ini dipakai untuk membentuk nomor otomatis.') }}
+                    <p v-if="errors.kodeIndeks || (pratinjau?.field === 'form' && pratinjau?.error)" :id="field('kodeIndeks-info')" class="mt-1 text-xs text-danger">
+                        {{ errors.kodeIndeks ?? pratinjau?.error }}
                     </p>
                 </div>
                 <div v-if="!item && (tulis || jenis === 'masuk')">
@@ -234,8 +230,8 @@ async function submit() {
                         min="1" max="999999" step="1" class="input font-mono" placeholder="Otomatis"
                         :aria-invalid="!!errors.urut" :aria-describedby="field('urut-info')"
                         @input="form.urut = $event.target.value" @blur="form.urut = form.urut === '' ? null : form.urut" />
-                    <p :id="field('urut-info')" class="mt-1 text-xs" :class="errors.urut ? 'text-danger' : 'text-muted'">
-                        {{ errors.urut ?? (pratinjau?.field === 'form' ? null : pratinjau?.error) ?? (pratinjau?.alokasi ? 'Isi urutan untuk kedua penerbit. Kosongkan untuk memakai seri masing-masing.' : 'Kosongkan untuk memakai urutan berikutnya.') }}
+                    <p v-if="errors.urut || pratinjau?.error" :id="field('urut-info')" class="mt-1 text-xs text-danger">
+                        {{ errors.urut ?? pratinjau?.error }}
                     </p>
                 </div>
                 <div v-if="isiNomorLengkap" :class="{ 'sm:col-span-2': tulis }">
@@ -244,8 +240,8 @@ async function submit() {
                         required maxlength="160" :readonly="!!terkunci"
                         :aria-invalid="!!errors.nomor" :aria-describedby="field('nomor-info')"
                         @input="form.nomor = $event.target.value" />
-                    <p :id="field('nomor-info')" class="mt-1 text-xs" :class="errors.nomor ? 'text-danger' : 'text-muted'">
-                        {{ errors.nomor ?? (tulis ? 'Nomor usulan mengikuti urutan sampai nomor lengkap diubah.' : 'Masukkan nomor sesuai yang tercantum pada surat.') }}
+                    <p v-if="errors.nomor" :id="field('nomor-info')" class="mt-1 text-xs text-danger">
+                        {{ errors.nomor }}
                     </p>
                     <button v-if="tulis && form.nomor !== null" type="button" class="btn-ghost btn-sm mt-1" @click="form.nomor = null">
                         Pakai nomor otomatis
@@ -267,7 +263,7 @@ async function submit() {
                 <div v-if="!tulis" class="rounded-xl border border-dashed border-line bg-elevated/40 p-3">
                     <p class="label">Berkas surat (PDF) <span v-if="!item || item.berkas" class="text-danger">*</span></p>
                     <input ref="fileInput" type="file" accept="application/pdf,.pdf" hidden @change="pilihBerkas" />
-                    <p :id="field('berkas-info')" class="break-words text-xs text-muted">{{ form.berkas?.name ?? 'Belum ada berkas.' }} · Maks. {{ BATAS_PDF_SURAT_MB }} MB</p>
+                    <p :id="field('berkas-info')" class="break-words text-xs text-muted">{{ form.berkas?.name ?? 'Belum ada berkas.' }}</p>
                     <button :id="field('berkas')" type="button" class="btn-secondary btn-sm mt-3 min-h-10"
                         :aria-describedby="errors.berkas ? `${field('berkas-info')} ${field('berkas-error')}` : field('berkas-info')" @click="fileInput?.click()">
                         <i class="ph-light ph-upload-simple text-base" aria-hidden="true"></i>

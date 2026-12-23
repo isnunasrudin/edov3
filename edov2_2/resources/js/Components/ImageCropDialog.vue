@@ -263,7 +263,6 @@ async function apply() {
             <header class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-5">
                 <div>
                     <h2 :id="`${prefix}-title`" class="text-base font-bold">{{ title }}</h2>
-                    <p class="mt-1 text-xs text-muted">Potong dan putar gambar sebelum dipakai.<template v-if="allowOriginal"> Pilih Gunakan Asli jika tidak perlu diubah.</template></p>
                 </div>
                 <button type="button" class="icon-btn-sm h-11 w-11 shrink-0" aria-label="Tutup editor gambar" autofocus @click="finish()"><i class="ph-light ph-x text-lg" aria-hidden="true"></i></button>
             </header>
@@ -294,7 +293,6 @@ async function apply() {
                             ref="scene"
                             role="group"
                             aria-label="Area potong gambar"
-                            :aria-describedby="`${prefix}-hint`"
                             tabindex="0"
                             class="crop-scene relative overflow-hidden bg-surface select-none"
                             :style="sceneStyle"
@@ -323,7 +321,6 @@ async function apply() {
                             </div>
                         </div>
                     </div>
-                    <p :id="`${prefix}-hint`" class="text-[11px] text-muted">Geser kotak untuk memindahkan, atau tarik sudut untuk mengubah ukuran. Dengan papan ketik, gunakan tombol panah; tahan Shift untuk mengubah ukuran.</p>
                     <details class="rounded-xl border border-line px-3 py-2" @toggle="controlsOpen = $event.target.open">
                         <summary class="cursor-pointer py-2 text-xs font-semibold">Atur posisi dan ukuran</summary>
                         <div v-if="controlsOpen" class="grid gap-2 pb-2 sm:grid-cols-2">

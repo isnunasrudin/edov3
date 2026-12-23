@@ -52,7 +52,6 @@ function lepas(id) {
                 @input="model = { ...model, nama: $event.target.value }"
             />
             <p v-if="error" :id="`${id}-error`" class="mt-1 text-xs text-danger">{{ error }}</p>
-            <p v-else class="mt-1 text-[11px] text-muted">Disimpan sebagai teks, tanpa membuat data baru di master.</p>
         </div>
         <template v-else>
             <SearchSelect
@@ -64,7 +63,6 @@ function lepas(id) {
                 :clearable="false"
                 placeholder="Tambah pimpinan"
                 search-placeholder="Cari pimpinan…"
-                hint="Pilih satu atau lebih pimpinan."
                 @update:model-value="tambah"
             />
             <ul v-if="terpilih.length" class="space-y-1.5" :aria-label="`Pimpinan ${label.toLowerCase()} terpilih`">

@@ -38,10 +38,9 @@ function clear() {
             accept=".pdf,.jpg,.jpeg,.png,.webp"
             class="input min-h-11 py-2 text-xs"
             :aria-invalid="!!error"
-            :aria-describedby="error ? `${id}-error` : `${id}-hint`"
+            :aria-describedby="error ? `${id}-error` : undefined"
             @change="choose"
         />
-        <p :id="`${id}-hint`" class="mt-1 text-[11px] text-muted">Opsional. PDF atau gambar, maksimal 10 MB.</p>
         <p v-if="fileName" class="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-medium text-ink">
             <span class="truncate">{{ fileName }}</span>
             <button type="button" class="shrink-0 text-danger hover:underline" @click="clear">Hapus</button>

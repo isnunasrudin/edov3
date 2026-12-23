@@ -38,7 +38,7 @@ function submit() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Buat Template Surat" subtitle="Template admin atau template pribadi" @close="$emit('close')">
+    <BaseModal :open="open" title="Buat Template Surat" @close="$emit('close')">
         <form class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <div>

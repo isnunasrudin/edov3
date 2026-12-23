@@ -506,7 +506,6 @@ function confirmDelete() {
                     <i class="pilihan-surat-panah ph-light ph-arrow-up-right text-base text-muted group-hover:text-brand group-focus-visible:text-brand"></i>
                 </span>
                 <span class="text-sm font-bold">Buat Baru</span>
-                <span class="text-xs leading-relaxed text-muted">Tulis dari awal atau pakai template.</span>
             </button>
             <button type="button" class="pilihan-surat card card-lift group flex min-w-0 cursor-pointer flex-col items-start gap-3 p-4 text-left" @click="bukaForm()">
                 <span class="flex w-full items-start justify-between gap-2" aria-hidden="true">
@@ -514,7 +513,6 @@ function confirmDelete() {
                     <i class="pilihan-surat-panah ph-light ph-arrow-up-right text-base text-muted group-hover:text-brand group-focus-visible:text-brand"></i>
                 </span>
                 <span class="text-sm font-bold">Tambahkan yang Sudah Ada</span>
-                <span class="text-xs leading-relaxed text-muted">Catat arsip dan unggah PDF surat.</span>
             </button>
         </div>
         <div v-else class="animate-fade-up space-y-4 p-5 sm:p-6">
@@ -553,7 +551,6 @@ function confirmDelete() {
             <NavigationSplashLink :href="TULIS_SURAT_KELUAR_PATH" class="btn-secondary btn-sm min-h-10">
                 Lanjutkan draf terakhir
             </NavigationSplashLink>
-            <p class="mt-2 text-xs text-muted">Melanjutkan ke editor dari form Buat Baru akan mengganti draf terakhir di perangkat ini.</p>
         </div>
     </BaseModal>
     <SuratFormModal :open="editorOpen" :item="editingSurat" :jenis="jenis" :tulis="formTulis" :pilihan-template="formTulis ? templateTerpilih : null" @close="tutupForm" @saved="onSaved" @write="bukaEditorSurat" />
@@ -568,7 +565,6 @@ function confirmDelete() {
                     <option value="" disabled>Pilih status</option>
                     <option v-for="item in archiveStatuses" :key="item.value" :value="item.value">{{ item.label }}</option>
                 </select>
-                <p class="mt-1 text-xs text-muted">Perubahan hanya berlaku untuk entri arsip pimpinan ini.</p>
             </div>
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary" :disabled="statusProcessing" @click="statusTarget = null">Batal</button>

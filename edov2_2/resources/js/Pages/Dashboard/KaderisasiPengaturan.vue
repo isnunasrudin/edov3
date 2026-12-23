@@ -30,7 +30,6 @@ const { tab, setTab } = useQueryTab(tabs);
 <template>
     <Head title="Pengaturan Pengkaderan · EDO v2" />
     <PageHeader eyebrow="Kaderisasi" title="Pengaturan Pengkaderan"
-        description="Kelola katalog materi, skema penilaian, dan rentang predikat lintas event."
         icon="ph-sliders-horizontal">
         <template #actions><Link href="/sh3d0w/kaderisasi" class="btn-secondary min-h-11"><i class="ph-light ph-arrow-left" aria-hidden="true"></i> Daftar Event</Link></template>
     </PageHeader>

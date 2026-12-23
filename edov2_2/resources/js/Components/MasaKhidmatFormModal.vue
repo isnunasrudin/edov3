@@ -2,7 +2,6 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import BaseModal from './BaseModal.vue';
-import { romawiKepengurusan } from '@/utils/pimpinan';
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -24,7 +23,6 @@ const errors = ref({});
 const fileInput = ref(null);
 const saving = ref(false);
 
-const urutanRomawi = computed(() => romawiKepengurusan(form.term_number));
 const existingLetterUrl = computed(() => props.item?.approval_letter_url ?? null);
 const canSubmit = computed(() => Boolean(form.start_date && form.end_date));
 
@@ -130,7 +128,7 @@ function submit() {
 </script>
 
 <template>
-    <BaseModal :open="open" :title="`${item ? 'Ubah' : 'Tambah'} ${label}`" subtitle="Periode mulai berlaku di sistem setelah diaktifkan lewat aksi terpisah." @close="$emit('close')">
+    <BaseModal :open="open" :title="`${item ? 'Ubah' : 'Tambah'} ${label}`" @close="$emit('close')">
         <form class="space-y-4 p-5" novalidate @submit.prevent="submit">
             <p v-if="errors.form" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ errors.form }}</p>
 
@@ -150,10 +148,7 @@ function submit() {
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label for="masa-urutan" class="label">Urutan kepengurusan</label>
-                    <input id="masa-urutan" v-model.trim="form.term_number" type="text" inputmode="numeric" maxlength="4" class="input min-h-11" placeholder="Contoh: 20" :aria-invalid="!!errors.term_number" :aria-describedby="errors.term_number ? 'masa-urutan-hint masa-urutan-error' : 'masa-urutan-hint'" @input="delete errors.term_number" />
-                    <p id="masa-urutan-hint" class="mt-1 text-xs text-muted">
-                        {{ urutanRomawi ? `Ditulis ${urutanRomawi} pada nomor surat.` : 'Contoh: kepengurusan ke-20 ditulis XX. Wajib diisi bila format nomor surat memakai {periode}.' }}
-                    </p>
+                    <input id="masa-urutan" v-model.trim="form.term_number" type="text" inputmode="numeric" maxlength="4" class="input min-h-11" placeholder="Contoh: 20" :aria-invalid="!!errors.term_number" :aria-describedby="errors.term_number ? 'masa-urutan-error' : undefined" @input="delete errors.term_number" />
                     <p v-if="errors.term_number" id="masa-urutan-error" class="mt-1 text-xs text-danger" role="alert">{{ errors.term_number }}</p>
                 </div>
                 <div>
@@ -164,8 +159,7 @@ function submit() {
 
             <div>
                 <label for="masa-surat-pengesahan" class="label">Surat Pengesahan (opsional)</label>
-                <input id="masa-surat-pengesahan" ref="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png" class="input min-h-11 py-2" aria-describedby="masa-berkas-hint" @change="selectFile" />
-                <p id="masa-berkas-hint" class="mt-1 text-xs text-muted">PDF, JPG, atau PNG, maks. 5 MB.</p>
+                <input id="masa-surat-pengesahan" ref="fileInput" type="file" accept=".pdf,.jpg,.jpeg,.png" class="input min-h-11 py-2" @change="selectFile" />
                 <p v-if="existingLetterUrl && !form.remove_approval_letter && !form.approval_letter" class="mt-2">
                     <a :href="existingLetterUrl" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-brand hover:underline">
                         Lihat Surat Pengesahan saat ini

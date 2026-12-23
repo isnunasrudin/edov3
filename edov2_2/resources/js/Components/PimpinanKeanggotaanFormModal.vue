@@ -53,7 +53,7 @@ function submit() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Attach Anggota" subtitle="Tautkan anggota ke jabatan pada periode pimpinan ini." size="lg" @close="$emit('close')">
+    <BaseModal :open="open" title="Attach Anggota" size="lg" @close="$emit('close')">
         <form class="space-y-4 p-5" novalidate @submit.prevent="submit">
             <p v-if="errors.form || errors.membership || errors.periode" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">
                 {{ errors.form ?? errors.membership ?? errors.periode }}

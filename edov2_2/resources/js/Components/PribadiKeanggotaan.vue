@@ -28,7 +28,6 @@ function tarikPengajuan() {
 <template>
     <section class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-xs text-muted">Pengajuan baru menunggu konfirmasi Pimpinan. Jabatan dan status yang sudah tercatat tidak diedit dari ruang pribadi.</p>
             <div class="flex flex-wrap gap-2">
                 <Link v-if="pilihanJabatanSaya.length" :href="`/me#konteks-pimpinan`" class="btn-secondary btn-sm min-h-10">Gunakan Jabatan Aktif</Link>
                 <button type="button" class="btn-primary btn-sm min-h-10" @click="mengajukan = true"><i class="ph-light ph-plus" aria-hidden="true"></i> Ajukan Keanggotaan</button>

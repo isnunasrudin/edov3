@@ -175,7 +175,6 @@ function closeVerification() {
             </span>
             <div>
                 <h3 class="text-sm font-bold">Kontak &amp; Verifikasi</h3>
-                <p class="mt-0.5 text-xs text-muted">Setiap kredensial disimpan setelah diverifikasi melalui modal.</p>
             </div>
         </div>
 
@@ -200,7 +199,7 @@ function closeVerification() {
                         maxlength="254"
                         class="input min-h-11 min-w-0 flex-1"
                         :aria-invalid="!!errors[jenis]"
-                        :aria-describedby="errors[jenis] ? `kontak-${jenis}-error` : `kontak-${jenis}-hint`"
+                        :aria-describedby="errors[jenis] ? `kontak-${jenis}-error` : undefined"
                         @input="delete errors[jenis]"
                         @keydown.enter.prevent="mulaiVerifikasi(jenis)"
                     />
@@ -215,9 +214,6 @@ function closeVerification() {
                     </button>
                 </div>
 
-                <p :id="`kontak-${jenis}-hint`" class="mt-1.5 text-[11px] text-muted">
-                    {{ jenis === 'email' ? (profile.is_self ? 'Klik Simpan untuk langsung menyimpan email.' : 'Klik Simpan untuk verifikasi OTP email.') : (profile.is_self ? 'Klik Simpan untuk langsung menyimpan nomor WhatsApp.' : 'Klik Simpan untuk verifikasi melalui pesan WhatsApp demo.') }}
-                </p>
                 <p v-if="errors[jenis]" :id="`kontak-${jenis}-error`" role="alert" class="mt-1.5 text-xs text-danger">
                     {{ errors[jenis] }}
                 </p>

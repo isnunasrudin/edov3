@@ -139,7 +139,6 @@ function downloadKta() {
         <div v-reveal class="card overflow-hidden">
             <div class="border-b border-line p-4 sm:p-5">
                 <h2 class="text-sm font-bold">Pilih anggota</h2>
-                <p class="text-xs text-muted">Cari berdasarkan nama, NIA, atau domisili. Anggota tanpa NIA dapat diterbitkan langsung.</p>
 
                 <div class="mt-3 space-y-2">
                     <div class="relative w-full">
@@ -222,10 +221,6 @@ function downloadKta() {
                 </template>
             </div>
 
-            <p class="mt-3 text-[11px] leading-relaxed text-muted">
-                <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-                Kartu dicetak lewat browser. Versi kartu tersimpan sebagai snapshot data saat terbit.
-            </p>
         </div>
     </div>
 
@@ -233,7 +228,6 @@ function downloadKta() {
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div>
                 <h2 class="text-sm font-bold">Batch Cetak</h2>
-                <p class="mt-0.5 text-xs text-muted">Kelompokkan kartu terbit ke satu batch cetak.</p>
             </div>
             <button type="button" class="btn-add min-h-10" @click="buatBatch"><i class="ph-light ph-plus" aria-hidden="true"></i> Buat Batch</button>
         </div>
@@ -268,7 +262,6 @@ function downloadKta() {
     <section v-if="requests.length" class="card mt-4 overflow-hidden">
         <div class="border-b border-line px-4 py-3 sm:px-5">
             <h2 class="text-sm font-bold">Pengajuan KTA menunggu</h2>
-            <p class="mt-0.5 text-xs text-muted">Setujui untuk menerbitkan kartu versi baru dari NIA aktif.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="tbl min-w-[520px]">

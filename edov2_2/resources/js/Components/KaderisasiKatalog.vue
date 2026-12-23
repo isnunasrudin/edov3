@@ -78,7 +78,6 @@ function confirmDelete() {
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold">Katalog Materi</h2>
-                <p class="mt-1 text-xs text-muted">Materi dipakai lintas event. Skema penilaian diatur pada tab Penilaian.</p>
             </div>
             <button v-if="canManage" type="button" class="btn-add min-h-11" @click="openForm()">
                 <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Materi
@@ -129,7 +128,7 @@ function confirmDelete() {
         </div>
         <EmptyState v-else icon="ph-book-open" title="Katalog kosong" description="Tambahkan materi pertama untuk dipakai pada event." />
 
-        <BaseModal :open="modalOpen" :title="editing ? 'Ubah Materi' : 'Tambah Materi'" subtitle="Nama dapat berbeda per gender. Pilih jenis pengkaderan yang memakai materi ini." size="lg" @close="modalOpen = false">
+        <BaseModal :open="modalOpen" :title="editing ? 'Ubah Materi' : 'Tambah Materi'" size="lg" @close="modalOpen = false">
             <form class="space-y-4 p-5" @submit.prevent="submit">
                 <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs font-medium text-danger">{{ error }}</p>
                 <div class="grid gap-3 sm:grid-cols-3">
@@ -159,11 +158,11 @@ function confirmDelete() {
                     <div class="grid gap-2 sm:grid-cols-2">
                         <label :class="['flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs', form.is_required ? 'border-brand bg-brand-soft text-brand' : 'border-line']">
                             <input v-model="form.is_required" type="radio" :value="true" class="mt-0.5 h-4 w-4 text-brand" />
-                            <span><span class="block font-semibold">Materi Wajib</span><span class="block text-[11px] text-muted">Otomatis masuk ke setiap event jenis pengkaderan yang dipilih.</span></span>
+                            <span class="block font-semibold">Materi Wajib</span>
                         </label>
                         <label :class="['flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs', !form.is_required ? 'border-brand bg-brand-soft text-brand' : 'border-line']">
                             <input v-model="form.is_required" type="radio" :value="false" class="mt-0.5 h-4 w-4 text-brand" />
-                            <span><span class="block font-semibold">Materi Tambahan</span><span class="block text-[11px] text-muted">Dipilih manual pada tiap event sesuai kebutuhan.</span></span>
+                            <span class="block font-semibold">Materi Tambahan</span>
                         </label>
                     </div>
                 </fieldset>

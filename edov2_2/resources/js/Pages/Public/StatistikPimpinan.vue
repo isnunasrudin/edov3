@@ -166,9 +166,6 @@ function resetFilters() {
         <div class="mt-10 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="text-xl font-semibold tracking-[-0.025em]">Checklist Kelengkapan</h2>
-                <p class="mt-1 text-xs text-muted">
-                    Buka baris PAC untuk melihat PR dan PK yang tertaut melalui data wilayah dan banom contoh. Angka ringkasan tetap menggunakan cuplikan statistik.
-                </p>
             </div>
             <span class="badge bg-brand-soft text-brand">{{ filteredPacs.length }} PAC</span>
         </div>

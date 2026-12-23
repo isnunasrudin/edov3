@@ -81,9 +81,6 @@ function periode(unit) {
                 <p v-if="aktif" class="mt-1 truncate text-xs text-muted">
                     Sedang di <span class="font-semibold text-ink">{{ aktif.name }}</span>
                 </p>
-                <p v-else-if="units.length" class="mt-1 text-xs text-muted">
-                    Pilih salah satu peran untuk membuka ruang organisasi.
-                </p>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <span class="badge bg-elevated text-muted">{{ units.length }} peran</span>
@@ -142,14 +139,12 @@ function periode(unit) {
 
             <div v-else class="rounded-xl border border-dashed border-line/70 px-4 py-8 text-center">
                 <p class="text-xs font-semibold">Peran tidak ditemukan</p>
-                <p class="mt-1 text-[11px] text-muted">Coba kata kunci lain.</p>
             </div>
         </div>
 
         <div v-else-if="!units.length" class="px-4 py-8 text-center sm:px-5">
             <i class="ph-light ph-buildings text-2xl text-muted" aria-hidden="true"></i>
             <p class="mt-2 text-xs font-semibold">Belum ada peran untuk akun ini</p>
-            <p class="mt-1 text-[11px] text-muted">Hubungi Admin Aplikasi untuk mendapat penugasan pada unit organisasi.</p>
         </div>
     </section>
 </template>

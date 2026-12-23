@@ -13,7 +13,6 @@ defineEmits(['close', 'saved']);
     <BaseModal
         :open="open"
         title="Tambah Anggota"
-        subtitle="Catat biodata. Nomor anggota dan keanggotaan pimpinan dikelola terpisah."
         size="xl"
         @close="$emit('close')"
     >

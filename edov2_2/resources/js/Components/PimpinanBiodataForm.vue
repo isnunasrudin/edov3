@@ -142,8 +142,7 @@ onBeforeUnmount(clearObjectUrl);
             <section class="space-y-4">
                 <div>
                     <label for="pimpinan-sekretariat" class="label">Alamat sekretariat</label>
-                    <textarea id="pimpinan-sekretariat" v-model="form.sekretariat" class="input min-h-24 py-2.5" aria-describedby="pimpinan-sekretariat-hint" @blur="form.sekretariat = pascalCase(form.sekretariat)" />
-                    <p id="pimpinan-sekretariat-hint" class="mt-1 text-xs text-muted">Alamat surat-menyurat, bukan wilayah pembentuk pimpinan.</p>
+                    <textarea id="pimpinan-sekretariat" v-model="form.sekretariat" class="input min-h-24 py-2.5" @blur="form.sekretariat = pascalCase(form.sekretariat)" />
                 </div>
                 <div class="rounded-xl border border-line bg-elevated/40 p-4">
                     <p class="label">Logo pimpinan</p>
@@ -153,7 +152,6 @@ onBeforeUnmount(clearObjectUrl);
                         <button v-if="previewUrl" type="button" class="btn-ghost btn-sm min-h-11" @click="removePhoto">Hapus</button>
                     </div>
                     <input ref="fileInput" type="file" hidden accept="image/jpeg,image/png,image/webp" @change="chooseLogo" />
-                    <p class="mt-1 text-xs text-muted">JPG/PNG/WebP · maksimal 5 MB.</p>
                     <p v-if="errors.logo" class="mt-1 text-xs text-danger" role="alert">{{ errors.logo }}</p>
                     <ImageCropDialog ref="logoEditor" title="Atur Logo Pimpinan" :aspect-ratio="1" :max-input-mb="5" :max-output-mb="2" :max-dimension="512" output-mime="image/webp" />
                 </div>

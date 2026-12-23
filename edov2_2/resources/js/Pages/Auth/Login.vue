@@ -145,10 +145,7 @@ onMounted(() => identifierInput.value?.focus());
                         <span class="grid h-9 w-9 place-items-center rounded-2xl bg-brand-soft text-brand">
                             <i class="ph-light ph-sign-in text-base" aria-hidden="true"></i>
                         </span>
-                        <div>
-                            <p class="text-sm font-bold">Masuk ke akun</p>
-                            <p class="text-[11px] text-muted">Gunakan kredensial yang terdaftar.</p>
-                        </div>
+                        <p class="text-sm font-bold">Masuk ke akun</p>
                     </div>
 
                     <form class="space-y-4" :aria-busy="loading" novalidate @submit.prevent="submit">
@@ -253,10 +250,6 @@ onMounted(() => identifierInput.value?.focus());
                         <Link :href="registerHref" class="font-semibold text-brand hover:underline">Buat akun</Link>
                     </p>
 
-                    <p class="mt-4 flex items-start gap-2 rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
-                        <i class="ph-light ph-info mt-0.5 text-base" aria-hidden="true"></i>
-                        Mode prototipe: autentikasi backend belum tersambung. Kredensial valid akan membuka dashboard.
-                    </p>
                 </div>
 
                 <div class="mt-7 grid grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-center backdrop-blur-sm">

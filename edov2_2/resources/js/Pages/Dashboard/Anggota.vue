@@ -251,12 +251,8 @@ function exportAnggota() {
         </div>
     </div>
 
-    <p class="mt-4 text-[11px] text-muted">
-        <i class="ph-light ph-info mr-1" aria-hidden="true"></i>
-        Data anggota dibaca dari database. Status “Aktif” berarti memiliki keanggotaan pada periode kepengurusan aktif.
-    </p>
 
-    <BaseModal :open="createOpen" title="Tambah Anggota" subtitle="Lengkapi biodata anggota baru." size="lg" @close="createOpen = false">
+    <BaseModal :open="createOpen" title="Tambah Anggota" size="lg" @close="createOpen = false">
         <ProfilFormFields
             v-if="createOpen"
             :profile="newMemberProfile"

@@ -4,7 +4,6 @@ import { computed } from 'vue';
 const props = defineProps({
     label: { type: String, required: true },
     value: { type: [String, Number], required: true },
-    hint: { type: String, default: '' },
     icon: { type: String, required: true },
     tone: { type: String, default: 'brand' },
     delta: { type: String, default: '' },
@@ -49,7 +48,6 @@ const theme = computed(() => tones[props.tone] ?? tones.brand);
         <p class="mt-1 text-[2rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">
             {{ value }}
         </p>
-        <p v-if="hint" class="mt-1 text-xs text-muted">{{ hint }}</p>
 
         <div v-if="spark" class="mt-4 -mb-5 -mx-5 h-9">
             <svg

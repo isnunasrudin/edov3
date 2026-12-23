@@ -62,7 +62,7 @@ function submit() {
 </script>
 
 <template>
-    <BaseModal :open="open" title="Tambah Pimpinan" subtitle="Tingkat dan nama pimpinan mengikuti wilayah atau instansi serta banom." @close="$emit('close')">
+    <BaseModal :open="open" title="Tambah Pimpinan" @close="$emit('close')">
         <form class="space-y-4 p-5" novalidate @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
 
@@ -70,7 +70,6 @@ function submit() {
                 <input v-model="form.isKomisariat" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand" />
                 <span>
                     <span class="block text-sm font-semibold">Pimpinan Komisariat</span>
-                    <span class="block text-[11px] text-muted">Gunakan untuk sekolah atau instansi di wilayah yang dipilih.</span>
                 </span>
             </label>
 
@@ -106,7 +105,6 @@ function submit() {
                 <p class="mb-1 font-semibold text-brand">Pimpinan yang akan dibuat</p>
                 <p v-for="name in preview" :key="name" class="font-medium">{{ name }}</p>
             </div>
-            <p class="text-xs text-muted">Masa khidmat/bakti dan informasi sekretariat dikelola setelah pimpinan dibuat.</p>
 
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary min-h-11" @click="$emit('close')">Batal</button>

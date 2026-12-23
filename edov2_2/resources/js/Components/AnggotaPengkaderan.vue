@@ -49,7 +49,6 @@ function download(file) {
     <div class="space-y-4">
         <div>
             <h2 class="text-sm font-bold">Riwayat Pengkaderan</h2>
-            <p class="mt-1 text-xs text-muted">Pendaftaran, nilai, dan sertifikat ditautkan ke masing-masing event.</p>
         </div>
 
         <div v-if="isSelf && registrationId !== null" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-brand-soft/40 p-4">

@@ -80,8 +80,8 @@ function rapikan(key) {
 
             <div class="grid gap-3 sm:grid-cols-2">
                 <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="biodata.name" class="input min-h-11" maxlength="100" required @blur="rapikan('name')" /></div>
-                <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked" required><option value="" disabled>Pilih jenis kelamin</option><option v-for="option in GENDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option></select><p v-if="genderLocked" class="mt-1 text-[10px] text-muted">Tidak dapat diubah setelah memiliki NIA/keanggotaan.</p></div>
-                <div class="sm:col-span-2"><label for="biodata-nik" class="label">NIK</label><input id="biodata-nik" v-model="biodata.national_id" inputmode="numeric" maxlength="16" autocomplete="off" class="input min-h-11 font-mono" :placeholder="nationalIdPlaceholder" /><p class="mt-1 text-[10px] text-muted">Kosongkan jika tidak ingin mengubah NIK. NIK disimpan terenkripsi.</p></div>
+                <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked" required><option value="" disabled>Pilih jenis kelamin</option><option v-for="option in GENDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option></select></div>
+                <div class="sm:col-span-2"><label for="biodata-nik" class="label">NIK</label><input id="biodata-nik" v-model="biodata.national_id" inputmode="numeric" maxlength="16" autocomplete="off" class="input min-h-11 font-mono" :placeholder="nationalIdPlaceholder" /></div>
                 <div><label for="biodata-lahir" class="label">Tempat lahir</label><input id="biodata-lahir" v-model="biodata.birth_place" class="input min-h-11" maxlength="100" @blur="rapikan('birth_place')" /></div>
                 <div><label for="biodata-tanggal" class="label">Tanggal lahir</label><input id="biodata-tanggal" v-model="biodata.birth_date" type="date" class="input min-h-11" /></div>
                 <div class="sm:col-span-2">
@@ -94,8 +94,7 @@ function rapikan(key) {
                         <i class="ph-light ph-map-pin shrink-0 text-base text-muted" aria-hidden="true"></i>
                     </button>
                     <AlamatPicker v-else v-model="biodata.address_id" :addresses="addresses" />
-                    <p v-if="addressNotVillage" class="mt-1 text-[10px] text-accent">Domisili saat ini belum berupa desa/kelurahan. Pilih desa untuk memperbarui.</p>
-                    <BaseModal v-if="domisiliPopup" :open="domisiliOpen" title="Pilih Domisili" subtitle="Cari atau telusuri hingga desa/kelurahan." @close="domisiliOpen = false">
+                    <BaseModal v-if="domisiliPopup" :open="domisiliOpen" title="Pilih Domisili" @close="domisiliOpen = false">
                         <div class="p-5">
                             <AlamatPicker v-model="domisiliDraft" :addresses="addresses" autofocus />
                         </div>

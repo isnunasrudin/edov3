@@ -134,7 +134,7 @@ function submit() {
 
 <template>
     <BaseModal :open="open" :title="jenis === 'keluar' ? 'Catat Surat Keluar' : 'Catat Surat Masuk'"
-        subtitle="Arsipkan PDF yang sudah jadi tanpa membuka editor." size="lg" @close="!processing && $emit('close')">
+        size="lg" @close="!processing && $emit('close')">
         <form v-if="open" class="space-y-4 p-5" @submit.prevent="submit">
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <p v-if="!units.length" class="rounded-xl bg-accent-soft p-3 text-xs text-accent">
@@ -175,20 +175,18 @@ function submit() {
                 </div>
                 <div v-if="isJoint" class="sm:col-span-2">
                     <label for="arsip-penerbit-pasangan" class="label">Penerbit pasangan Surat Bersama <span class="text-danger">*</span></label>
-                    <select id="arsip-penerbit-pasangan" v-model="form.jointPartnerId" class="select" required aria-describedby="arsip-pasangan-hint">
+                    <select id="arsip-penerbit-pasangan" v-model="form.jointPartnerId" class="select" required>
                         <option value="">Pilih pimpinan pasangan</option>
                         <option v-for="unit in matchingPartners" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
                     </select>
-                    <p id="arsip-pasangan-hint" class="mt-1 text-xs text-muted">{{ matchingPartners.length ? 'Pasangan beda banom, setingkat dan sewilayah/seinstansi.' : 'Tidak ada pasangan setingkat dan sewilayah yang bisa Anda kelola.' }}</p>
                 </div>
                 <div class="sm:col-span-2">
                     <label for="arsip-nomor" class="label">Nomor surat lengkap <span class="text-danger">*</span></label>
                     <div v-if="automatic" class="flex items-center gap-2">
-                        <input id="arsip-nomor" :value="suggestedNumber" class="input min-w-0 flex-1 font-mono" readonly placeholder="Belum ada usulan nomor" aria-describedby="arsip-nomor-hint arsip-nomor-status" />
+                        <input id="arsip-nomor" :value="suggestedNumber" class="input min-w-0 flex-1 font-mono" readonly placeholder="Belum ada usulan nomor" aria-describedby="arsip-nomor-status" />
                         <button type="button" class="btn-secondary btn-sm min-h-11 shrink-0" :disabled="!previewUrl || previewLoading || processing" @click="revision++">Hitung ulang</button>
                     </div>
-                    <input v-else id="arsip-nomor" v-model="form.number" class="input font-mono" maxlength="160" required aria-describedby="arsip-nomor-hint" />
-                    <p id="arsip-nomor-hint" class="mt-1 text-xs text-muted">{{ automatic ? 'Cocokkan usulan nomor dengan PDF. Nomor baru dialokasikan saat arsip berhasil disimpan.' : 'Salin nomor sesuai yang tertulis di PDF.' }}</p>
+                    <input v-else id="arsip-nomor" v-model="form.number" class="input font-mono" maxlength="160" required />
                     <p v-if="automatic" id="arsip-nomor-status" class="mt-1 text-xs" :class="previewError ? 'text-danger' : 'text-muted'" aria-live="polite">{{ previewError || (previewLoading ? 'Menghitung nomor…' : (!form.letter_date || !form.letter_index_code_id ? 'Isi tanggal surat dan kode indeks.' : '')) }}</p>
                 </div>
             </div>
@@ -221,8 +219,7 @@ function submit() {
             <div>
                 <label for="arsip-pdf" class="label">Berkas PDF <span class="text-danger">*</span></label>
                 <input id="arsip-pdf" :key="fileKey" class="input min-h-11 py-2" type="file" accept=".pdf,application/pdf" required
-                    aria-describedby="arsip-pdf-hint" @change="form.file = $event.target.files[0] ?? null" />
-                <p id="arsip-pdf-hint" class="mt-1 text-xs text-muted">Unggah PDF asli, maksimal 10 MB.</p>
+                    @change="form.file = $event.target.files[0] ?? null" />
             </div>
             <div>
                 <label for="arsip-catatan" class="label">Keterangan</label>

@@ -232,7 +232,6 @@ async function submit() {
                         <input v-model="form.isExternal" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand focus:ring-brand/30" />
                         <span>
                             <span class="block text-sm font-semibold">Diselenggarakan pihak eksternal</span>
-                            <span class="block text-[11px] text-muted">Pilihan ini tidak menentukan klasifikasi peserta.</span>
                         </span>
                     </label>
 
@@ -249,7 +248,6 @@ async function submit() {
                             :options="pimpinanOptions"
                             :error="errors.organizerIds"
                             :clearable="false"
-                            hint="Pilih minimal satu pimpinan. Tambahkan lagi untuk kegiatan bersama."
                             placeholder="Tambah pimpinan"
                             search-placeholder="Cari pimpinan…"
                             required
@@ -263,7 +261,6 @@ async function submit() {
                                 </button>
                             </li>
                         </ul>
-                        <p class="mt-2 text-[11px] text-muted">Jika daftar masih kosong, memilih pimpinan otomatis menambahkan pimpinan banom lain dengan alamat yang sama. Keduanya tetap dapat dilepas atau diubah.</p>
                     </div>
                 </div>
 
@@ -272,7 +269,6 @@ async function submit() {
 
         <section v-if="showRegistration" class="rounded-xl border border-line bg-elevated/30 p-4 sm:p-5">
             <h3 class="text-sm font-bold">Pendaftaran peserta</h3>
-            <p class="mt-1 text-[11px] text-muted">Kuota berlaku terpisah menurut klasifikasi. Kosongkan kuota jika tidak dibatasi.</p>
 
             <div class="mt-4">
                 <DateRangePicker
@@ -280,7 +276,6 @@ async function submit() {
                     v-model="registrationRange"
                     label="Rentang pendaftaran"
                     :error="errors.registration"
-                    hint="Pendaftaran tidak dibuka tanpa rentang, kecuali dibuka paksa."
                     placeholder="Pilih rentang pendaftaran"
                 />
             </div>
@@ -297,7 +292,6 @@ async function submit() {
                 <input v-model="form.registrationForced" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand focus:ring-brand/30" />
                 <span>
                     <span class="block text-sm font-semibold">Paksa pendaftaran tetap dibuka</span>
-                    <span class="block text-[11px] text-muted">Mengabaikan tanggal pendaftaran, bukan kuota klasifikasi.</span>
                 </span>
             </label>
         </section>
@@ -305,10 +299,6 @@ async function submit() {
         <slot name="after-fields" />
 
         <div class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p v-if="item" class="flex items-center gap-2 text-[11px] text-muted" role="status">
-                <span :class="['h-1.5 w-1.5 rounded-full', dirty ? 'bg-accent' : 'bg-success']"></span>
-                {{ dirty ? 'Ada perubahan yang belum disimpan.' : 'Semua perubahan tersimpan.' }}
-            </p>
             <div class="ml-auto flex items-center justify-end gap-2">
                 <button v-if="item || cancelable" type="button" class="btn-secondary min-h-11" :disabled="!cancelable && !dirty" @click="cancel">Batalkan</button>
                 <button type="submit" :class="[item ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="!!item && !dirty">

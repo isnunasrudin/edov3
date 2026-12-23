@@ -33,12 +33,6 @@ let controller = null;
 
 const hasQuery = computed(() => query.value.trim() !== '');
 const title = computed(() => (mode.value === 'create' ? 'Tambahkan Kegiatan Pengkaderan' : 'Tambahkan Pengkaderan'));
-const subtitle = computed(() => {
-    if (mode.value === 'create') return 'Isi data kegiatan baru, lalu simpan ke riwayat pengkaderan Anda.';
-    if (mode.value === 'confirm') return 'Tambahkan file sertifikat jika ada, lalu simpan ke riwayat pengkaderan Anda.';
-    return 'Cari kegiatan berdasarkan nama, pimpinan penyelenggara, tempat, atau tahun.';
-});
-
 watch(certificate, () => {
     certificateError.value = '';
 });
@@ -230,7 +224,7 @@ onBeforeUnmount(reset);
 </script>
 
 <template>
-    <BaseModal :open="open" :title="title" :subtitle="subtitle" size="xl" @close="$emit('close')">
+    <BaseModal :open="open" :title="title" size="xl" @close="$emit('close')">
         <ol class="flex flex-wrap items-center gap-2 border-b border-line bg-elevated/30 px-5 py-3 text-[11px] font-semibold" aria-label="Langkah menambahkan pengkaderan">
             <li class="flex items-center gap-2" :aria-current="mode === 'search' ? 'step' : undefined">
                 <span
@@ -270,9 +264,6 @@ onBeforeUnmount(reset);
                     @input="queueSearch"
                 />
             </div>
-            <p class="mt-1.5 text-[11px] text-muted">
-                Contoh: {{ 'MAKESTA' }}, {{ 'PC IPNU' }}, {{ 'SMKN 1' }}, atau {{ '2026' }}.
-            </p>
 
             <p v-if="errorMessage" role="alert" class="mt-3 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
                 {{ errorMessage }}
@@ -315,13 +306,11 @@ onBeforeUnmount(reset);
                     </template>
                     <template v-else>
                         <p class="text-sm font-semibold">Mulai mencari kegiatan</p>
-                        <p class="mt-1 text-xs text-muted">Ketik nama kegiatan, pimpinan, tempat, atau tahun untuk melihat hasil.</p>
                     </template>
                 </div>
             </div>
 
             <div class="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-xs text-muted">Ingin menambahkan kegiatan yang belum ada?</p>
                 <button type="button" class="btn-add min-h-11" @click="openCreate">
                     <i class="ph-light ph-plus" aria-hidden="true"></i> Tambahkan Kegiatan Baru
                 </button>

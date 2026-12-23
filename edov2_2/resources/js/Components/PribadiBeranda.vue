@@ -80,7 +80,6 @@ const links = computed(() => [
         <section>
             <div class="mb-2 flex items-center justify-between">
                 <h2 class="text-sm font-bold">Akses cepat</h2>
-                <span class="text-[11px] text-muted">Data pribadi dari server</span>
             </div>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Link v-for="link in links" :key="link.href" :href="link.href" class="card card-lift flex items-center justify-between gap-3 p-4 hover:border-brand/40">

@@ -183,10 +183,7 @@ onMounted(() => nameInput.value?.focus());
                         <span class="grid h-9 w-9 place-items-center rounded-2xl bg-brand-soft text-brand">
                             <i class="ph-light ph-user-plus text-base" aria-hidden="true"></i>
                         </span>
-                        <div>
-                            <p class="text-sm font-bold">{{ trainingId === null ? 'Buat akun baru' : 'Pendaftaran Pengkaderan' }}</p>
-                            <p class="text-[11px] text-muted">{{ trainingId === null ? 'Lengkapi identitas untuk membuat akun demo.' : 'Buat akun demo dan ajukan pendaftaran event.' }}</p>
-                        </div>
+                        <p class="text-sm font-bold">{{ trainingId === null ? 'Buat akun baru' : 'Pendaftaran Pengkaderan' }}</p>
                     </div>
 
                     <div v-if="trainingId !== null" class="mb-5 space-y-2 rounded-xl border border-line bg-elevated p-4" aria-live="polite">
@@ -194,7 +191,6 @@ onMounted(() => nameInput.value?.focus());
                             <p class="text-sm font-semibold">{{ judulKegiatan(event) }}</p>
                             <p class="text-xs text-muted">{{ pelaksana(event) }} · {{ formatLongDate(event.tanggal) }}<span v-if="event.lokasi"> · {{ event.lokasi }}</span></p>
                             <p :class="['text-xs font-semibold', blocked ? 'text-danger' : 'text-brand']">{{ registrationLabel(event) }}</p>
-                            <p v-if="!blocked" class="text-[11px] text-muted">Pengajuan menunggu konfirmasi. Panitia menentukan klasifikasi dan ketersediaan kuota.</p>
                         </template>
                         <p v-else class="text-sm font-semibold">Event pengkaderan tidak ditemukan.</p>
                         <Link v-if="blocked" href="/register" class="inline-flex min-h-11 items-center text-xs font-semibold text-brand underline">Buat akun tanpa event</Link>
@@ -285,7 +281,6 @@ onMounted(() => nameInput.value?.focus());
                             id="register-password"
                             v-model="form.password"
                             label="Kata sandi"
-                            hint="Minimal 8 karakter."
                             placeholder="Buat kata sandi"
                             autocomplete="new-password"
                             :error="errors.password"
@@ -332,10 +327,6 @@ onMounted(() => nameInput.value?.focus());
                         <Link :href="loginHref" class="font-semibold text-brand hover:underline">Masuk Demo</Link>
                     </p>
 
-                    <p class="mt-4 flex items-start gap-2 rounded-xl bg-elevated p-3 text-[11px] leading-relaxed text-muted">
-                        <i class="ph-light ph-shield-check mt-0.5 text-base" aria-hidden="true"></i>
-Mode prototipe: profil dan pendaftaran hanya tersimpan di sesi halaman ini. Email, nomor WhatsApp, dan kata sandi tidak disimpan atau dikirim.
-                    </p>
                 </div>
 
                 <div class="mt-7 grid grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-center backdrop-blur-sm">

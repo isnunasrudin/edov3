@@ -16,7 +16,6 @@ const rows = computed(() => kaderisasi.agendaPimpinan(props.pimpinanId));
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-sm font-bold">Pengkaderan Pimpinan</h2>
-                <p class="mt-1 text-xs text-muted">Event yang menautkan pimpinan ini sebagai penyelenggara, termasuk kegiatan bersama. Daftar tidak dibatasi oleh periode yang sedang dilihat.</p>
             </div>
             <Link href="/sh3d0w/kaderisasi" class="btn-secondary min-h-11">Daftar Event</Link>
         </div>

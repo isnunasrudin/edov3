@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Address;
 use App\Models\AssessmentSchema;
 use App\Models\Member;
 use App\Models\MemberNumber;
@@ -189,5 +190,112 @@ class KaderisasiManagementTest extends TestCase
         $mia = $this->getJson(route('kaderisasi.peserta.search', [$event, 'q' => '778899']))
             ->assertOk();
         $this->assertSame([$withNia->id], collect($mia->json('items'))->pluck('id')->all());
+    }
+
+    public function test_first_organizer_auto_pairs_counterpart_with_same_address_and_can_be_edited(): void
+    {
+        $admin = User::factory()->create();
+        config(['access.admin_ulids' => [$admin->ulid]]);
+        Organization::factory()->create(['code' => 'IPNU', 'name' => 'IPNU']);
+        Organization::factory()->create(['code' => 'IPPNU', 'name' => 'IPPNU']);
+        $address = Address::factory()->create(['level' => 'kabupaten', 'name' => 'Kab. Trenggalek']);
+        $otherAddress = Address::factory()->create(['level' => 'kabupaten', 'name' => 'Kab. Ponorogo']);
+        $ipnu = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPNU',
+            'level' => 'pc',
+            'address_id' => $address->id,
+            'legacy_name' => 'PC IPNU Trenggalek',
+        ]);
+        $ippnu = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPPNU',
+            'level' => 'pc',
+            'address_id' => $address->id,
+            'legacy_name' => 'PC IPPNU Trenggalek',
+        ]);
+        $oppositeAtOtherAddress = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPPNU',
+            'level' => 'pc',
+            'address_id' => $otherAddress->id,
+            'legacy_name' => 'PC IPPNU Ponorogo',
+        ]);
+        TrainingType::factory()->create(['code' => 'MAKESTA', 'type' => TrainingType::TYPE_FORMAL]);
+
+        $this->actingAs($admin)->withSession([
+            'dashboard_mode' => 'ORGANIZATION',
+            'active_organizational_unit_id' => $ipnu->id,
+        ]);
+
+        $payload = [
+            'type' => 'formal',
+            'training_type_code' => 'MAKESTA',
+            'start_date' => '2026-12-20',
+            'duration_days' => 2,
+            'location' => 'Aula',
+            'is_external' => false,
+            'external_organizer_name' => null,
+            'organizer_ids' => [$ipnu->id],
+        ];
+
+        $this->post(route('kaderisasi.store'), $payload)
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $event = TrainingEvent::query()->sole();
+        $this->assertDatabaseHas('training_organizers', [
+            'training_event_id' => $event->id,
+            'organizational_unit_id' => $ipnu->id,
+        ]);
+        $this->assertDatabaseHas('training_organizers', [
+            'training_event_id' => $event->id,
+            'organizational_unit_id' => $ippnu->id,
+        ]);
+        $this->assertDatabaseMissing('training_organizers', [
+            'training_event_id' => $event->id,
+            'organizational_unit_id' => $oppositeAtOtherAddress->id,
+        ]);
+
+        $this->patch(route('kaderisasi.update', $event), [
+            ...$payload,
+            'organizer_ids' => [$ipnu->id],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('training_organizers', [
+            'training_event_id' => $event->id,
+            'organizational_unit_id' => $ipnu->id,
+        ]);
+        $this->assertDatabaseMissing('training_organizers', [
+            'training_event_id' => $event->id,
+            'organizational_unit_id' => $ippnu->id,
+        ]);
+
+        $this->patch(route('kaderisasi.update', $event), [
+            ...$payload,
+            'organizer_ids' => [$ipnu->id, $ippnu->id],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('training_organizers', [
+            'training_event_id' => $event->id,
+            'organizational_unit_id' => $ippnu->id,
+        ]);
+
+        $externalPayload = [
+            ...$payload,
+            'is_external' => true,
+            'external_organizer_name' => 'PW IPNU Jawa Timur',
+            'organizer_ids' => [],
+        ];
+        $this->post(route('kaderisasi.store'), $externalPayload)->assertSessionHasNoErrors()->assertRedirect();
+        $externalEvent = TrainingEvent::query()->whereKeyNot($event->id)->sole();
+        $this->assertDatabaseMissing('training_organizers', ['training_event_id' => $externalEvent->id]);
+
+        $this->patch(route('kaderisasi.update', $externalEvent), [
+            ...$payload,
+            'is_external' => false,
+            'external_organizer_name' => null,
+            'organizer_ids' => [$ipnu->id],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('training_organizers', [
+            'training_event_id' => $externalEvent->id,
+            'organizational_unit_id' => $ippnu->id,
+        ]);
     }
 }

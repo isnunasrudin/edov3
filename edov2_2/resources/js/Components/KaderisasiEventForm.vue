@@ -81,7 +81,28 @@ function cancel() {
 }
 
 function addOrganizer(id) {
-    if (id && !form.organizerIds.includes(id)) form.organizerIds.push(id);
+    if (!id || form.organizerIds.includes(id)) return;
+
+    const wasEmpty = form.organizerIds.length === 0;
+    form.organizerIds.push(id);
+
+    if (!wasEmpty) return;
+
+    const selected = props.units.find((row) => row.id === id);
+
+    if (!selected?.address_id || !selected?.organization_code) return;
+
+    const counterparts = props.units.filter((row) => (
+        row.id !== id
+        && row.address_id === selected.address_id
+        && ['IPNU', 'IPPNU'].includes(row.organization_code)
+        && row.organization_code !== selected.organization_code
+    ));
+    const counterpart = counterparts.find((row) => row.level === selected.level) ?? counterparts[0];
+
+    if (counterpart && !form.organizerIds.includes(counterpart.id)) {
+        form.organizerIds.push(counterpart.id);
+    }
 }
 
 function removeOrganizer(id) {
@@ -242,6 +263,7 @@ async function submit() {
                                 </button>
                             </li>
                         </ul>
+                        <p class="mt-2 text-[11px] text-muted">Jika daftar masih kosong, memilih pimpinan otomatis menambahkan pimpinan banom lain dengan alamat yang sama. Keduanya tetap dapat dilepas atau diubah.</p>
                     </div>
                 </div>
 

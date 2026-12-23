@@ -22,6 +22,7 @@ use App\Models\TrainingType;
 use App\Models\User;
 use App\Support\Access;
 use App\Support\CertificateNumbering;
+use App\Support\OrganizerUnits;
 use App\Support\TextNormalizer;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -346,6 +347,10 @@ class TrainingEventController extends Controller
         $data = $this->validatedEvent($request);
         $type = $this->resolveTrainingType($data);
 
+        if (empty($data['is_external'])) {
+            $data['organizer_ids'] = OrganizerUnits::withCounterpart((array) ($data['organizer_ids'] ?? []));
+        }
+
         if (! app(Access::class)->isAdmin($request->user())) {
             $units = OrganizationalUnit::query()->whereIn('id', (array) ($data['organizer_ids'] ?? []))->get();
             abort_unless(
@@ -399,6 +404,10 @@ class TrainingEventController extends Controller
 
         $data = $this->validatedEvent($request);
         $type = $this->resolveTrainingType($data);
+
+        if (empty($data['is_external']) && ! $event->organizationalUnits()->exists()) {
+            $data['organizer_ids'] = OrganizerUnits::withCounterpart((array) ($data['organizer_ids'] ?? []));
+        }
 
         $event->update([
             'training_type_id' => $type->getKey(),
@@ -1296,19 +1305,11 @@ class TrainingEventController extends Controller
     /**
      * Pilihan unit organisasi untuk pemilih penyelenggara.
      *
-     * @return list<array{id: string, name: string}>
+     * @return list<array{id: string, name: string, address_id: string|null, organization_code: string, level: string}>
      */
     private function unitOptions(): array
     {
-        return OrganizationalUnit::query()
-            ->active()
-            ->orderBy('legacy_name')
-            ->get(['id', 'legacy_name'])
-            ->map(fn (OrganizationalUnit $unit): array => [
-                'id' => $unit->getKey(),
-                'name' => (string) $unit->legacy_name,
-            ])
-            ->all();
+        return OrganizerUnits::options();
     }
 
     /**

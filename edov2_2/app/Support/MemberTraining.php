@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Member;
-use App\Models\OrganizationalUnit;
 use App\Models\StoredFile;
 use App\Models\TrainingEnrollment;
 use App\Models\TrainingEvent;
@@ -180,7 +179,9 @@ final class MemberTraining
                     ->all(),
             ]);
 
-            foreach (array_unique((array) ($data['organizer_ids'] ?? [])) as $unitId) {
+            $organizerIds = OrganizerUnits::withCounterpart((array) ($data['organizer_ids'] ?? []));
+
+            foreach ($organizerIds as $unitId) {
                 TrainingOrganizer::assign($event->getKey(), (string) $unitId);
             }
 
@@ -196,19 +197,11 @@ final class MemberTraining
     }
 
     /**
-     * @return list<array{id: string, name: string}>
+     * @return list<array{id: string, name: string, address_id: string|null, organization_code: string, level: string}>
      */
     public static function unitOptions(): array
     {
-        return OrganizationalUnit::query()
-            ->active()
-            ->orderBy('legacy_name')
-            ->get(['id', 'legacy_name'])
-            ->map(fn ($unit): array => [
-                'id' => $unit->getKey(),
-                'name' => (string) $unit->legacy_name,
-            ])
-            ->all();
+        return OrganizerUnits::options();
     }
 
     /**

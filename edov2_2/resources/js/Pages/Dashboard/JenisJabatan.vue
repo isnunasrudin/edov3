@@ -8,6 +8,7 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import BaseModal from '@/Components/BaseModal.vue';
 import JenisJabatanFormFields from '@/Components/JenisJabatanFormFields.vue';
+import JenisJabatanTreeNode from '@/Components/JenisJabatanTreeNode.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import { showToast } from '@/composables/useToast';
 import { formatNumber } from '@/utils/format';
@@ -16,6 +17,7 @@ defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const props = defineProps({
     tree: { type: Array, default: () => [] },
+    parentOptions: { type: Array, default: () => [] },
     positions: { type: Object, default: null },
     filters: { type: Object, default: () => ({ q: '', org: 'semua', type: 'semua', status: 'semua' }) },
     stats: { type: Object, default: () => ({ total: 0, pengurus: 0, anggota: 0, nonaktif: 0 }) },
@@ -74,6 +76,16 @@ function openForm(row = null, defaults = null) {
     formOpen.value = true;
 }
 
+function openChildForm(node) {
+    openForm(null, {
+        parent_id: node.id,
+        organization_code: node.org,
+        category: node.category,
+        type: node.type,
+        multiple: node.multiple,
+    });
+}
+
 function submit(payload) {
     error.value = '';
     const options = {
@@ -83,7 +95,7 @@ function submit(payload) {
             showToast(editing.value ? 'Jenis jabatan diperbarui.' : 'Jenis jabatan ditambahkan.');
         },
         onError: (errors) => {
-            error.value = errors.code ?? errors.name ?? errors.is_default ?? 'Jenis jabatan gagal disimpan.';
+            error.value = errors.parent_id ?? errors.allowed_levels ?? errors.code ?? errors.name ?? errors.is_default ?? 'Jenis jabatan gagal disimpan.';
         },
     };
 
@@ -184,26 +196,17 @@ function confirmDelete() {
 
                         <div v-show="isOpen(categoryNode.id)">
                             <div v-if="categoryNode.children.length" class="divide-y divide-line/50 border-t border-line/40">
-                                <div v-for="row in categoryNode.children" :key="row.id" class="flex items-center gap-2 px-2 py-1 pl-9 sm:pl-12">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="truncate text-xs font-semibold">{{ row.name }}</span>
-                                            <span v-if="row.default" class="badge px-1.5 py-0 text-[10px] bg-brand-soft text-brand">Bawaan</span>
-                                            <StatusBadge :status="row.active ? 'Aktif' : 'Non-aktif'" />
-                                        </div>
-                                        <p class="truncate text-[10px] text-muted">
-                                            <span class="font-mono">{{ row.code }}</span> · {{ row.type }}{{ row.multiple ? ' · jamak' : '' }}{{ row.restricted ? ' · PR/PK' : '' }} · {{ row.used }} dipakai
-                                        </p>
-                                    </div>
-                                    <div v-if="canManage" class="flex shrink-0 items-center justify-end gap-0.5">
-                                        <button type="button" class="icon-btn-sm h-7 w-7" :aria-label="`Ubah ${row.name}`" title="Ubah jabatan" @click="openForm(row)">
-                                            <i class="ph-light ph-pencil-simple text-sm" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" class="icon-btn-sm h-7 w-7 hover:text-danger disabled:opacity-40" :disabled="row.default || row.used > 0" :aria-label="`Hapus ${row.name}`" title="Hapus jabatan" @click="deleting = row">
-                                            <i class="ph-light ph-trash text-sm" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </div>
+                                <JenisJabatanTreeNode
+                                    v-for="row in categoryNode.children"
+                                    :key="row.id"
+                                    :node="row"
+                                    :can-manage="canManage"
+                                    :collapsed="collapsed"
+                                    @toggle="toggle"
+                                    @add-child="openChildForm"
+                                    @edit="openForm"
+                                    @delete="deleting = $event"
+                                />
                             </div>
                             <p v-else class="px-2 py-1 pl-9 text-[11px] text-muted sm:pl-12">Belum ada jabatan pada kategori ini.</p>
                         </div>
@@ -219,6 +222,7 @@ function confirmDelete() {
             v-if="formOpen"
             :row="editing"
             :preset="preset"
+            :parent-options="parentOptions"
             :error="error"
             :categories="CATEGORIES"
             :types="TYPES"

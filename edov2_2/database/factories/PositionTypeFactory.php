@@ -20,6 +20,7 @@ class PositionTypeFactory extends Factory
     {
         return [
             'role_id' => null,
+            'parent_id' => null,
             'organization_code' => Organization::factory(),
             'code' => fake()->unique()->slug(2),
             'name' => fake()->jobTitle(),
@@ -27,8 +28,33 @@ class PositionTypeFactory extends Factory
             'type' => 'Pengurus',
             'allows_multiple_holders' => false,
             'restricted_to_village_or_institution_units' => false,
+            'allowed_levels' => null,
             'is_active' => true,
         ];
+    }
+
+    /**
+     * Jadikan jabatan sebagai sub-jabatan dari induk.
+     */
+    public function childOf(PositionType $parent): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'parent_id' => $parent->getKey(),
+            'organization_code' => $parent->organization_code,
+            'category' => $parent->category,
+        ]);
+    }
+
+    /**
+     * Batasi jabatan ke tingkat pimpinan tertentu.
+     *
+     * @param  list<string>  $levels
+     */
+    public function forLevels(array $levels): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'allowed_levels' => $levels,
+        ]);
     }
 
     /**
@@ -41,6 +67,7 @@ class PositionTypeFactory extends Factory
             'type' => 'Anggota',
             'allows_multiple_holders' => true,
             'restricted_to_village_or_institution_units' => true,
+            'allowed_levels' => ['pk', 'pr'],
         ]);
     }
 }

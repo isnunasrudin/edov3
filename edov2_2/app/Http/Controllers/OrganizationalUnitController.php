@@ -253,6 +253,7 @@ class OrganizationalUnitController extends Controller
                 ->orderBy('name')
                 ->get([
                     'id',
+                    'parent_id',
                     'name',
                     'code',
                     'organization_code',
@@ -261,6 +262,7 @@ class OrganizationalUnitController extends Controller
                     'sort_order',
                     'is_default',
                     'restricted_to_village_or_institution_units',
+                    'allowed_levels',
                 ])
             : collect();
 
@@ -318,6 +320,7 @@ class OrganizationalUnitController extends Controller
                 'options' => [
                     'positions' => $positions->map(fn (PositionType $position): array => [
                         'id' => $position->getKey(),
+                        'parent_id' => $position->parent_id,
                         'name' => $position->name,
                         'code' => $position->code,
                         'organization_code' => $position->organization_code,
@@ -326,6 +329,7 @@ class OrganizationalUnitController extends Controller
                         'sort_order' => $position->sort_order,
                         'is_default' => (bool) $position->is_default,
                         'restricted_to_village_or_institution_units' => (bool) $position->restricted_to_village_or_institution_units,
+                        'allowed_levels' => $position->effectiveAllowedLevels(),
                     ])->all(),
                     'members' => $members->map(fn (Member $member): array => [
                         'id' => $member->getKey(),

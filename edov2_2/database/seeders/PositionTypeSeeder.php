@@ -52,6 +52,7 @@ class PositionTypeSeeder extends Seeder
                     'type' => $type,
                     'allows_multiple_holders' => $allowsMultiple,
                     'restricted_to_village_or_institution_units' => $onlyVillageOrInstitution,
+                    'allowed_levels' => $onlyVillageOrInstitution ? ['pk', 'pr'] : null,
                     'is_active' => $isActive,
                     'sort_order' => $sortOrder,
                     'is_default' => $isDefault,

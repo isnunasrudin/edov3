@@ -627,10 +627,9 @@ class MemberProfileController extends Controller
             ]);
         }
 
-        if (($position->type === 'Anggota' || $position->restricted_to_village_or_institution_units)
-            && ! in_array($term->organizationalUnit?->level, ['pk', 'pr'], true)) {
+        if (! $position->allowsUnitLevel($term->organizationalUnit?->level)) {
             throw ValidationException::withMessages([
-                'position_type_id' => 'Jabatan Anggota hanya tersedia untuk pimpinan PK atau PR.',
+                'position_type_id' => 'Jabatan ini tidak tersedia untuk tingkat pimpinan tersebut.',
             ]);
         }
     }

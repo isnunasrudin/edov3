@@ -13,17 +13,49 @@ const emit = defineEmits(['update:modelValue']);
 const categoryOrder = ['Pengurus Harian', 'Departemen', 'Lembaga', 'Badan'];
 const open = reactive(new Set());
 
+const sortPosition = (a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999) || a.name.localeCompare(b.name);
+
 const tree = computed(() => {
+    const positions = props.positions ?? [];
+    const byId = new Map(positions.map((position) => [String(position.id), position]));
+    const childrenByParent = new Map();
+    const roots = [];
+
+    for (const position of positions) {
+        const parentId = position.parent_id !== null && position.parent_id !== undefined
+            ? String(position.parent_id)
+            : null;
+
+        if (parentId && byId.has(parentId) && parentId !== String(position.id)) {
+            const children = childrenByParent.get(parentId) ?? [];
+            children.push(position);
+            childrenByParent.set(parentId, children);
+        } else {
+            roots.push(position);
+        }
+    }
+
+    const build = (position, visited = new Set()) => {
+        const id = String(position.id);
+        if (visited.has(id)) return { ...position, id, children: [] };
+
+        const next = new Set(visited);
+        next.add(id);
+        const children = (childrenByParent.get(id) ?? [])
+            .filter((child) => !next.has(String(child.id)))
+            .sort(sortPosition)
+            .map((child) => build(child, next));
+
+        return { ...position, id, children };
+    };
+
     const groups = new Map();
 
-    for (const position of props.positions) {
-        const category = position.category || 'Jabatan';
-
-        if (!groups.has(category)) {
-            groups.set(category, []);
-        }
-
-        groups.get(category).push({ ...position, category });
+    for (const root of roots) {
+        const category = root.category || 'Jabatan';
+        const children = groups.get(category) ?? [];
+        children.push(build(root));
+        groups.set(category, children);
     }
 
     return [...groups.entries()]
@@ -35,62 +67,96 @@ const tree = computed(() => {
         .map(([name, children]) => ({
             id: `category:${name}`,
             name,
-            children: children.sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999) || a.name.localeCompare(b.name)),
+            rowType: 'category',
+            children: children.sort(sortPosition),
         }));
 });
 
-const allPositions = computed(() => tree.value.flatMap((group) => group.children.map((position) => ({
-    ...position,
-    categoryId: group.id,
-    categoryName: group.name,
-}))));
-const positionById = computed(() => new Map(allPositions.value.map((position) => [position.id, position])));
-const selected = computed(() => (props.modelValue ? positionById.value.get(props.modelValue) ?? null : null));
-const selectedPath = computed(() => (selected.value ? `${selected.value.categoryName} · ${selected.value.name}` : ''));
+const positionIndex = computed(() => {
+    const map = new Map();
+
+    const walk = (nodes, categoryName, pathNames = [], ancestorIds = []) => {
+        for (const node of nodes) {
+            const id = String(node.id);
+            const nextPath = [...pathNames, node.name];
+            map.set(id, {
+                position: node,
+                categoryId: `category:${categoryName}`,
+                categoryName,
+                ancestorIds,
+                pathNames: nextPath,
+            });
+            walk(node.children ?? [], categoryName, nextPath, [...ancestorIds, id]);
+        }
+    };
+
+    for (const group of tree.value) {
+        walk(group.children, group.name);
+    }
+
+    return map;
+});
+
+const selected = computed(() => (
+    props.modelValue ? positionIndex.value.get(String(props.modelValue)) ?? null : null
+));
+const selectedPath = computed(() => (
+    selected.value ? `${selected.value.categoryName} · ${selected.value.pathNames.join(' / ')}` : ''
+));
 
 const visibleRows = computed(() => {
     const rows = [];
 
-    for (const group of tree.value) {
-        const expanded = open.has(group.id);
+    const flatten = (nodes, depth) => {
+        for (const node of nodes) {
+            const id = String(node.id);
+            const hasChildren = node.children.length > 0;
+            const isOpen = open.has(id);
 
+            rows.push({
+                ...node,
+                rowType: 'position',
+                id,
+                depth,
+                hasChildren,
+                open: isOpen,
+            });
+
+            if (hasChildren && isOpen) {
+                flatten(node.children, depth + 1);
+            }
+        }
+    };
+
+    for (const group of tree.value) {
+        const isOpen = open.has(group.id);
         rows.push({
             id: group.id,
+            rowType: 'category',
             name: group.name,
-            rowType: 'group',
             depth: 0,
-            expandable: group.children.length > 0,
-            open: expanded,
+            open: isOpen,
+            hasChildren: group.children.length > 0,
             childrenCount: group.children.length,
         });
 
-        if (expanded) {
-            for (const position of group.children) {
-                rows.push({
-                    ...position,
-                    rowType: 'leaf',
-                    depth: 1,
-                    categoryId: group.id,
-                    categoryName: group.name,
-                });
-            }
-        }
+        if (isOpen) flatten(group.children, 1);
     }
 
     return rows;
 });
 
-function toggle(group) {
+function toggle(row) {
     if (props.disabled) return;
 
-    if (open.has(group.id)) open.delete(group.id);
-    else open.add(group.id);
+    if (open.has(row.id)) open.delete(row.id);
+    else open.add(row.id);
 }
 
 function select(row) {
     if (props.disabled) return;
 
-    if (row.rowType === 'group') {
+    if (row.rowType === 'category') {
         toggle(row);
         return;
     }
@@ -104,10 +170,11 @@ function clear() {
     emit('update:modelValue', '');
 }
 
-watch(selected, (position) => {
-    if (position) {
-        open.add(position.categoryId);
-    }
+watch(selected, (entry) => {
+    if (!entry) return;
+
+    open.add(entry.categoryId);
+    for (const id of entry.ancestorIds) open.add(id);
 }, { immediate: true });
 </script>
 
@@ -117,7 +184,7 @@ watch(selected, (position) => {
             Jabatan <span class="text-danger">*</span>
         </p>
         <div class="rounded-xl border border-line/70 bg-surface">
-            <div class="flex items-center justify-between gap-2 border-b border-line/60 px-3 py-2">
+            <div class="flex items-center justify-between gap-2 border-b border-line/60 px-3 py-1.5">
                 <div class="min-w-0">
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Dipilih</p>
                     <p class="mt-0.5 truncate text-xs font-semibold" :class="selected ? 'text-ink' : 'text-muted'">
@@ -129,21 +196,21 @@ watch(selected, (position) => {
                 </button>
             </div>
 
-            <div class="max-h-64 overflow-y-auto p-2">
+            <div class="max-h-64 overflow-y-auto p-1.5">
                 <div v-if="visibleRows.length" class="space-y-0.5">
                     <div
                         v-for="row in visibleRows"
                         :key="row.id"
                         :class="[
                             'flex items-center gap-1 rounded-lg pr-2',
-                            row.rowType === 'leaf' && row.id === modelValue ? 'bg-brand-soft/70' : 'hover:bg-elevated/60',
+                            row.rowType === 'position' && row.id === modelValue ? 'bg-brand-soft/70' : 'hover:bg-elevated/60',
                         ]"
-                        :style="{ paddingLeft: `${row.depth * 14}px` }"
+                        :style="{ paddingLeft: `${row.depth * 12}px` }"
                     >
-                        <template v-if="row.rowType === 'group'">
+                        <template v-if="row.rowType === 'category'">
                             <button
                                 type="button"
-                                class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted hover:bg-elevated hover:text-ink disabled:cursor-not-allowed"
+                                class="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted hover:bg-elevated hover:text-ink disabled:cursor-not-allowed"
                                 :aria-label="`${row.open ? 'Tutup' : 'Buka'} ${row.name}`"
                                 :aria-expanded="row.open"
                                 :disabled="disabled"
@@ -163,7 +230,18 @@ watch(selected, (position) => {
                         </template>
 
                         <template v-else>
-                            <span class="h-8 w-8 shrink-0"></span>
+                            <button
+                                v-if="row.hasChildren"
+                                type="button"
+                                class="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted hover:bg-elevated hover:text-ink disabled:cursor-not-allowed"
+                                :aria-label="`${row.open ? 'Tutup' : 'Buka'} sub-jabatan ${row.name}`"
+                                :aria-expanded="row.open"
+                                :disabled="disabled"
+                                @click.stop="toggle(row)"
+                            >
+                                <i :class="['ph-light text-sm', row.open ? 'ph-caret-down' : 'ph-caret-right']" aria-hidden="true"></i>
+                            </button>
+                            <span v-else class="h-7 w-7 shrink-0"></span>
                             <button
                                 type="button"
                                 class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 text-left disabled:cursor-not-allowed"
@@ -182,7 +260,7 @@ watch(selected, (position) => {
                         </template>
                     </div>
                 </div>
-                <p v-else class="px-3 py-6 text-center text-xs text-muted">Jabatan tidak ditemukan.</p>
+                <p v-else class="px-3 py-4 text-center text-xs text-muted">Jabatan tidak ditemukan.</p>
             </div>
         </div>
         <p v-if="error" class="mt-1 text-[11px] font-medium text-danger" role="alert">{{ error }}</p>

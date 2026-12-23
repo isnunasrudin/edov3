@@ -191,9 +191,10 @@ final class MemberProfile
                 'positions' => PositionType::query()
                     ->where('is_active', true)
                     ->orderBy('sort_order')
-                    ->get(['id', 'name', 'code', 'organization_code', 'category', 'type', 'sort_order', 'is_default', 'restricted_to_village_or_institution_units'])
+                    ->get(['id', 'parent_id', 'name', 'code', 'organization_code', 'category', 'type', 'sort_order', 'is_default', 'restricted_to_village_or_institution_units', 'allowed_levels'])
                     ->map(fn (PositionType $position): array => [
                         'id' => $position->getKey(),
+                        'parent_id' => $position->parent_id,
                         'name' => $position->name,
                         'code' => $position->code,
                         'category' => $position->category,
@@ -202,6 +203,7 @@ final class MemberProfile
                         'sort_order' => $position->sort_order,
                         'is_default' => (bool) $position->is_default,
                         'restricted_to_village_or_institution_units' => (bool) $position->restricted_to_village_or_institution_units,
+                        'allowed_levels' => $position->effectiveAllowedLevels(),
                     ])->all(),
                 'units' => MemberTraining::unitOptions(),
             ],

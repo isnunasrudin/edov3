@@ -44,6 +44,23 @@ class LetterPolicy
         return $this->canManageDraft($user, $letter);
     }
 
+    public function revise(User $user, Letter $letter): bool
+    {
+        if ($letter->status !== 'ISSUED' || $letter->deleted_at !== null) {
+            return false;
+        }
+
+        $senders = $letter->archiveEntries()->unarchived()->where('direction', 'OUTGOING')->with('organizationalUnit')->get();
+        if (! $senders->contains(fn ($entry): bool => $entry->organizationalUnit?->archived_at === null
+            && $entry->organizationalUnit !== null && $this->access->can($user, $entry->organizationalUnit, 'letter.manage'))) {
+            return false;
+        }
+
+        return ! $letter->archiveEntries()->where('direction', 'INCOMING')
+            ->where(fn ($query) => $query->whereNotNull('first_received_at')->orWhere('status', '!=', 'PENDING'))
+            ->exists();
+    }
+
     /**
      * Menghapus draf surat.
      */

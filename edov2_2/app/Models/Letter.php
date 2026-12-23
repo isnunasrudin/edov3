@@ -129,6 +129,21 @@ class Letter extends Model
         return $this->hasMany(LetterArchiveEntry::class);
     }
 
+    public function fillPartyMailboxes(string $date): void
+    {
+        $parties = $this->parties()->whereNotNull('organizational_unit_id')->get();
+        foreach ($parties as $party) {
+            $isSender = $party->party_role === 'SENDER';
+            $this->archiveEntries()->firstOrCreate([
+                'organizational_unit_id' => $party->organizational_unit_id,
+                'direction' => $isSender ? 'OUTGOING' : 'INCOMING',
+            ], [
+                'sent_or_received_date' => $date,
+                'status' => $isSender ? 'ISSUED' : 'PENDING',
+            ]);
+        }
+    }
+
     /**
      * Berkas PDF final, pindaian, dan lampiran.
      *

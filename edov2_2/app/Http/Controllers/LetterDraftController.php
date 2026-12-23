@@ -31,6 +31,13 @@ class LetterDraftController extends Controller
 
         return Inertia::render('Dashboard/PersuratanTulisBaru', [
             'letter' => $letter === null ? null : $this->payload($letter),
+            'recipientOptions' => fn () => $letter === null ? [] : OrganizationalUnit::query()->active()
+                ->whereKeyNot($letter->draft_organizational_unit_id)
+                ->with('address:id,name')->orderBy('legacy_name')->orderBy('id')->get()
+                ->map(fn (OrganizationalUnit $unit): array => [
+                    'value' => $unit->getKey(),
+                    'label' => $unit->legacy_name ?: trim(strtoupper($unit->level).' '.$unit->organization_code.' '.$unit->address?->name),
+                ]),
         ]);
     }
 
@@ -178,6 +185,7 @@ class LetterDraftController extends Controller
             ],
             'updated_at' => $letter->updated_at?->toIso8601String(),
             'berkas' => ($attachment = $letter->attachments()
+                ->where('role', 'FINAL_PDF')
                 ->with('file:id,original_name')
                 ->orderByDesc('created_at')
                 ->first()) === null ? null : [

@@ -88,6 +88,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/sh3d0w/persuratan', [LetterArchiveController::class, 'index'])->name('persuratan');
         Route::get('/sh3d0w/persuratan/surat-masuk', [LetterArchiveController::class, 'incoming'])->name('persuratan.masuk');
         Route::get('/sh3d0w/persuratan/surat-keluar', [LetterArchiveController::class, 'outgoing'])->name('persuratan.keluar');
+        Route::get('/sh3d0w/persuratan/surat/{entry}', [LetterArchiveController::class, 'show'])->name('persuratan.surat.show');
         Route::get('/sh3d0w/persuratan/template-surat', [LetterTemplateController::class, 'index'])->name('persuratan.template-surat');
         Route::get('/sh3d0w/jenis-surat', [LetterIndexCodeController::class, 'index'])->name('jenis-surat');
     });
@@ -109,10 +110,13 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:letters.manage')
         ->name('persuratan.terbitkan');
     Route::middleware('can:letters.manage')->group(function () {
+        Route::get('/sh3d0w/persuratan/surat-masuk/catat', [LetterArchiveController::class, 'create'])->defaults('jenis', 'masuk')->name('persuratan.masuk.catat');
+        Route::get('/sh3d0w/persuratan/surat-keluar/catat', [LetterArchiveController::class, 'create'])->defaults('jenis', 'keluar')->name('persuratan.keluar.catat');
         Route::get('/sh3d0w/persuratan/arsip/pratinjau-nomor', [LetterArchiveController::class, 'previewNumber'])->name('persuratan.arsip.nomor.preview');
         Route::post('/sh3d0w/persuratan/arsip', [LetterArchiveController::class, 'store'])->name('persuratan.arsip.store');
+        Route::get('/sh3d0w/persuratan/surat/{entry}/edit', [LetterArchiveController::class, 'edit'])->name('persuratan.surat.edit');
+        Route::patch('/sh3d0w/persuratan/surat/{entry}', [LetterArchiveController::class, 'update'])->name('persuratan.surat.update');
         Route::patch('/sh3d0w/persuratan/arsip/{entry}/status', [LetterArchiveController::class, 'updateStatus'])->name('persuratan.arsip.status');
-        Route::delete('/sh3d0w/persuratan/arsip/{entry}', [LetterArchiveController::class, 'destroy'])->name('persuratan.arsip.destroy');
     });
     Route::get('/sh3d0w/persuratan/template-surat/editor', [LetterTemplateController::class, 'editor'])->name('persuratan.template-surat.editor');
     Route::get('/sh3d0w/persuratan/template-surat/tulis', [LetterTemplateController::class, 'publicEditor'])->name('persuratan.template-surat.tulis');

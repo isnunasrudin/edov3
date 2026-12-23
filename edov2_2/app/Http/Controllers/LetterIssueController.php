@@ -10,6 +10,7 @@ use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class LetterIssueController extends Controller
@@ -23,6 +24,8 @@ class LetterIssueController extends Controller
             'organizational_unit_id' => ['required', 'string', 'max:26', 'exists:organizational_units,id'],
             'joint_partner_id' => ['nullable', 'string', 'max:26', 'exists:organizational_units,id'],
             'idempotency_key' => ['nullable', 'string', 'max:100'],
+            'recipient_ids' => ['sometimes', 'array', 'list', 'max:50'],
+            'recipient_ids.*' => ['required', 'string', 'max:26', 'distinct', 'different:organizational_unit_id', Rule::exists('organizational_units', 'id')->whereNull('archived_at')],
         ]);
 
         Gate::authorize('issue', $letter);
@@ -47,11 +50,12 @@ class LetterIssueController extends Controller
                 $publisher,
                 $partner,
                 $data['idempotency_key'] ?? null,
+                $data['recipient_ids'] ?? [],
             );
         } catch (DomainException $exception) {
             throw ValidationException::withMessages(['letter' => $exception->getMessage()]);
         }
 
-        return back()->with('status', 'Letter issued: '.$issued->full_number);
+        return redirect()->route('persuratan.keluar')->with('status', 'Surat diterbitkan: '.$issued->full_number);
     }
 }

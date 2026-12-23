@@ -1,28 +1,34 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import BaseModal from './BaseModal.vue';
-import SearchSelect from './SearchSelect.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import AppLayout from '@/Layouts/AppLayout.vue';
+import PageHeader from '@/Components/PageHeader.vue';
+import SearchSelect from '@/Components/SearchSelect.vue';
+import { showToast } from '@/composables/useToast';
+import { ARSIP_SURAT } from '@/utils/persuratan';
 import { todayISO } from '@/utils/format';
 import { pascalCase } from '@/utils/normalize';
 
+defineOptions({ layout: AppLayout });
+
 const props = defineProps({
-    open: { type: Boolean, default: false },
     jenis: { type: String, default: 'masuk' },
     units: { type: Array, default: () => [] },
     partyUnits: { type: Array, default: () => [] },
     activeUnitId: { type: String, default: null },
     indexCodes: { type: Array, default: () => [] },
-    error: { type: String, default: '' },
-    processing: { type: Boolean, default: false },
+    storeUrl: { type: String, required: true },
 });
 
-const emit = defineEmits(['close', 'submit']);
+const error = ref('');
+const processing = ref(false);
+const archive = computed(() => ARSIP_SURAT[props.jenis]);
+const title = computed(() => `Catat ${archive.value.label}`);
 const direction = computed(() => props.jenis === 'keluar' ? 'OUTGOING' : 'INCOMING');
 const ownerSide = computed(() => props.jenis === 'keluar' ? 'senders' : 'recipients');
 const dateLabel = computed(() => props.jenis === 'keluar' ? 'Tanggal dikirim' : 'Tanggal diterima');
 const sides = [{ key: 'senders', label: 'Pengirim' }, { key: 'recipients', label: 'Penerima' }];
 let nextPartyId = 0;
-const fileKey = ref(0);
 const revision = ref(0);
 const preview = ref(null);
 const previewError = ref('');
@@ -34,8 +40,7 @@ function addParty(side) {
     form[side].push({ id: ++nextPartyId, kind: 'manual', name: '', unitId: null });
 }
 
-watch(() => props.open, (open) => {
-    if (!open) return;
+watch(() => props.jenis, () => {
     Object.assign(form, {
         organizational_unit_id: props.units.find((unit) => unit.id === props.activeUnitId)?.id ?? props.units[0]?.id ?? '',
         senders: [], recipients: [], subject: '', letter_date: '', sent_or_received_date: todayISO(),
@@ -43,7 +48,6 @@ watch(() => props.open, (open) => {
         letter_index_code_id: '', notes: '', file: null,
     });
     addParty(ownerSide.value === 'senders' ? 'recipients' : 'senders');
-    fileKey.value++;
 }, { immediate: true });
 
 function partyOptions(side, party) {
@@ -71,7 +75,7 @@ watch([isJoint, matchingPartners], ([joint, partners]) => {
 });
 
 const previewUrl = computed(() => {
-    if (!props.open || !automatic.value || !owner.value || !form.letter_date || !form.letter_index_code_id || (isJoint.value && !selectedPartner.value)) return '';
+    if (!automatic.value || !owner.value || !form.letter_date || !form.letter_index_code_id || (isJoint.value && !selectedPartner.value)) return '';
     const params = new URLSearchParams({
         organizational_unit_id: owner.value.id,
         letter_index_code_id: form.letter_index_code_id,
@@ -109,12 +113,14 @@ const ready = computed(() => !!form.file && (!automatic.value || !!suggestedNumb
 ].every((party) => party.kind === 'unit' ? !!party.unitId : !!party.name.trim()));
 
 function submit() {
-    if (!ready.value || props.processing) return;
+    if (!ready.value || processing.value) return;
     const serialize = (rows) => rows.map((party) => party.kind === 'unit'
         ? { organizational_unit_id: party.unitId }
         : { name: pascalCase(party.name) });
 
-    emit('submit', {
+    error.value = '';
+    processing.value = true;
+    router.post(props.storeUrl, {
         direction: direction.value,
         organizational_unit_id: form.organizational_unit_id,
         senders: serialize(form.senders),
@@ -128,27 +134,42 @@ function submit() {
         letter_index_code_id: form.letter_index_code_id || null,
         notes: form.notes.trim() || null,
         file: form.file,
+    }, {
+        forceFormData: true,
+        onSuccess: () => showToast('Surat dicatat.'),
+        onError: (errors) => { error.value = Object.values(errors).flat()[0] ?? 'Surat gagal dicatat.'; },
+        onFinish: () => { processing.value = false; },
     });
 }
 </script>
 
 <template>
-    <BaseModal :open="open" :title="jenis === 'keluar' ? 'Catat Surat Keluar' : 'Catat Surat Masuk'"
-        size="lg" @close="!processing && $emit('close')">
-        <form v-if="open" class="space-y-4 p-5" @submit.prevent="submit">
+    <Head :title="title" />
+    <PageHeader :title="title" :icon="archive.icon">
+        <template #actions>
+            <Link :href="archive.href" class="btn-secondary min-h-11">
+                <i class="ph-light ph-arrow-left" aria-hidden="true"></i> Kembali
+            </Link>
+        </template>
+    </PageHeader>
+    <div class="mt-6 max-w-5xl">
+        <form class="card space-y-5 p-4 sm:p-6" @submit.prevent="submit">
+            <p class="text-sm text-muted">Surat akan tampil di Surat Keluar pengirim dan Surat Masuk penerima yang dipilih dari daftar pimpinan EDO.</p>
             <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
             <p v-if="!units.length" class="rounded-xl bg-accent-soft p-3 text-xs text-accent">
                 Akun ini belum punya pimpinan dengan izin kelola surat.
             </p>
-            <div>
-                <label for="arsip-unit" class="label">Pimpinan pencatat <span class="text-danger">*</span></label>
-                <select id="arsip-unit" v-model="form.organizational_unit_id" class="select" required data-autofocus @change="selectOwner">
-                    <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-                </select>
-            </div>
-            <div>
-                <label for="arsip-perihal" class="label">Perihal <span class="text-danger">*</span></label>
-                <input id="arsip-perihal" v-model="form.subject" class="input" maxlength="255" required @blur="form.subject = pascalCase(form.subject)" />
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="arsip-unit" class="label">Pimpinan pencatat <span class="text-danger">*</span></label>
+                    <select id="arsip-unit" v-model="form.organizational_unit_id" class="select" required data-autofocus @change="selectOwner">
+                        <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="arsip-perihal" class="label">Perihal <span class="text-danger">*</span></label>
+                    <input id="arsip-perihal" v-model="form.subject" class="input" maxlength="255" required @blur="form.subject = pascalCase(form.subject)" />
+                </div>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
@@ -190,7 +211,7 @@ function submit() {
                     <p v-if="automatic" id="arsip-nomor-status" class="mt-1 text-xs" :class="previewError ? 'text-danger' : 'text-muted'" aria-live="polite">{{ previewError || (previewLoading ? 'Menghitung nomor…' : (!form.letter_date || !form.letter_index_code_id ? 'Isi tanggal surat dan kode indeks.' : '')) }}</p>
                 </div>
             </div>
-            <fieldset v-for="side in sides" :key="side.key" class="space-y-2 border-t border-line pt-3">
+            <fieldset v-for="side in sides" :key="side.key" class="min-w-0 space-y-2 border-t border-line pt-3">
                 <legend class="label">{{ side.label }} <span class="text-danger">*</span></legend>
                 <p v-if="side.key === ownerSide && owner" class="rounded-lg bg-elevated px-3 py-2 text-sm">
                     {{ owner.name }} <span class="ml-1 text-xs text-muted">(pimpinan pencatat)</span>
@@ -218,7 +239,7 @@ function submit() {
             </fieldset>
             <div>
                 <label for="arsip-pdf" class="label">Berkas PDF <span class="text-danger">*</span></label>
-                <input id="arsip-pdf" :key="fileKey" class="input min-h-11 py-2" type="file" accept=".pdf,application/pdf" required
+                <input id="arsip-pdf" class="input min-h-11 py-2" type="file" accept=".pdf,application/pdf" required
                     @change="form.file = $event.target.files[0] ?? null" />
             </div>
             <div>
@@ -226,9 +247,9 @@ function submit() {
                 <textarea id="arsip-catatan" v-model="form.notes" class="input min-h-20" maxlength="1000"></textarea>
             </div>
             <div class="flex justify-end gap-2 border-t border-line pt-4">
-                <button type="button" class="btn-secondary" :disabled="processing" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary" :disabled="!units.length || !ready || processing">{{ processing ? 'Menyimpan…' : 'Simpan Arsip' }}</button>
+                <Link :href="archive.href" class="btn-secondary">Batal</Link>
+                <button type="submit" class="btn-primary" :disabled="!units.length || !ready || processing">{{ processing ? 'Menyimpan…' : 'Simpan Surat' }}</button>
             </div>
         </form>
-    </BaseModal>
+    </div>
 </template>

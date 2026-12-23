@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Letter;
-use App\Models\LetterArchiveEntry;
 use App\Models\LetterIndexCode;
 use App\Models\LetterNumberAllocation;
 use App\Models\OrganizationalUnit;
@@ -14,26 +13,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Penerbitan surat.
- *
- * Satu transaksi mengunci draf, mengambil nomor (atau memakai nomor manual),
- * mencatat alokasi, mencatat nomor terdaftar, dan membuat entri arsip keluar.
- * Idempotency key yang sama mengembalikan surat yang sudah terbit.
+ * Issues and delivers a letter in a single transaction.
  */
 final class LetterIssuance
 {
     public function __construct(private LetterNumbering $numbering) {}
 
     /**
-     * Terbitkan draf dan kembalikan baris surat yang sama.
+     * @param  list<string>  $recipientIds
      */
     public function issue(
         Letter $letter,
         OrganizationalUnit $publisher,
         ?OrganizationalUnit $jointPartner = null,
         ?string $idempotencyKey = null,
+        array $recipientIds = [],
     ): Letter {
-        return DB::transaction(function () use ($letter, $publisher, $jointPartner, $idempotencyKey): Letter {
+        return DB::transaction(function () use ($letter, $publisher, $jointPartner, $idempotencyKey, $recipientIds): Letter {
             $letter = Letter::query()->whereKey($letter->getKey())->lockForUpdate()->firstOrFail();
 
             if ($letter->status === 'ISSUED') {
@@ -53,6 +49,14 @@ final class LetterIssuance
             }
 
             $this->assertIssuable($letter, $publisher);
+
+            $recipients = OrganizationalUnit::query()->active()->whereKey($recipientIds)->with('address:id,name')->get();
+            if ($recipients->count() !== count($recipientIds)) {
+                throw new DomainException('A selected recipient is no longer available.');
+            }
+            if ($recipients->isNotEmpty() && ! $letter->attachments()->where('role', 'FINAL_PDF')->exists()) {
+                throw new DomainException('Upload the final PDF before sending the letter.');
+            }
 
             $indexCode = LetterIndexCode::query()->findOrFail($letter->index_code_id);
 
@@ -97,7 +101,16 @@ final class LetterIssuance
             }
 
             $this->registerNumber($letter, $number, $unitIds);
-            $this->archiveOutgoing($letter, $unitIds, $date);
+            foreach (array_unique($unitIds) as $unitId) {
+                $sender = $unitId === $publisher->getKey() ? $publisher : $jointPartner;
+                if ($sender !== null) {
+                    $this->recordParty($letter, $sender, 'SENDER');
+                }
+            }
+            foreach ($recipients as $recipient) {
+                $this->recordParty($letter, $recipient, 'RECIPIENT');
+            }
+            $letter->fillPartyMailboxes(now()->toDateString());
 
             $letter->forceFill([
                 'status' => 'ISSUED',
@@ -163,27 +176,13 @@ final class LetterIssuance
         }
     }
 
-    /**
-     * Arsip keluar untuk setiap pimpinan penerbit.
-     *
-     * @param  list<string>  $unitIds
-     */
-    private function archiveOutgoing(Letter $letter, array $unitIds, string $date): void
+    private function recordParty(Letter $letter, OrganizationalUnit $unit, string $role): void
     {
-        foreach (array_unique($unitIds) as $unitId) {
-            LetterArchiveEntry::query()->firstOrCreate(
-                [
-                    'letter_id' => $letter->getKey(),
-                    'organizational_unit_id' => $unitId,
-                    'direction' => 'OUTGOING',
-                ],
-                [
-                    'sent_or_received_date' => $date,
-                    'status' => 'ISSUED',
-                    'notes' => null,
-                    'archived_at' => null,
-                ],
-            );
-        }
+        $letter->parties()->firstOrCreate([
+            'organizational_unit_id' => $unit->getKey(),
+            'party_role' => $role,
+        ], [
+            'name_snapshot' => $unit->legacy_name ?: trim(strtoupper($unit->level).' '.$unit->organization_code.' '.$unit->address?->name),
+        ]);
     }
 }

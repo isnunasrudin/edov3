@@ -8,7 +8,6 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
 import SuratFormModal from '@/Components/SuratFormModal.vue';
-import ArsipSuratFormModal from '@/Components/ArsipSuratFormModal.vue';
 import DrafSuratFormModal from '@/Components/DrafSuratFormModal.vue';
 import { templateSurat } from '@/stores/templateSurat';
 import BaseModal from '@/Components/BaseModal.vue';
@@ -29,7 +28,6 @@ const props = defineProps({
     units: { type: Array, default: () => [] },
     archiveUnits: { type: Array, default: () => [] },
     archiveStatuses: { type: Array, default: () => [] },
-    partyUnits: { type: Array, default: () => [] },
     indexCodes: { type: Array, default: () => [] },
     templates: { type: Array, default: () => [] },
 });
@@ -120,9 +118,6 @@ const formTulis = ref(false);
 const editingSurat = ref(null);
 const deletingSurat = ref(null);
 const selectedSurat = ref(null);
-const arsipOpen = ref(false);
-const arsipError = ref('');
-const arsipProcessing = ref(false);
 const statusTarget = ref(null);
 const statusBaru = ref('');
 const statusError = ref('');
@@ -185,30 +180,6 @@ function simpanDraf(payload) {
     });
 }
 
-function bukaArsipForm() {
-    arsipError.value = '';
-    arsipOpen.value = true;
-}
-
-function simpanArsip(payload) {
-    if (arsipProcessing.value) return;
-    arsipError.value = '';
-    arsipProcessing.value = true;
-    router.post('/sh3d0w/persuratan/arsip', payload, {
-        forceFormData: true,
-        preserveScroll: true,
-        onSuccess: () => {
-            arsipOpen.value = false;
-            resetFilters();
-            showToast('Arsip surat dicatat.');
-        },
-        onError: (errors) => {
-            arsipError.value = Object.values(errors).flat()[0] ?? 'Arsip gagal dicatat.';
-        },
-        onFinish: () => { arsipProcessing.value = false; },
-    });
-}
-
 const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
     const isDraft = entry.status === 'DRAFT';
     const owner = entry.unit?.name ?? '—';
@@ -217,6 +188,7 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
 
     return {
         id: entry.id,
+        showUrl: entry.show_url,
         jenis: entry.direction === 'OUTGOING' ? 'keluar' : 'masuk',
         nomor: entry.letter.number ?? '—',
         perihal: entry.letter.subject || (isDraft ? 'Tanpa perihal' : '—'),
@@ -361,15 +333,7 @@ function confirmDelete() {
     const target = deletingSurat.value;
     deletingSurat.value = null;
 
-    if (serverMode.value) {
-        router.delete(`/sh3d0w/persuratan/arsip/${target.id}`, {
-            preserveScroll: true,
-            onSuccess: () => showToast('Entri arsip diarsipkan.'),
-            onError: () => showToast('Arsip tidak dapat dihapus.', 'error'),
-        });
-
-        return;
-    }
+    if (serverMode.value) return;
 
     persuratan.hapusArsip(target.id);
     showToast('Surat dihapus dari arsip demo.');
@@ -388,8 +352,12 @@ function confirmDelete() {
             <button v-if="serverMode && jenis === 'keluar'" type="button" class="btn-secondary min-h-11" @click="bukaDrafForm()">
                 <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Tulis Surat Baru
             </button>
-            <button type="button" class="btn-add group min-h-11" @click="serverMode ? bukaArsipForm() : (jenis === 'keluar' ? bukaPilihanSurat() : bukaForm())">
-                {{ serverMode ? (jenis === 'keluar' ? 'Catat Surat Keluar' : 'Catat Surat Masuk') : (jenis === 'keluar' ? 'Tulis Surat Baru' : 'Catat Surat Masuk') }}
+            <Link v-if="serverMode && archiveUnits.length" :href="`${jenisArsip.href}/catat`" class="btn-add group min-h-11">
+                Catat {{ jenisArsip.label }}
+                <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
+            </Link>
+            <button v-else-if="!serverMode" type="button" class="btn-add group min-h-11" @click="jenis === 'keluar' ? bukaPilihanSurat() : bukaForm()">
+                {{ jenis === 'keluar' ? 'Tulis Surat Baru' : 'Catat Surat Masuk' }}
                 <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
             </button>
         </template>
@@ -463,6 +431,7 @@ function confirmDelete() {
                         </td>
                         <td class="td max-w-60">
                             <span v-if="surat.isDraft" class="break-words text-sm font-semibold">{{ surat.perihal }}</span>
+                            <Link v-else-if="surat.showUrl" :href="surat.showUrl" class="inline-block min-h-9 break-words text-sm font-semibold hover:text-brand hover:underline">{{ surat.perihal }}</Link>
                             <button v-else type="button" class="min-h-9 cursor-pointer break-words text-left text-sm font-semibold hover:text-brand hover:underline" @click="selectedSurat = surat">{{ surat.perihal }}</button>
                             <p v-if="props.filters.scope === 'all'" class="mt-1 break-words text-xs text-muted">{{ surat.archiveUnitName }}</p>
                             <p v-if="surat.isDraft" class="mt-1 text-xs text-muted">{{ surat.draftOwner }}</p>
@@ -493,7 +462,7 @@ function confirmDelete() {
                                 <button v-if="surat.canManageArchive" type="button" class="icon-btn-sm" :aria-label="`Ubah status arsip ${surat.nomor}`" title="Ubah status arsip" @click="bukaUbahStatus(surat)">
                                     <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
                                 </button>
-                                <button v-if="!serverMode || surat.canManageArchive" type="button" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus surat ${surat.nomor}`" title="Hapus surat" @click="deletingSurat = surat">
+                                <button v-if="!serverMode" type="button" class="icon-btn-sm hover:text-danger" :aria-label="`Hapus surat ${surat.nomor}`" title="Hapus surat" @click="deletingSurat = surat">
                                     <i class="ph-light ph-trash" aria-hidden="true"></i>
                                 </button>
                             </div>
@@ -503,7 +472,7 @@ function confirmDelete() {
             </table>
         </div>
         <EmptyState v-else :icon="jenisArsip.icon" :title="query || status || kode ? 'Surat tidak ditemukan' : 'Belum ada surat'"
-            :description="query || status || kode ? 'Coba ubah kata kunci atau filter.' : (jenis === 'keluar' ? 'Tulis surat baru atau catat surat yang sudah dikirim.' : 'Gunakan Catat Surat Masuk untuk menambahkan arsip.')" />
+            :description="query || status || kode ? 'Coba ubah kata kunci atau filter.' : (jenis === 'keluar' ? 'Tulis surat baru atau catat surat yang sudah dikirim.' : 'Belum ada surat yang mencantumkan pimpinan ini sebagai penerima.')" />
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
             <p class="text-xs text-muted" aria-live="polite">
                 <template v-if="serverMode">{{ entries.total ? `Menampilkan ${entries.from}–${entries.to} dari ${entries.total} surat` : '0 surat' }}</template>
@@ -589,7 +558,7 @@ function confirmDelete() {
             </div>
         </form>
     </BaseModal>
-    <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan ${serverMode ? 'diarsipkan' : 'dihapus dari arsip demo'}.`"
+    <ConfirmModal :open="!!deletingSurat" title="Hapus surat?" :message="`Surat “${deletingSurat?.perihal ?? ''}” akan dihapus dari arsip demo.`"
         confirm-label="Hapus surat" @close="deletingSurat = null" @confirm="confirmDelete" />
     <DrafSuratFormModal
         :open="drafOpen"
@@ -600,18 +569,6 @@ function confirmDelete() {
         :error="drafError"
         @close="drafOpen = false"
         @submit="simpanDraf"
-    />
-    <ArsipSuratFormModal
-        :open="arsipOpen"
-        :jenis="jenis"
-        :units="archiveUnits"
-        :party-units="partyUnits"
-        :active-unit-id="page.props.konteks?.active_organizational_unit_id"
-        :index-codes="indexCodes"
-        :error="arsipError"
-        :processing="arsipProcessing"
-        @close="arsipOpen = false"
-        @submit="simpanArsip"
     />
     <DetailModal :open="!!selectedSurat" :title="selectedSurat?.perihal ?? 'Detail surat'" :subtitle="jenisArsip.label" :rows="detailRows" @close="selectedSurat = null">
         <template #actions>

@@ -4,6 +4,8 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import EditorLayout from '@/Layouts/EditorLayout.vue';
 import SuratEditorV2 from '@/Components/SuratEditorV2.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import BaseModal from '@/Components/BaseModal.vue';
+import SearchSelect from '@/Components/SearchSelect.vue';
 import { showToast } from '@/composables/useToast';
 import { ambilSplashEditor, splashSiap } from '@/utils/navigationSplash';
 import { ARSIP_SURAT, EDITOR_SURAT_BARU_PATH } from '@/utils/persuratan';
@@ -12,6 +14,7 @@ defineOptions({ layout: EditorLayout });
 
 const props = defineProps({
     letter: { type: Object, default: null },
+    recipientOptions: { type: Array, default: () => [] },
 });
 
 const editorRef = ref(null);
@@ -21,6 +24,12 @@ const savedAt = ref(props.letter?.updated_at ?? '');
 const splash = ambilSplashEditor(EDITOR_SURAT_BARU_PATH);
 const berkasInput = ref(null);
 const unggah = useForm({ file: null });
+const issueOpen = ref(false);
+const pendingRecipient = ref(null);
+const issueForm = useForm({ organizational_unit_id: null, idempotency_key: null, recipient_ids: [] });
+const availableRecipients = computed(() => props.recipientOptions.filter((option) => !issueForm.recipient_ids.includes(option.value)));
+const selectedRecipients = computed(() => props.recipientOptions.filter((option) => issueForm.recipient_ids.includes(option.value)));
+const requiresPdf = computed(() => issueForm.recipient_ids.length > 0 && !props.letter?.berkas);
 
 const adaDraf = computed(() => Boolean(props.letter?.id));
 const savedLabel = computed(() => {
@@ -92,22 +101,22 @@ function hapusDraf() {
     router.delete(`/sh3d0w/persuratan/draf/${props.letter.id}`, { preserveScroll: true });
 }
 
+function addRecipient(id) {
+    if (!id || issueForm.recipient_ids.includes(id)) return;
+
+    issueForm.recipient_ids.push(id);
+    pendingRecipient.value = null;
+}
+
 function terbitkan() {
-    if (!adaDraf.value) return;
+    if (!adaDraf.value || requiresPdf.value || issueForm.processing) return;
 
-    const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? String(Date.now());
+    issueForm.organizational_unit_id = props.letter.unit.id;
+    issueForm.idempotency_key ??= globalThis.crypto?.randomUUID?.() ?? `${props.letter.id}-${Date.now()}`;
+    const isSending = issueForm.recipient_ids.length > 0;
 
-    router.post(`/sh3d0w/persuratan/${props.letter.id}/terbitkan`, {
-        organizational_unit_id: props.letter.unit.id,
-        idempotency_key: idempotencyKey,
-    }, {
-        onSuccess: () => {
-            showToast('Surat diterbitkan.', 'success');
-            router.visit(ARSIP_SURAT.keluar.href);
-        },
-        onError: (errors) => {
-            showToast(errors.letter ?? 'Surat gagal diterbitkan.', 'error');
-        },
+    issueForm.post(`/sh3d0w/persuratan/${props.letter.id}/terbitkan`, {
+        onSuccess: () => showToast(isSending ? 'Surat diterbitkan dan dikirim.' : 'Surat diterbitkan.', 'success'),
     });
 }
 </script>
@@ -143,7 +152,7 @@ function terbitkan() {
                     <i class="ph-light ph-floppy-disk text-base" aria-hidden="true"></i>
                     Simpan draf
                 </button>
-                <button type="button" class="btn-primary btn-sm min-h-10" @click="terbitkan">
+                <button type="button" class="btn-primary btn-sm min-h-10" @click="issueOpen = true">
                     <i class="ph-light ph-seal-check text-base" aria-hidden="true"></i>
                     Terbitkan
                 </button>
@@ -170,4 +179,29 @@ function terbitkan() {
             </div>
         </div>
     </div>
+
+    <BaseModal :open="issueOpen" title="Terbitkan Surat" @close="!issueForm.processing && (issueOpen = false)">
+        <form class="space-y-4" @submit.prevent="terbitkan">
+            <SearchSelect id="issue-recipient" v-model="pendingRecipient" label="Penerima di EDO"
+                :options="availableRecipients" placeholder="Pilih pimpinan…"
+                :disabled="issueForm.processing || issueForm.recipient_ids.length >= 50" @update:model-value="addRecipient" />
+            <ul v-if="selectedRecipients.length" class="divide-y divide-line">
+                <li v-for="recipient in selectedRecipients" :key="recipient.value" class="flex items-center justify-between gap-3 py-1 text-sm">
+                    <span>{{ recipient.label }}</span>
+                    <button type="button" class="icon-btn-sm size-10" :aria-label="`Hapus penerima ${recipient.label}`"
+                        :disabled="issueForm.processing" @click="issueForm.recipient_ids = issueForm.recipient_ids.filter((id) => id !== recipient.value)">
+                        <i class="ph-light ph-x" aria-hidden="true"></i>
+                    </button>
+                </li>
+            </ul>
+            <p v-if="requiresPdf" class="text-sm text-danger" role="status">Unggah PDF final di editor sebelum mengirim surat.</p>
+            <p v-if="Object.keys(issueForm.errors).length" class="text-sm text-danger" role="alert">{{ Object.values(issueForm.errors).flat()[0] }}</p>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" class="btn-secondary" :disabled="issueForm.processing" @click="issueOpen = false">Batal</button>
+                <button type="submit" class="btn-primary" :disabled="requiresPdf || issueForm.processing">
+                    {{ selectedRecipients.length ? 'Terbitkan & Kirim' : 'Terbitkan Tanpa Mengirim' }}
+                </button>
+            </div>
+        </form>
+    </BaseModal>
 </template>

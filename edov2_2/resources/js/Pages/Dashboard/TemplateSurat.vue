@@ -58,7 +58,7 @@ function simpan(payload) {
             <Link :href="TEMPLATE_SURAT_PUBLIK_PATH" class="btn-secondary btn-sm min-h-11">
                 <i class="ph-light ph-globe text-base" aria-hidden="true"></i> Katalog Publik
             </Link>
-            <button type="button" class="btn-primary btn-sm min-h-11" @click="bukaForm">
+            <button type="button" class="btn-add btn-sm min-h-11" @click="bukaForm">
                 <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Buat Template
             </button>
         </template>

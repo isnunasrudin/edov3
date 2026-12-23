@@ -146,7 +146,7 @@ function batalkanPengajuanKta() {
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="badge bg-elevated text-muted">{{ profile.trainings.length }} kegiatan</span>
-                        <button type="button" class="btn-secondary btn-sm min-h-10" @click="trainingModalOpen = true">
+                        <button type="button" class="btn-add btn-sm min-h-10" @click="trainingModalOpen = true">
                             <i class="ph-light ph-plus" aria-hidden="true"></i> Tambahkan
                         </button>
                     </div>

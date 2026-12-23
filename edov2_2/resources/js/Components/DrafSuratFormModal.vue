@@ -107,7 +107,7 @@ function submit() {
             </div>
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary" :disabled="!units.length">Buat Draf &amp; Buka Editor</button>
+                <button type="submit" class="btn-add" :disabled="!units.length">Buat Draf &amp; Buka Editor</button>
             </div>
         </form>
     </BaseModal>

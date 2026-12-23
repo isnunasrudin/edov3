@@ -94,7 +94,7 @@ function confirmDelete() {
                 <h2 class="text-sm font-bold">Pendaftaran Peserta</h2>
                 <p class="mt-1 text-xs text-muted">{{ participants.length }} pendaftaran tercatat · {{ unclassified }} belum diklasifikasi (selain yang ditolak)</p>
             </div>
-            <button v-if="canManage" type="button" class="btn-secondary min-h-11" :disabled="!availableMembers.length" @click="openForm()">
+            <button v-if="canManage" type="button" class="btn-add min-h-11" :disabled="!availableMembers.length" @click="openForm()">
                 <i class="ph-light ph-user-plus" aria-hidden="true"></i>
                 Tambah Peserta
             </button>
@@ -172,7 +172,7 @@ function confirmDelete() {
 
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary min-h-11" @click="modalOpen = false">Batal</button>
-                <button type="submit" class="btn-primary min-h-11" :disabled="!editing && !form.member_id">{{ editing ? 'Simpan Pendaftaran' : 'Tambah Peserta' }}</button>
+                <button type="submit" :class="[editing ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="!editing && !form.member_id">{{ editing ? 'Simpan Pendaftaran' : 'Tambah Peserta' }}</button>
             </div>
         </form>
     </BaseModal>

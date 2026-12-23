@@ -197,7 +197,7 @@ function kirim() {
         <p v-if="!activeTerms.length" class="text-xs text-muted">Belum ada periode aktif yang bisa ditambahkan.</p>
         <div class="flex justify-end gap-2 border-t border-line pt-4">
             <button type="button" class="btn-secondary min-h-11" @click="$emit('cancel')">Batal</button>
-            <button type="submit" class="btn-primary min-h-11" :disabled="!activeTerms.length || !form.leadership_term_id || !form.position_type_id">{{ row ? 'Simpan Perubahan' : 'Tambahkan' }}</button>
+            <button type="submit" :class="[row ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="!activeTerms.length || !form.leadership_term_id || !form.position_type_id">{{ row ? 'Simpan Perubahan' : 'Tambahkan' }}</button>
         </div>
     </form>
 </template>

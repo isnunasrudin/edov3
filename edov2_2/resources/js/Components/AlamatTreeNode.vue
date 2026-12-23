@@ -51,7 +51,7 @@ const levelClass = computed(() => {
                 <button
                     v-if="canAddChild"
                     type="button"
-                    class="icon-btn-sm h-11 w-11"
+                    class="icon-btn-sm h-11 w-11 text-success hover:bg-success-soft hover:text-success"
                     :aria-label="`Tambah turunan ${node.nama}`"
                     title="Tambah turunan"
                     @click="emit('add-child', node)"

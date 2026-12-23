@@ -69,7 +69,7 @@ function hapus(row) {
                 <h2 class="text-sm font-bold">Riwayat pendidikan</h2>
                 <p class="mt-0.5 text-xs text-muted">Catat jenjang, institusi, dan tahun pendidikan Anda.</p>
             </div>
-            <button type="button" class="btn-secondary min-h-10" @click="bukaForm()">
+            <button type="button" class="btn-add min-h-10" @click="bukaForm()">
                 <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Pendidikan
             </button>
         </div>

@@ -359,7 +359,7 @@ function removePhoto() {
             <p v-else class="text-[11px] text-muted">Nomor anggota dan keanggotaan tidak dibuat dari form ini.</p>
             <div class="flex items-center justify-end gap-2">
                 <button type="button" class="btn-secondary min-h-11" :disabled="editing && !dirty" @click="cancel">{{ editing ? 'Batalkan' : 'Batal' }}</button>
-                <button type="submit" class="btn-primary min-h-11" :disabled="editing && !dirty">
+                <button type="submit" :class="[editing ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="editing && !dirty">
                     <i class="ph-light ph-floppy-disk" aria-hidden="true"></i>
                     {{ editing ? 'Simpan Biodata' : 'Simpan Anggota' }}
                 </button>

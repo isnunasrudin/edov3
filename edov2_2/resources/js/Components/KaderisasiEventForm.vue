@@ -283,7 +283,7 @@ async function submit() {
             </p>
             <div class="ml-auto flex items-center justify-end gap-2">
                 <button v-if="item" type="button" class="btn-secondary min-h-11" :disabled="!dirty" @click="populate(item)">Batalkan</button>
-                <button type="submit" class="btn-primary min-h-11" :disabled="!!item && !dirty">
+                <button type="submit" :class="[item ? 'btn-primary' : 'btn-add', 'min-h-11']" :disabled="!!item && !dirty">
                     <i :class="['ph-light', item ? 'ph-floppy-disk' : 'ph-plus']" aria-hidden="true"></i>
                     {{ submitLabel || (item ? 'Simpan Kegiatan' : 'Buat Event') }}
                 </button>

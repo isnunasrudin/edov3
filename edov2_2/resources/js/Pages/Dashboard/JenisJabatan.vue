@@ -89,7 +89,7 @@ function confirmDelete() {
     <Head title="Jenis Jabatan · EDO v2" />
     <PageHeader eyebrow="Master Data" title="Jenis Jabatan" description="Katalog jabatan organisasi yang dipakai pada keanggotaan pimpinan." icon="ph-identification-card">
         <template #actions>
-            <button v-if="canManage" class="btn-primary min-h-11" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Jabatan</button>
+            <button v-if="canManage" class="btn-add min-h-11" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Jabatan</button>
         </template>
     </PageHeader>
 

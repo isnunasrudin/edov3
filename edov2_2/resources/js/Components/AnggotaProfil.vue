@@ -335,7 +335,7 @@ function issueCard() {
                 </div>
 
                 <div v-else-if="tab === 'pendidikan'">
-                    <div v-if="canEdit" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" @click="openEducation()">Tambah Pendidikan</button></div>
+                    <div v-if="canEdit" class="mb-3 flex justify-end"><button type="button" class="btn-add min-h-10" @click="openEducation()">Tambah Pendidikan</button></div>
                     <div v-if="profile.education.length" class="overflow-x-auto">
                         <table class="tbl min-w-[620px]">
                             <thead class="bg-elevated/70"><tr><th class="th">Jenjang</th><th class="th">Institusi</th><th class="th">Tahun</th><th class="th">Status</th><th v-if="canEdit" class="th text-right">Aksi</th></tr></thead>
@@ -359,8 +359,8 @@ function issueCard() {
                 </div>
 
                 <div v-else-if="tab === 'keanggotaan'">
-                    <div v-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" :disabled="!hasActiveTerms" @click="openRequest()">Tambahkan</button></div>
-                    <div v-else-if="profile.can_manage" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" @click="openMembership()">Tambah Keanggotaan</button></div>
+                    <div v-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-add min-h-10" :disabled="!hasActiveTerms" @click="openRequest()">Tambahkan</button></div>
+                    <div v-else-if="profile.can_manage" class="mb-3 flex justify-end"><button type="button" class="btn-add min-h-10" @click="openMembership()">Tambah Keanggotaan</button></div>
                     <div v-if="profile.memberships.length" class="overflow-x-auto">
                         <table class="tbl min-w-[620px]">
                             <thead class="bg-elevated/70"><tr><th class="th">Pimpinan</th><th class="th">Jabatan</th><th class="th">Periode</th><th class="th">Status</th><th v-if="personal || profile.can_manage" class="th text-right">Aksi</th></tr></thead>
@@ -392,7 +392,7 @@ function issueCard() {
 
                 <div v-else-if="tab === 'pengkaderan'">
                     <div v-if="canEdit" class="mb-3 flex justify-end">
-                        <button type="button" class="btn-secondary min-h-10" @click="trainingOpen = true">Tambah Pengkaderan</button>
+                        <button type="button" class="btn-add min-h-10" @click="trainingOpen = true">Tambah Pengkaderan</button>
                     </div>
                     <div v-if="profile.trainings.length" class="overflow-x-auto">
                         <table class="tbl min-w-[620px]">

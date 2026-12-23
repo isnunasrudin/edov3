@@ -149,7 +149,7 @@ function exportAnggota() {
 
     <PageHeader eyebrow="Keanggotaan" title="Data Anggota" description="Basis data anggota IPNU & IPPNU se-Kabupaten Trenggalek." icon="ph-users-three">
         <template #actions>
-            <button v-if="canManage" class="btn-primary min-h-11" @click="openCreate">
+            <button v-if="canManage" class="btn-add min-h-11" @click="openCreate">
                 <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Tambah Anggota
             </button>
             <button class="btn-secondary min-h-11" @click="exportAnggota">

@@ -92,7 +92,7 @@ function submit() {
 
             <div class="flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary min-h-11" @click="$emit('close')">Batal</button>
-                <button type="submit" class="btn-primary min-h-11">Buat Pimpinan</button>
+                <button type="submit" class="btn-add min-h-11">Buat Pimpinan</button>
             </div>
         </form>
     </BaseModal>

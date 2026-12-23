@@ -302,7 +302,7 @@ onBeforeUnmount(reset);
                             · {{ item.location || 'Lokasi menyusul' }}
                         </span>
                         <span class="block text-[11px] text-muted">Penyelenggara: {{ item.organizer }}</span>
-                        <span class="btn-primary mt-1 min-h-10 w-full justify-center pointer-events-none">
+                        <span class="btn-add mt-1 min-h-10 w-full justify-center pointer-events-none">
                             {{ item.remaining === 0 ? 'Kuota penuh' : 'Tambahkan' }}
                         </span>
                     </button>
@@ -322,7 +322,7 @@ onBeforeUnmount(reset);
 
             <div class="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p class="text-xs text-muted">Ingin menambahkan kegiatan yang belum ada?</p>
-                <button type="button" class="btn-secondary min-h-11" @click="openCreate">
+                <button type="button" class="btn-add min-h-11" @click="openCreate">
                     <i class="ph-light ph-plus" aria-hidden="true"></i> Tambahkan Kegiatan Baru
                 </button>
             </div>
@@ -354,7 +354,7 @@ onBeforeUnmount(reset);
 
             <div class="mt-4 flex justify-end gap-2 border-t border-line pt-4">
                 <button type="button" class="btn-secondary min-h-11" :disabled="saving" @click="backFromConfirm">Batal</button>
-                <button type="button" class="btn-primary min-h-11" :disabled="saving" @click="submitExisting">
+                <button type="button" class="btn-add min-h-11" :disabled="saving" @click="submitExisting">
                     <i class="ph-light ph-plus" aria-hidden="true"></i>
                     {{ saving ? 'Menambahkan…' : 'Tambahkan' }}
                 </button>

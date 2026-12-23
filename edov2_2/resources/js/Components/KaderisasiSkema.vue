@@ -96,7 +96,7 @@ function saveBands() {
                     <h3 class="text-sm font-semibold">Komponen penilaian</h3>
                     <p class="mt-1 text-xs text-muted">Total bobot harus 100%. Skema materi khusus (jika ada) tetap tersimpan.</p>
                 </div>
-                <button v-if="canManage" type="button" class="btn-ghost btn-sm min-h-10" @click="addComponent"><i class="ph-light ph-plus" aria-hidden="true"></i> Komponen</button>
+                <button v-if="canManage" type="button" class="btn-add btn-sm min-h-10" @click="addComponent"><i class="ph-light ph-plus" aria-hidden="true"></i> Komponen</button>
             </div>
             <p v-if="componentError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ componentError }}</p>
             <div v-if="components.length" class="overflow-x-auto">
@@ -130,7 +130,7 @@ function saveBands() {
                     <h3 class="text-sm font-semibold">Rentang predikat</h3>
                     <p class="mt-1 text-xs text-muted">Berlaku untuk event baru; event lama memakai tombol Hitung Ulang.</p>
                 </div>
-                <button v-if="canManage" type="button" class="btn-ghost btn-sm min-h-10" @click="addBand"><i class="ph-light ph-plus" aria-hidden="true"></i> Rentang</button>
+                <button v-if="canManage" type="button" class="btn-add btn-sm min-h-10" @click="addBand"><i class="ph-light ph-plus" aria-hidden="true"></i> Rentang</button>
             </div>
             <p v-if="bandError" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ bandError }}</p>
             <div v-if="bands.length" class="space-y-2">

@@ -131,7 +131,7 @@ function tambah() {
                     <label for="band-name" class="label">Predikat</label>
                     <div class="flex gap-2">
                         <input id="band-name" v-model="draft.name" type="text" maxlength="120" class="input min-h-11" placeholder="Lulus" required />
-                        <button type="submit" class="btn-secondary min-h-11 shrink-0"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah</button>
+                        <button type="submit" class="btn-add min-h-11 shrink-0"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah</button>
                     </div>
                 </div>
             </form>

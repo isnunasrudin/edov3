@@ -78,7 +78,7 @@ function confirmDelete() {
                 <h2 class="text-sm font-bold">Katalog Materi</h2>
                 <p class="mt-1 text-xs text-muted">Materi dipakai lintas event. Skema penilaian diatur pada tab Penilaian.</p>
             </div>
-            <button v-if="canManage" type="button" class="btn-secondary min-h-11" @click="openForm()">
+            <button v-if="canManage" type="button" class="btn-add min-h-11" @click="openForm()">
                 <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Materi
             </button>
         </div>
@@ -159,7 +159,7 @@ function confirmDelete() {
                 </fieldset>
                 <div class="flex justify-end gap-2 border-t border-line pt-4">
                     <button type="button" class="btn-secondary min-h-11" @click="modalOpen = false">Batal</button>
-                    <button type="submit" class="btn-primary min-h-11">{{ editing ? 'Simpan Materi' : 'Tambah Materi' }}</button>
+                    <button type="submit" :class="[editing ? 'btn-primary' : 'btn-add', 'min-h-11']">{{ editing ? 'Simpan Materi' : 'Tambah Materi' }}</button>
                 </div>
             </form>
         </BaseModal>

@@ -64,7 +64,7 @@ function remove() {
                 <h2 class="text-sm font-bold">Riwayat Pendidikan</h2>
                 <p class="mt-1 text-xs text-muted">Sekolah dan perguruan tinggi yang pernah diikuti.</p>
             </div>
-            <button type="button" class="btn-primary min-h-11" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Pendidikan</button>
+            <button type="button" class="btn-add min-h-11" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Pendidikan</button>
         </div>
         <div v-if="rows.length" class="space-y-2">
             <article v-for="row in rows" :key="row.id" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3 sm:p-4">

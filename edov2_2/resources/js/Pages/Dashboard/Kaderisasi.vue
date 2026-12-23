@@ -126,7 +126,7 @@ function confirmDelete() {
     >
         <template #actions>
             <Link v-if="canSettings" href="/sh3d0w/kaderisasi/pengaturan" class="btn-secondary min-h-11"><i class="ph-light ph-sliders-horizontal" aria-hidden="true"></i> Pengaturan Pengkaderan</Link>
-            <button v-if="canManage" class="btn-primary min-h-11 group" @click="openCreate">
+            <button v-if="canManage" class="btn-add min-h-11 group" @click="openCreate">
                 <span>Buat Event</span>
                 <span class="btn-trail" aria-hidden="true">
                     <i class="ph-light ph-plus text-sm"></i>

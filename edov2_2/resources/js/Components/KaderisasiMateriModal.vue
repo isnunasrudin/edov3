@@ -59,7 +59,7 @@ function submit() {
                     <ul v-if="unselected.length" class="mt-2 space-y-1.5">
                         <li v-for="row in unselected" :key="row.id" class="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-xs">
                             <span class="min-w-0"><span class="block font-mono text-[10px] text-muted">{{ row.code }}</span>{{ row.name }}</span>
-                            <button type="button" class="btn-ghost btn-sm min-h-11 shrink-0" :aria-label="`Tambahkan ${row.name}`" @click="add(row.id)">
+                            <button type="button" class="btn-add btn-sm min-h-11 shrink-0" :aria-label="`Tambahkan ${row.name}`" @click="add(row.id)">
                                 <i class="ph-light ph-plus" aria-hidden="true"></i>
                             </button>
                         </li>

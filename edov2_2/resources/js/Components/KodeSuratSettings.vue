@@ -140,7 +140,7 @@ function hapus() {
             <h3 class="text-sm font-bold">Katalog jenis surat {{ labelLingkup }}</h3>
             <p class="mt-1 text-xs text-muted">Kode peka kapitalisasi. Contoh: <code>SK</code> dan <code>Sk</code> tidak sama.</p>
         </div>
-        <button type="button" class="btn-primary min-h-10" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Jenis Surat</button>
+        <button type="button" class="btn-add min-h-10" @click="openForm()"><i class="ph-light ph-plus" aria-hidden="true"></i> Tambah Jenis Surat</button>
     </div>
     <div class="flex flex-wrap gap-2 border-b border-line px-4 py-3 sm:px-5">
         <label for="cari-kode-surat" class="sr-only">Cari kode atau nama</label>

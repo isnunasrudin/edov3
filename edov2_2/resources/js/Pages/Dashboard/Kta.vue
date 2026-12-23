@@ -235,7 +235,7 @@ function downloadKta() {
                 <h2 class="text-sm font-bold">Batch Cetak</h2>
                 <p class="mt-0.5 text-xs text-muted">Kelompokkan kartu terbit ke satu batch cetak.</p>
             </div>
-            <button type="button" class="btn-secondary min-h-10" @click="buatBatch"><i class="ph-light ph-plus" aria-hidden="true"></i> Buat Batch</button>
+            <button type="button" class="btn-add min-h-10" @click="buatBatch"><i class="ph-light ph-plus" aria-hidden="true"></i> Buat Batch</button>
         </div>
         <div v-if="batches.length" class="overflow-x-auto">
             <table class="tbl min-w-[560px]">
@@ -254,7 +254,7 @@ function downloadKta() {
                         </td>
                         <td class="td">
                             <div class="flex justify-end gap-1">
-                                <button v-if="batch.status === 'DRAFT'" type="button" class="btn-ghost btn-sm min-h-10" @click="tambahKeBatch(batch)">Tambah kartu terpilih</button>
+                                <button v-if="batch.status === 'DRAFT'" type="button" class="btn-add btn-sm min-h-10" @click="tambahKeBatch(batch)">Tambah kartu terpilih</button>
                                 <button v-if="batch.status === 'DRAFT' && batch.items.length" type="button" class="btn-ghost btn-sm min-h-10" @click="cetakBatch(batch)">Tandai tercetak</button>
                             </div>
                         </td>

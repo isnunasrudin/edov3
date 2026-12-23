@@ -214,7 +214,7 @@ function submit() {
                         <i class="ph-light ph-trash" aria-hidden="true"></i>
                     </button>
                 </div>
-                <button type="button" class="btn-secondary btn-sm min-h-11" :disabled="form[side.key].length >= 50" @click="addParty(side.key)">
+                <button type="button" class="btn-add btn-sm min-h-11" :disabled="form[side.key].length >= 50" @click="addParty(side.key)">
                     <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah {{ side.label.toLowerCase() }}
                 </button>
             </fieldset>

@@ -67,7 +67,7 @@ function simpan() {
                     <option v-for="type in trainingTypes" :key="type.code" :value="type.code">{{ type.code }} — {{ type.name }}</option>
                 </select>
             </div>
-            <button v-if="canManage" type="button" class="btn-ghost btn-sm min-h-10" @click="addRow"><i class="ph-light ph-plus" aria-hidden="true"></i> Item</button>
+            <button v-if="canManage" type="button" class="btn-add btn-sm min-h-10" @click="addRow"><i class="ph-light ph-plus" aria-hidden="true"></i> Item</button>
         </div>
 
         <p class="text-xs text-muted">Checklist ini menyalin item ke event baru; event lama tetap memakai item saat dibuat. Kunci sesi diturunkan dari nama item.</p>

@@ -92,7 +92,7 @@ function confirmDelete() {
         icon="ph-tree-structure"
     >
         <template #actions>
-            <button class="btn-primary min-h-11" @click="openCreateRoot">
+            <button class="btn-add min-h-11" @click="openCreateRoot">
                 <i class="ph-light ph-plus" aria-hidden="true"></i>
                 Tambah Provinsi
             </button>

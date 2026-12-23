@@ -379,7 +379,7 @@ function confirmDelete() {
             <button v-if="serverMode && jenis === 'keluar'" type="button" class="btn-secondary min-h-11" @click="bukaDrafForm()">
                 <i class="ph-light ph-pencil-simple-line text-base" aria-hidden="true"></i> Tulis Surat Baru
             </button>
-            <button type="button" class="btn-primary group min-h-11" @click="serverMode ? bukaArsipForm() : (jenis === 'keluar' ? bukaPilihanSurat() : bukaForm())">
+            <button type="button" class="btn-add group min-h-11" @click="serverMode ? bukaArsipForm() : (jenis === 'keluar' ? bukaPilihanSurat() : bukaForm())">
                 {{ serverMode ? (jenis === 'keluar' ? 'Catat Surat Keluar' : 'Catat Surat Masuk') : (jenis === 'keluar' ? 'Tulis Surat Baru' : 'Catat Surat Masuk') }}
                 <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
             </button>
@@ -520,7 +520,7 @@ function confirmDelete() {
         <div v-else class="animate-fade-up space-y-4 p-5 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <button type="button" class="btn-secondary min-h-11" @click="jelajahTemplate = false">Kembali</button>
-                <button type="button" class="btn-primary group min-h-11" @click="pilihSumberSurat()">
+                <button type="button" class="btn-add group min-h-11" @click="pilihSumberSurat()">
                     <span>Buat Baru dari Awal</span>
                     <span class="btn-trail" aria-hidden="true"><i class="ph-light ph-plus text-sm"></i></span>
                 </button>

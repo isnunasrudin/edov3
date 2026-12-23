@@ -129,8 +129,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/profil', [PribadiController::class, 'profil'])->name('profil');
         Route::get('/pendidikan', [PribadiController::class, 'pendidikan'])->name('pendidikan');
         Route::get('/pengkaderan', [PribadiController::class, 'pengkaderan'])->name('pengkaderan');
+        Route::get('/pengkaderan/search', [PribadiController::class, 'searchTrainingEvents'])->name('pengkaderan.search');
+        Route::post('/pengkaderan', [PribadiController::class, 'storeTrainingEvent'])->name('pengkaderan.store');
         Route::post('/pengkaderan/{event}/daftar', [PribadiController::class, 'daftarKegiatan'])->name('pengkaderan.daftar');
         Route::delete('/pengkaderan/pendaftaran/{enrollment}', [PribadiController::class, 'batalkanPendaftaran'])->name('pengkaderan.pendaftaran.destroy');
+        Route::get('/pengkaderan/pendaftaran/{enrollment}/sertifikat', [PribadiController::class, 'downloadCertificate'])->name('pengkaderan.certificate.download');
         Route::get('/keanggotaan', [PribadiController::class, 'keanggotaan'])->name('keanggotaan');
         Route::get('/kta', [PribadiController::class, 'kta'])->name('kta');
         Route::post('/kta/pengajuan', [KtaController::class, 'storeRequest'])->name('kta.pengajuan.store');

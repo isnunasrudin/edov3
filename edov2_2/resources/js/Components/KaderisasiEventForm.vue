@@ -11,6 +11,8 @@ const props = defineProps({
     item: { type: Object, default: null },
     units: { type: Array, required: true },
     submitError: { type: String, default: '' },
+    submitLabel: { type: String, default: '' },
+    showRegistration: { type: Boolean, default: true },
 });
 const emit = defineEmits(['submit']);
 const prefix = useId();
@@ -96,7 +98,7 @@ async function submit() {
     }
 
     errors.value = {};
-    emit('submit', {
+    const payload = {
         type: form.type,
         training_type_code: form.type === 'formal' ? form.jenjang : null,
         name: form.type === 'nonformal' ? form.nama.trim() : null,
@@ -107,12 +109,17 @@ async function submit() {
         is_external: form.isExternal,
         external_organizer_name: form.isExternal ? form.externalPelaksana.trim() : null,
         organizer_ids: form.isExternal ? [] : [...form.organizerIds],
-        registration_start_date: form.registrationFrom || null,
-        registration_end_date: form.registrationUntil || null,
-        force_registration_open: form.registrationForced,
-        internal_capacity: form.kuotaInternal === '' ? null : Number(form.kuotaInternal),
-        external_capacity: form.kuotaExternal === '' ? null : Number(form.kuotaExternal),
-    });
+    };
+
+    if (props.showRegistration) {
+        payload.registration_start_date = form.registrationFrom || null;
+        payload.registration_end_date = form.registrationUntil || null;
+        payload.force_registration_open = form.registrationForced;
+        payload.internal_capacity = form.kuotaInternal === '' ? null : Number(form.kuotaInternal);
+        payload.external_capacity = form.kuotaExternal === '' ? null : Number(form.kuotaExternal);
+    }
+
+    emit('submit', payload);
 }
 </script>
 
@@ -235,7 +242,7 @@ async function submit() {
             </section>
         </div>
 
-        <section class="rounded-xl border border-line bg-elevated/30 p-4 sm:p-5">
+        <section v-if="showRegistration" class="rounded-xl border border-line bg-elevated/30 p-4 sm:p-5">
             <h3 class="text-sm font-bold">Pendaftaran peserta</h3>
             <p class="mt-1 text-[11px] text-muted">Kuota berlaku terpisah menurut klasifikasi. Kosongkan kuota jika tidak dibatasi.</p>
 
@@ -267,6 +274,8 @@ async function submit() {
             </label>
         </section>
 
+        <slot name="after-fields" />
+
         <div class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p v-if="item" class="flex items-center gap-2 text-[11px] text-muted" role="status">
                 <span :class="['h-1.5 w-1.5 rounded-full', dirty ? 'bg-accent' : 'bg-success']"></span>
@@ -276,7 +285,7 @@ async function submit() {
                 <button v-if="item" type="button" class="btn-secondary min-h-11" :disabled="!dirty" @click="populate(item)">Batalkan</button>
                 <button type="submit" class="btn-primary min-h-11" :disabled="!!item && !dirty">
                     <i :class="['ph-light', item ? 'ph-floppy-disk' : 'ph-plus']" aria-hidden="true"></i>
-                    {{ item ? 'Simpan Kegiatan' : 'Buat Event' }}
+                    {{ submitLabel || (item ? 'Simpan Kegiatan' : 'Buat Event') }}
                 </button>
             </div>
         </div>

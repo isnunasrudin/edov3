@@ -6,7 +6,7 @@ export const KANAL_KONTAK = {
         contoh: 'nama@example.com', pengirimDemo: 'verifikasi@edo.example', error: 'Masukkan alamat email yang valid.',
     },
     whatsapp: {
-        label: 'No. WhatsApp', icon: 'ph-whatsapp-logo', tujuan: 'Kotak WhatsApp Demo EDO',
+        label: 'No. WhatsApp', icon: 'ph-whatsapp-logo', tujuan: 'Kotak WhatsApp Demo EDO', error: 'Masukkan nomor WhatsApp yang valid.',
     },
 };
 

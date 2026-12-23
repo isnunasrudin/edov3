@@ -31,7 +31,7 @@ const missingLabels = computed(() => (completion.value.missing ?? [])
 const links = computed(() => [
     { ...BAGIAN_PRIBADI.profil, value: 'Lengkapi data', unit: 'biodata & kontak' },
     { ...BAGIAN_PRIBADI.pendidikan, value: props.profile.education.length, unit: 'riwayat pendidikan' },
-    { ...BAGIAN_PRIBADI.pengkaderan, value: props.profile.trainings.length, unit: 'pendaftaran kegiatan' },
+    { ...BAGIAN_PRIBADI.pengkaderan, value: props.profile.trainings.length, unit: 'kegiatan pengkaderan' },
     { ...BAGIAN_PRIBADI.keanggotaan, value: props.profile.memberships.length, unit: 'rekam keanggotaan' },
     { ...BAGIAN_PRIBADI.kta, value: props.profile.nia ? (props.profile.card ? `Kartu v${props.profile.card.version}` : 'NIA siap') : 'Belum ada NIA', unit: 'KTA digital' },
 ]);

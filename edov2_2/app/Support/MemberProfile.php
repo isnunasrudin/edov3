@@ -46,6 +46,9 @@ final class MemberProfile
             ->where('status', MembershipCardRequest::STATUS_SUBMITTED)
             ->latest('submitted_at')
             ->first();
+        $isSelf = $request->user() !== null
+            && $member->user_id !== null
+            && $member->user_id === $request->user()->getKey();
 
         $contacts = $member->contacts->keyBy('channel');
         $access = app(Access::class);
@@ -131,7 +134,7 @@ final class MemberProfile
                 'total' => $completionTotal,
                 'missing' => array_keys(array_filter($completionFields, fn (bool $filled): bool => ! $filled)),
             ],
-            'is_self' => $member->user_id !== null && $member->user_id === $request->user()->getKey(),
+            'is_self' => $isSelf,
             'can_manage' => $access->canManageMember($request->user(), $member),
             'contacts' => [
                 'email' => $contacts->get('email')?->normalized_value,
@@ -161,13 +164,14 @@ final class MemberProfile
                 ])->all(),
             'options' => [
                 'terms' => LeadershipTerm::query()
-                    ->with('organizationalUnit:id,legacy_name,organization_code')
+                    ->with('organizationalUnit:id,legacy_name,organization_code,level')
                     ->orderByDesc('start_date')
                     ->get(['id', 'organizational_unit_id', 'start_date', 'end_date', 'is_active'])
                     ->map(fn (LeadershipTerm $term): array => [
                         'id' => $term->getKey(),
                         'organizational_unit_id' => $term->organizational_unit_id,
                         'unit_name' => $term->organizationalUnit?->legacy_name ?? 'Pimpinan',
+                        'unit_level' => $term->organizationalUnit?->level,
                         'label' => ($term->organizationalUnit?->legacy_name ?? 'Pimpinan').' · '.$term->start_date?->format('Y').'–'.$term->end_date?->format('Y'),
                         'organization_code' => $term->organizationalUnit?->organization_code,
                         'is_active' => (bool) $term->is_active,
@@ -183,11 +187,17 @@ final class MemberProfile
                 'positions' => PositionType::query()
                     ->where('is_active', true)
                     ->orderBy('sort_order')
-                    ->get(['id', 'name', 'organization_code', 'type'])
+                    ->get(['id', 'name', 'code', 'organization_code', 'category', 'type', 'sort_order', 'is_default', 'restricted_to_village_or_institution_units'])
                     ->map(fn (PositionType $position): array => [
                         'id' => $position->getKey(),
                         'name' => $position->name,
+                        'code' => $position->code,
+                        'category' => $position->category,
                         'organization_code' => $position->organization_code,
+                        'type' => $position->type,
+                        'sort_order' => $position->sort_order,
+                        'is_default' => (bool) $position->is_default,
+                        'restricted_to_village_or_institution_units' => (bool) $position->restricted_to_village_or_institution_units,
                     ])->all(),
             ],
             'trainings' => $trainings->map(fn (TrainingEnrollment $enrollment): array => [
@@ -202,10 +212,12 @@ final class MemberProfile
                 'certificate_number' => $certificates->get($enrollment->getKey())?->number,
                 'certificate_file' => $enrollment->certificate === null ? null : [
                     'name' => $enrollment->certificate->original_name,
-                    'url' => route('kaderisasi.sertifikat.berkas.download', [
-                        $enrollment->training_event_id,
-                        $enrollment->getKey(),
-                    ]),
+                    'url' => $isSelf
+                        ? route('pribadi.pengkaderan.certificate.download', $enrollment->getKey())
+                        : route('kaderisasi.sertifikat.berkas.download', [
+                            $enrollment->training_event_id,
+                            $enrollment->getKey(),
+                        ]),
                 ],
             ])->all(),
         ];

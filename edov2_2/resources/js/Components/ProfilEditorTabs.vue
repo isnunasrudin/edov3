@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import ProfilFormFields from './ProfilFormFields.vue';
+import ProfilKontakForm from './ProfilKontakForm.vue';
 import PendidikanEditor from './PendidikanEditor.vue';
 import { showToast } from '@/composables/useToast';
 
@@ -88,14 +89,20 @@ function batal() {
 
         <PendidikanEditor v-if="tab === 'pendidikan'" :profile="profile" />
         <ProfilFormFields
-            v-else
-            :key="`${tab}-${formKey}`"
-            :type="tab"
+            v-else-if="tab === 'biodata'"
+            :key="`biodata-${formKey}`"
+            type="biodata"
             :profile="profile"
             domisili-popup
             :error="error"
             @submit="simpan"
             @cancel="batal"
+        />
+        <ProfilKontakForm
+            v-else
+            :key="`kontak-${formKey}`"
+            :profile="profile"
+            :endpoint="profile.is_self ? '/me/kontak' : `/sh3d0w/anggota/${profile.id}/kontak`"
         />
     </section>
 </template>

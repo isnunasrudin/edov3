@@ -8,6 +8,7 @@ import BaseModal from './BaseModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import PendidikanFormFields from './PendidikanFormFields.vue';
 import ProfilFormFields from './ProfilFormFields.vue';
+import ProfilKontakForm from './ProfilKontakForm.vue';
 import ProfilEditorTabs from './ProfilEditorTabs.vue';
 import PhotoPickerModal from './PhotoPickerModal.vue';
 import KeanggotaanRequestFormFields from './KeanggotaanRequestFormFields.vue';
@@ -75,7 +76,6 @@ const biodata = computed(() => [
 const profileOpen = ref(false);
 const contactOpen = ref(false);
 const profileError = ref('');
-const contactError = ref('');
 
 function openProfile() {
     profileError.value = '';
@@ -93,16 +93,7 @@ function saveProfile(payload) {
 }
 
 function openContact() {
-    contactError.value = '';
     contactOpen.value = true;
-}
-
-function saveContact(payload) {
-    router.patch(personal.value ? '/me/kontak' : `/sh3d0w/anggota/${props.profile.id}/kontak`, payload, {
-        preserveScroll: true,
-        onSuccess: () => { contactOpen.value = false; showToast('Kontak disimpan.'); },
-        onError: (errors) => { contactError.value = errors.email ?? errors.whatsapp ?? 'Kontak gagal disimpan.'; },
-    });
 }
 
 const educationOpen = ref(false);
@@ -146,17 +137,17 @@ const membershipError = ref('');
 const requestOpen = ref(false);
 const requestEditing = ref(null);
 const requestError = ref('');
-const requestWithdrawal = ref(null);
+const requestToDelete = ref(null);
 
-function tarikPengajuan() {
-    const row = requestWithdrawal.value;
+function deleteRequest() {
+    const row = requestToDelete.value;
     if (!row) return;
-    requestWithdrawal.value = null;
+    requestToDelete.value = null;
 
     router.delete(`/me/keanggotaan/${row.id}`, {
         preserveScroll: true,
-        onSuccess: () => showToast('Pengajuan keanggotaan ditarik.'),
-        onError: (errors) => showToast(errors.membership ?? 'Pengajuan gagal ditarik.', 'error'),
+        onSuccess: () => showToast('Keanggotaan dihapus.'),
+        onError: (errors) => showToast(errors.membership ?? 'Keanggotaan gagal dihapus.', 'error'),
     });
 }
 
@@ -173,13 +164,13 @@ function saveRequest(payload) {
         preserveScroll: true,
         onSuccess: () => {
             requestOpen.value = false;
-            showToast(editing ? 'Pengajuan keanggotaan diperbarui.' : 'Pengajuan keanggotaan dikirim.');
+            showToast(editing ? 'Keanggotaan diperbarui.' : 'Keanggotaan ditambahkan.');
         },
         onError: (errors) => {
             requestError.value = errors.membership
                 ?? errors.leadership_term_id
                 ?? errors.position_type_id
-                ?? 'Pengajuan gagal disimpan.';
+                ?? 'Keanggotaan gagal disimpan.';
         },
     };
 
@@ -324,7 +315,7 @@ function issueCard() {
                 </div>
 
                 <div v-else-if="tab === 'keanggotaan'">
-                    <div v-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" :disabled="!hasActiveTerms" @click="openRequest">Ajukan Keanggotaan</button></div>
+                    <div v-if="personal" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" :disabled="!hasActiveTerms" @click="openRequest()">Tambahkan</button></div>
                     <div v-else-if="profile.can_manage" class="mb-3 flex justify-end"><button type="button" class="btn-secondary min-h-10" @click="openMembership()">Tambah Keanggotaan</button></div>
                     <div v-if="profile.memberships.length" class="overflow-x-auto">
                         <table class="tbl min-w-[620px]">
@@ -338,7 +329,7 @@ function issueCard() {
                                     <td v-if="personal" class="td text-right">
                                         <div v-if="row.status === 'SUBMITTED'" class="flex justify-end gap-1">
                                             <button type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap" @click="openRequest(row)">Ubah</button>
-                                            <button type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="requestWithdrawal = row">Tarik Pengajuan</button>
+                                            <button type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="requestToDelete = row">Hapus</button>
                                         </div>
                                         <span v-else class="text-xs text-muted">—</span>
                                     </td>
@@ -386,15 +377,15 @@ function issueCard() {
             <ProfilFormFields v-if="profileOpen" type="biodata" :profile="profile" :error="profileError" @submit="saveProfile" @cancel="profileOpen = false" />
         </BaseModal>
 
-        <BaseModal :open="contactOpen" title="Edit Kontak" @close="contactOpen = false">
-            <ProfilFormFields v-if="contactOpen" type="kontak" :profile="profile" :error="contactError" @submit="saveContact" @cancel="contactOpen = false" />
+        <BaseModal :open="contactOpen" title="Edit Kontak" subtitle="Simpan tiap kredensial setelah verifikasi." @close="contactOpen = false">
+            <ProfilKontakForm v-if="contactOpen" :profile="profile" :endpoint="personal ? '/me/kontak' : `/sh3d0w/anggota/${props.profile.id}/kontak`" />
         </BaseModal>
 
         <BaseModal :open="educationOpen" :title="educationEditing ? 'Ubah Pendidikan' : 'Tambah Pendidikan'" @close="educationOpen = false">
             <PendidikanFormFields v-if="educationOpen" :row="educationEditing" :error="educationError" @submit="saveEducation" @cancel="educationOpen = false" />
         </BaseModal>
 
-        <BaseModal :open="requestOpen" :title="requestEditing ? 'Ubah Pengajuan Keanggotaan' : 'Ajukan Keanggotaan'" subtitle="Pengajuan akan diperiksa pengelola keanggotaan." @close="requestOpen = false">
+        <BaseModal :open="requestOpen" :title="requestEditing ? 'Ubah Keanggotaan' : 'Tambahkan Keanggotaan'" subtitle="Data keanggotaan akan disimpan pada profil Anda." @close="requestOpen = false">
             <KeanggotaanRequestFormFields v-if="requestOpen" :row="requestEditing" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="requestError" @submit="saveRequest" @cancel="requestOpen = false" />
         </BaseModal>
 
@@ -402,10 +393,10 @@ function issueCard() {
             <KeanggotaanAdminFormFields v-if="membershipOpen" :row="membershipEditing" :terms="profile.options.terms" :positions="profile.options.positions" :banom="profile.banom" :error="membershipError" @submit="saveMembership" @cancel="membershipOpen = false" />
         </BaseModal>
 
-        <ConfirmModal v-if="personal && section === 'keanggotaan'" :open="!!requestWithdrawal" title="Tarik pengajuan keanggotaan?"
-            subtitle="Pengurus tidak lagi melihat pengajuan ini di antrean."
-            :message="`Tarik pengajuan keanggotaan untuk ${requestWithdrawal?.unit ?? 'pimpinan ini'}?`"
-            confirm-label="Tarik Pengajuan" @close="requestWithdrawal = null" @confirm="tarikPengajuan" />
+        <ConfirmModal v-if="personal && section === 'keanggotaan'" :open="!!requestToDelete" title="Hapus keanggotaan?"
+            subtitle="Data keanggotaan yang masih menunggu akan dihapus."
+            :message="`Hapus keanggotaan untuk ${requestToDelete?.unit ?? 'pimpinan ini'}?`"
+            confirm-label="Hapus" @close="requestToDelete = null" @confirm="deleteRequest" />
 
         <PhotoPickerModal v-if="section === 'profil'" v-model:open="photoOpen" :current="profile.photo_url" :aspect-ratio="1" @selected="uploadPhoto" />
     </div>

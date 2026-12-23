@@ -113,6 +113,43 @@ class MembershipBanomTest extends TestCase
         ]);
     }
 
+    public function test_member_position_is_restricted_to_pk_and_pr_units(): void
+    {
+        $ipnu = $this->createBanom('IPNU', 'Ketua');
+        $anggota = PositionType::factory()->create([
+            'organization_code' => 'IPNU',
+            'code' => 'ipnu.anggota',
+            'name' => 'Anggota',
+            'category' => 'Anggota',
+            'type' => 'Anggota',
+            'allows_multiple_holders' => true,
+            'restricted_to_village_or_institution_units' => true,
+            'is_default' => true,
+        ]);
+        $user = User::factory()->create();
+        $member = Member::factory()->forUser($user)->create(['gender' => 'L']);
+
+        $this->actingAs($user)->post(route('pribadi.keanggotaan.store'), [
+            'leadership_term_id' => $ipnu['term']->id,
+            'position_type_id' => $anggota->id,
+        ])->assertSessionHasErrors('position_type_id');
+        $this->assertDatabaseCount('memberships', 0);
+
+        $ipnu['unit']->update(['level' => 'pk']);
+
+        $this->post(route('pribadi.keanggotaan.store'), [
+            'leadership_term_id' => $ipnu['term']->id,
+            'position_type_id' => $anggota->id,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertDatabaseHas('memberships', [
+            'member_id' => $member->id,
+            'leadership_term_id' => $ipnu['term']->id,
+            'position_type_id' => $anggota->id,
+            'status' => 'SUBMITTED',
+        ]);
+    }
+
     public function test_admin_membership_crud_rejects_mismatched_banom(): void
     {
         $ipnu = $this->createBanom('IPNU', 'Ketua');

@@ -82,7 +82,7 @@ class MemberProfileController extends Controller
     }
 
     /**
-     * Ajukan keanggotaan baru untuk akun yang sedang login.
+     * Create a new membership for the signed-in account.
      */
     public function storeOwnMembershipRequest(Request $request): RedirectResponse
     {
@@ -100,7 +100,7 @@ class MemberProfileController extends Controller
     }
 
     /**
-     * Ubah pengajuan keanggotaan milik akun yang masih menunggu.
+     * Update a pending membership owned by the signed-in account.
      */
     public function updateOwnMembershipRequest(Request $request, Membership $membership): RedirectResponse
     {
@@ -109,7 +109,7 @@ class MemberProfileController extends Controller
 
         if ($membership->status !== 'SUBMITTED') {
             throw ValidationException::withMessages([
-                'membership' => 'Hanya pengajuan keanggotaan yang masih menunggu yang dapat diubah.',
+                'membership' => 'Hanya keanggotaan yang masih menunggu yang dapat diubah.',
             ]);
         }
 
@@ -123,6 +123,9 @@ class MemberProfileController extends Controller
         return back();
     }
 
+    /**
+     * Delete a pending membership owned by the signed-in account.
+     */
     public function destroyOwnMembershipRequest(Request $request, Membership $membership): RedirectResponse
     {
         $memberId = $this->ownMember($request)->getKey();
@@ -132,7 +135,7 @@ class MemberProfileController extends Controller
             ->where('member_id', $memberId)->where('status', 'SUBMITTED')->delete();
 
         if ($deleted === 0) {
-            throw ValidationException::withMessages(['membership' => 'Hanya pengajuan keanggotaan yang masih menunggu yang dapat ditarik.']);
+            throw ValidationException::withMessages(['membership' => 'Hanya keanggotaan yang masih menunggu yang dapat dihapus.']);
         }
 
         return back();
@@ -302,9 +305,15 @@ class MemberProfileController extends Controller
         $data = $request->validate([
             'email' => ['nullable', 'email', 'max:254'],
             'whatsapp' => ['nullable', 'string', 'max:30'],
+            'verified' => ['sometimes', 'boolean'],
         ]);
+        $verified = $request->boolean('verified');
 
         foreach (['email' => Contact::EMAIL, 'whatsapp' => Contact::WHATSAPP] as $channel => $provider) {
+            if (! $request->exists($channel)) {
+                continue;
+            }
+
             $value = trim((string) ($data[$channel] ?? ''));
 
             if ($value === '') {
@@ -331,7 +340,10 @@ class MemberProfileController extends Controller
 
             MemberContact::query()->updateOrCreate(
                 ['member_id' => $member->getKey(), 'channel' => $channel],
-                ['normalized_value' => $normalized['subject'], 'verified_at' => null],
+                [
+                    'normalized_value' => $normalized['subject'],
+                    'verified_at' => $verified ? now() : null,
+                ],
             );
         }
 
@@ -437,7 +449,7 @@ class MemberProfileController extends Controller
         ]);
 
         $term = LeadershipTerm::query()
-            ->with('organizationalUnit:id,organization_code')
+            ->with('organizationalUnit:id,organization_code,level')
             ->find($data['leadership_term_id']);
 
         $position = PositionType::query()
@@ -504,7 +516,7 @@ class MemberProfileController extends Controller
         ]);
 
         $term = LeadershipTerm::query()
-            ->with('organizationalUnit:id,organization_code')
+            ->with('organizationalUnit:id,organization_code,level')
             ->find($data['leadership_term_id']);
         $position = PositionType::query()->find($data['position_type_id']);
 
@@ -540,6 +552,13 @@ class MemberProfileController extends Controller
         if ($position->organization_code !== $banom) {
             throw ValidationException::withMessages([
                 'position_type_id' => 'Jabatan tidak sesuai dengan organisasi pimpinan yang dipilih.',
+            ]);
+        }
+
+        if (($position->type === 'Anggota' || $position->restricted_to_village_or_institution_units)
+            && ! in_array($term->organizationalUnit?->level, ['pk', 'pr'], true)) {
+            throw ValidationException::withMessages([
+                'position_type_id' => 'Jabatan Anggota hanya tersedia untuk pimpinan PK atau PR.',
             ]);
         }
     }

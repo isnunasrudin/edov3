@@ -4,8 +4,8 @@ export const BAGIAN_PRIBADI = {
     beranda: { href: '/me', label: 'Beranda Pribadi', icon: 'ph-house', description: 'Lihat ringkasan data Anda dan pilih Pimpinan yang ingin diwakili.' },
     profil: { href: `${PRIBADI_PATH}/profil`, label: 'Profil Saya', icon: 'ph-user', description: 'Kelola biodata, kontak, dan domisili akun Anda.' },
     pendidikan: { href: `${PRIBADI_PATH}/profil?tab=pendidikan`, label: 'Pendidikan Saya', icon: 'ph-student', description: 'Catat riwayat pendidikan Anda.' },
-    pengkaderan: { href: `${PRIBADI_PATH}/pengkaderan`, label: 'Pengkaderan Saya', icon: 'ph-graduation-cap', description: 'Lihat riwayat kegiatan dan daftar kegiatan yang masih terbuka.' },
-    keanggotaan: { href: `${PRIBADI_PATH}/keanggotaan`, label: 'Keanggotaan Saya', icon: 'ph-users-three', description: 'Lihat keanggotaan, ajukan keanggotaan baru, atau gunakan jabatan aktif Anda.' },
+    pengkaderan: { href: `${PRIBADI_PATH}/pengkaderan`, label: 'Pengkaderan Saya', icon: 'ph-graduation-cap', description: 'Tambahkan dan lihat riwayat kegiatan pengkaderan Anda.' },
+    keanggotaan: { href: `${PRIBADI_PATH}/keanggotaan`, label: 'Keanggotaan Saya', icon: 'ph-users-three', description: 'Kelola keanggotaan dan gunakan jabatan aktif Anda.' },
     kta: { href: `${PRIBADI_PATH}/kta`, label: 'KTA Saya', icon: 'ph-identification-badge', description: 'Lihat Nomor Induk Anggota dan pratinjau kartu milik Anda.' },
 };
 

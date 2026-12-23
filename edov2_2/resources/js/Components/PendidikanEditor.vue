@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
+import BaseModal from './BaseModal.vue';
 import PendidikanFormFields from './PendidikanFormFields.vue';
 import EmptyState from './EmptyState.vue';
 import { showToast } from '@/composables/useToast';
@@ -24,6 +25,12 @@ function bukaForm(row = null) {
     formOpen.value = true;
 }
 
+function tutupForm() {
+    formOpen.value = false;
+    editing.value = null;
+    error.value = '';
+}
+
 function simpan(payload) {
     const url = editing.value
         ? `/me/pendidikan/${editing.value.id}`
@@ -31,8 +38,7 @@ function simpan(payload) {
     const options = {
         preserveScroll: true,
         onSuccess: () => {
-            formOpen.value = false;
-            editing.value = null;
+            tutupForm();
             showToast('Riwayat pendidikan disimpan.');
         },
         onError: (errors) => {
@@ -68,14 +74,6 @@ function hapus(row) {
             </button>
         </div>
 
-        <div v-if="formOpen" class="border-b border-line bg-elevated/30 p-4 sm:p-5">
-            <div class="mb-3 flex items-center justify-between gap-2">
-                <p class="text-xs font-semibold">{{ editing ? 'Ubah pendidikan' : 'Tambah pendidikan' }}</p>
-                <button type="button" class="text-[11px] font-semibold text-muted hover:text-ink" @click="formOpen = false">Tutup form</button>
-            </div>
-            <PendidikanFormFields :row="editing" :error="error" @submit="simpan" @cancel="formOpen = false" />
-        </div>
-
         <div v-if="profile.education.length" class="overflow-x-auto">
             <table class="tbl min-w-[620px]">
                 <thead class="bg-elevated/70"><tr><th class="th">Jenjang</th><th class="th">Institusi</th><th class="th">Tahun</th><th class="th">Status</th><th class="th text-right">Aksi</th></tr></thead>
@@ -96,5 +94,9 @@ function hapus(row) {
             </table>
         </div>
         <EmptyState v-else class="py-10" icon="ph-graduation-cap" title="Belum ada riwayat pendidikan" description="Tambahkan riwayat pendidikan pertama Anda." />
+
+        <BaseModal :open="formOpen" :title="editing ? 'Ubah Pendidikan' : 'Tambah Pendidikan'" subtitle="Catat jenjang, institusi, dan tahun pendidikan Anda." @close="tutupForm">
+            <PendidikanFormFields :row="editing" :error="error" @submit="simpan" @cancel="tutupForm" />
+        </BaseModal>
     </div>
 </template>

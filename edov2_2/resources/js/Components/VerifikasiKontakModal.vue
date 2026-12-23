@@ -4,7 +4,10 @@ import BaseModal from './BaseModal.vue';
 import { kontakAnggota } from '@/stores/dashboard';
 import { KANAL_KONTAK, MENIT_VERIFIKASI } from '@/utils/kontakAnggota';
 
-const props = defineProps({ tiket: { type: Object, default: null } });
+const props = defineProps({
+    tiket: { type: Object, default: null },
+    verify: { type: Function, default: null },
+});
 const emit = defineEmits(['close', 'ulang', 'verified']);
 const status = ref('menunggu');
 const error = ref('');
@@ -25,7 +28,9 @@ function bersihkanTimer() {
 
 watch(() => props.tiket, (tiket, sebelumnya) => {
     bersihkanTimer();
-    kontakAnggota.batalkan(sebelumnya);
+    if (!props.verify) {
+        kontakAnggota.batalkan(sebelumnya);
+    }
     status.value = 'menunggu';
     error.value = '';
     kode.value = '';
@@ -35,7 +40,9 @@ watch(() => props.tiket, (tiket, sebelumnya) => {
         kedaluwarsa = setTimeout(() => {
             if (tiket !== props.tiket) return;
             clearTimeout(pengiriman);
-            kontakAnggota.batalkan(tiket);
+            if (!props.verify) {
+                kontakAnggota.batalkan(tiket);
+            }
             status.value = 'gagal';
             error.value = tiket.jenis === 'email' ? 'Kode OTP sudah kedaluwarsa. Kirim ulang kode.' : 'Pesan sudah kedaluwarsa. Buat pesan baru untuk melanjutkan.';
             nextTick(() => hasilAksi.value?.focus());
@@ -62,7 +69,9 @@ function periksa(proses) {
         }
         clearTimeout(kedaluwarsa);
         if (hasil.error) {
-            kontakAnggota.batalkan(tiket);
+            if (!props.verify) {
+                kontakAnggota.batalkan(tiket);
+            }
             status.value = 'gagal';
             error.value = hasil.error;
         } else {
@@ -82,16 +91,22 @@ function periksaOtp() {
         return;
     }
     const otp = kode.value;
-    periksa((tiket) => kontakAnggota.periksaOtpEmail(tiket, otp));
+    periksa(props.verify
+        ? (tiket) => props.verify(tiket, otp)
+        : (tiket) => kontakAnggota.periksaOtpEmail(tiket, otp));
 }
 
 function kirimDemo() {
-    periksa(kontakAnggota.kirimPesanWhatsAppDemo);
+    periksa(props.verify
+        ? (tiket) => props.verify(tiket)
+        : kontakAnggota.kirimPesanWhatsAppDemo);
 }
 
 onBeforeUnmount(() => {
     bersihkanTimer();
-    kontakAnggota.batalkan(props.tiket);
+    if (!props.verify) {
+        kontakAnggota.batalkan(props.tiket);
+    }
 });
 </script>
 

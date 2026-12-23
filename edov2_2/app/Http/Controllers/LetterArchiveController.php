@@ -307,9 +307,9 @@ class LetterArchiveController extends Controller
     private function detail(Request $request, LetterArchiveEntry $entry, bool $editing): Response
     {
         $this->authorizeMailboxView($request, $entry);
-        $canEdit = Gate::allows('revise', $entry->letter);
+        $canEdit = ! $entry->letter->isApplicationLetter() && Gate::allows('revise', $entry->letter);
         abort_if($editing && ! $canEdit, 403);
-        $entry->load(['letter.parties', 'letter.indexCode', 'letter.attachments.file']);
+        $entry->load(['letter.parties', 'letter.indexCode', 'letter.attachments.file', 'letter.applicationRequest', 'letter.applicationResult']);
 
         return Inertia::render('Dashboard/PersuratanSurat', [
             'entry' => $this->archiveRow($entry),
@@ -335,6 +335,7 @@ class LetterArchiveController extends Controller
     public function update(Request $request, LetterArchiveEntry $entry, LetterRevision $revision): RedirectResponse
     {
         $this->authorizeMailboxView($request, $entry);
+        abort_if($entry->letter->isApplicationLetter(), 403);
         Gate::authorize('revise', $entry->letter);
         $data = $request->validate([
             'subject' => ['required', 'string', 'max:255'],
@@ -442,6 +443,7 @@ class LetterArchiveController extends Controller
     {
         abort_unless(app(Access::class)->can($request->user(), $entry->organizationalUnit, 'letter.manage'), 403);
         abort_if($entry->archived_at !== null, 404);
+        abort_if($entry->letter->applicationRequest()->exists(), 403);
 
         $data = $request->validate([
             'status' => ['required', Rule::in(array_keys(LetterArchiveEntry::STATUS_LABELS))],
@@ -475,6 +477,8 @@ class LetterArchiveController extends Controller
             ->whereNull('archived_at')
             ->with([
                 'letter:id,subject,full_number,letter_date,number_source,index_code_id',
+                'letter.applicationRequest:id,request_letter_id,status,kind',
+                'letter.applicationResult:id,result_letter_id,status,kind',
                 'letter.indexCode:id,code,name,scope,category',
                 'letter.parties:id,letter_id,party_role,name_snapshot,organizational_unit_id',
                 'letter.attachments.file:id,original_name',
@@ -505,7 +509,20 @@ class LetterArchiveController extends Controller
             $query->whereHas('letter.indexCode', fn ($code) => $code->where('code', $kodeFilter));
         }
 
-        if ($direction === 'OUTGOING' && in_array($statusFilter, ['', 'DRAFT'], true)) {
+        $document = $request->query('document');
+        $document = in_array($document, ['ordinary', 'application', 'recommendation', 'ratification'], true) ? $document : '';
+        $actionable = $request->query('actionable') === '1';
+        match ($document) {
+            'ordinary' => $query->whereDoesntHave('letter.applicationRequest')->whereDoesntHave('letter.applicationResult'),
+            'application' => $query->whereHas('letter.applicationRequest'),
+            'recommendation', 'ratification' => $query->whereHas('letter.applicationResult', fn ($app) => $app->where('kind', strtoupper($document === 'ratification' ? 'RATIFICATION' : 'RECOMMENDATION'))),
+            default => null,
+        };
+        if ($actionable) {
+            $query->whereHas('letter.applicationRequest', fn ($app) => $app->whereIn('status', $direction === 'INCOMING' ? ['SUBMITTED', 'PROCESSING'] : ['REVISION']));
+        }
+
+        if ($direction === 'OUTGOING' && in_array($statusFilter, ['', 'DRAFT'], true) && ! $actionable && in_array($document, ['', 'ordinary'], true)) {
             $drafts = Letter::query()->drafts()->whereIn(
                 'draft_organizational_unit_id',
                 $listedUnits->where('can_manage', true)->pluck('id'),
@@ -555,6 +572,8 @@ class LetterArchiveController extends Controller
                 'status' => $statusFilter,
                 'kode' => $kodeFilter,
                 'scope' => $scope,
+                'document' => $document,
+                'actionable' => $actionable,
             ],
             'units' => $units,
             'archiveUnits' => $units->filter(fn (array $unit): bool => $unit['can_manage'])->values(),
@@ -591,7 +610,10 @@ class LetterArchiveController extends Controller
     {
         return [
             'id' => $entry->getKey(),
-            'show_url' => route('persuratan.surat.show', $entry),
+            'show_url' => $entry->letter?->applicationRequest === null ? route('persuratan.surat.show', $entry) : route('persuratan.pengajuan.show', $entry->letter->applicationRequest),
+            'application_url' => ($application = $entry->letter?->applicationRequest ?? $entry->letter?->applicationResult) ? route('persuratan.pengajuan.show', $application) : null,
+            'workflow_status' => $entry->letter?->applicationRequest?->status,
+            'document_kind' => $entry->letter?->applicationRequest !== null ? 'application' : ($entry->letter?->applicationResult === null ? 'ordinary' : strtolower($entry->letter->applicationResult->kind)),
             'direction' => $entry->direction,
             'status' => $entry->status,
             'date' => $entry->sent_or_received_date?->toDateString(),

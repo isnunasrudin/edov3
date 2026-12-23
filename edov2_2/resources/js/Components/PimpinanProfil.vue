@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import LevelBadge from './LevelBadge.vue';
 import OrgBadge from './OrgBadge.vue';
 import ConfirmModal from './ConfirmModal.vue';
@@ -14,7 +14,8 @@ import { formatDate } from '@/utils/format';
 
 const props = defineProps({ unit: { type: Object, required: true } });
 
-const tab = ref('profil');
+const page = usePage();
+const tab = ref(new URLSearchParams(page.url.split('?')[1] ?? '').get('tab') === 'periode' ? 'periode' : 'profil');
 const editOpen = ref(false);
 const periodOpen = ref(false);
 const periodEditing = ref(null);
@@ -51,6 +52,17 @@ const channelEntries = computed(() => Object.entries(props.unit.channels ?? {}).
 function handleSaved() {
     editOpen.value = false;
     showToast('Informasi pimpinan disimpan.');
+}
+
+const applicationBusy = ref(false);
+
+function startApplication(row, kind) {
+    if (applicationBusy.value) return;
+    applicationBusy.value = true;
+    router.post(row.application_start_url, { kind }, {
+        onError: (errors) => showToast(errors.kind ?? 'Pengajuan tidak dapat dibuka.', 'error'),
+        onFinish: () => { applicationBusy.value = false; },
+    });
 }
 
 function openPeriod(row = null) {
@@ -239,6 +251,13 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
                                         <a v-if="row.approval_letter_url" :href="row.approval_letter_url" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex text-[11px] font-semibold text-brand hover:underline">
                                             Surat Pengesahan
                                         </a>
+                                        <div v-if="row.application_start_url" class="mt-2 flex flex-wrap items-center gap-2">
+                                            <Link v-for="application in row.applications" :key="application.kind" :href="application.url" class="text-xs font-semibold text-brand hover:underline">
+                                                {{ application.kind === 'RECOMMENDATION' ? 'Lihat Rekomendasi' : 'Lihat Pengesahan' }}
+                                            </Link>
+                                            <button v-if="['pr', 'pk'].includes(row.unit_level) && !row.applications.some(app => app.kind === 'RECOMMENDATION' && app.status !== 'REJECTED')" type="button" class="btn-secondary btn-sm" :disabled="applicationBusy" @click="startApplication(row, 'RECOMMENDATION')">Minta Rekomendasi</button>
+                                            <button v-if="['pac', 'pr', 'pk'].includes(row.unit_level) && !row.approval_letter_number && !row.approval_letter_url && !row.applications.some(app => app.kind === 'RATIFICATION' && app.status !== 'REJECTED')" type="button" class="btn-secondary btn-sm" :disabled="applicationBusy" @click="startApplication(row, 'RATIFICATION')">Ajukan Pengesahan</button>
+                                        </div>
                                     </td>
                                     <td class="td text-xs">{{ row.ketua ?? '—' }}</td>
                                     <td class="td text-xs">{{ row.sekretaris ?? '—' }}</td>

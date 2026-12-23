@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LeadershipApplication;
 use App\Models\LeadershipTerm;
+use App\Models\Letter;
 use App\Models\OrganizationalUnit;
 use App\Models\StoredFile;
 use App\Support\Access;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -56,6 +59,13 @@ class LeadershipTermController extends Controller
             ? $data['approval_letter_number']
             : $term->approval_letter_number;
 
+        $changesDates = $start !== $term->start_date->toDateString() || $end !== $term->end_date->toDateString();
+        $changesApproval = $request->hasFile('approval_letter') || $request->boolean('remove_approval_letter') || $letterNumber !== $term->approval_letter_number;
+        if (($changesDates || $changesApproval) && LeadershipApplication::query()->where('leadership_term_id', $term->id)
+            ->where('status', '!=', 'REJECTED')->when(! $changesDates, fn ($query) => $query->where('kind', 'RATIFICATION'))->exists()) {
+            throw ValidationException::withMessages(['periode' => 'Tanggal atau Surat Pengesahan tidak dapat diubah ketika terkait pengajuan.']);
+        }
+
         if ($hasDates || array_key_exists('term_number', $data)) {
             $this->assertNoConflict($unit, $start, $end, $termNumber, $term);
         }
@@ -97,6 +107,10 @@ class LeadershipTermController extends Controller
         $file = $term->approvalLetter;
 
         DB::transaction(function () use ($term): void {
+            LeadershipTerm::query()->lockForUpdate()->findOrFail($term->id);
+            if (LeadershipApplication::query()->where('leadership_term_id', $term->id)->exists()) {
+                throw ValidationException::withMessages(['periode' => 'Periode yang terkait riwayat pengajuan tidak dapat dihapus.']);
+            }
             if ($term->memberships()->exists()) {
                 throw ValidationException::withMessages([
                     'periode' => 'Kosongkan keanggotaan terlebih dahulu pada periode ini.',
@@ -129,6 +143,10 @@ class LeadershipTermController extends Controller
 
         $file = $term->approvalLetter;
         abort_if($file === null, 404);
+        $resultId = LeadershipApplication::query()->where('leadership_term_id', $term->id)->where('kind', 'RATIFICATION')->where('status', 'ISSUED')->value('result_letter_id');
+        if ($resultId !== null) {
+            Gate::authorize('view', Letter::query()->findOrFail($resultId));
+        }
         abort_unless(Storage::disk($file->disk)->exists($file->storage_key), 404);
 
         return Storage::disk($file->disk)->download($file->storage_key, $file->original_name, [

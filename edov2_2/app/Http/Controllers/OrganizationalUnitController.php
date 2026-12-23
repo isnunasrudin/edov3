@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Address;
+use App\Models\LeadershipApplication;
 use App\Models\LeadershipTerm;
 use App\Models\Letter;
 use App\Models\LetterArchiveEntry;
@@ -224,6 +225,11 @@ class OrganizationalUnitController extends Controller
             ->orderByDesc('start_date')
             ->get();
 
+        $canApply = $request->session()->get('active_organizational_unit_id') === $unit->id
+            && $unit->archived_at === null && app(Access::class)->can($request->user(), $unit, 'letter.manage');
+        $applications = $canApply ? LeadershipApplication::query()->where('applicant_id', $unit->id)
+            ->whereIn('leadership_term_id', $terms->pluck('id'))->latest('id')->get()->groupBy('leadership_term_id') : collect();
+
         $requestedTermId = $request->query('periode', $request->query('period'));
         $selectedTerm = is_string($requestedTermId) && $requestedTermId !== ''
             ? $terms->firstWhere('id', $requestedTermId)
@@ -297,6 +303,10 @@ class OrganizationalUnitController extends Controller
                     'organization_code' => $unit->organization_code,
                     'unit_level' => $unit->level,
                     'term_number' => $term->term_number,
+                    'application_start_url' => $canApply ? route('pimpinan.periode.pengajuan', [$unit, $term]) : null,
+                    'applications' => $applications->get($term->id, collect())->unique('kind')->map(fn (LeadershipApplication $app): array => [
+                        'kind' => $app->kind, 'status' => $app->status, 'url' => route('persuratan.pengajuan.show', $app),
+                    ])->values(),
                     'approval_letter_number' => $term->approval_letter_number,
                     'approval_letter_url' => $term->approval_letter_file_id === null
                         ? null

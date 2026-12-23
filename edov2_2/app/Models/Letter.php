@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'template_id',
@@ -127,6 +128,21 @@ class Letter extends Model
     public function archiveEntries(): HasMany
     {
         return $this->hasMany(LetterArchiveEntry::class);
+    }
+
+    public function applicationRequest(): HasOne
+    {
+        return $this->hasOne(LeadershipApplication::class, 'request_letter_id');
+    }
+
+    public function applicationResult(): HasOne
+    {
+        return $this->hasOne(LeadershipApplication::class, 'result_letter_id');
+    }
+
+    public function isApplicationLetter(): bool
+    {
+        return $this->applicationRequest()->exists() || $this->applicationResult()->exists();
     }
 
     public function fillPartyMailboxes(string $date): void

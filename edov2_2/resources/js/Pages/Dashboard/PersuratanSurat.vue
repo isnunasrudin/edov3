@@ -141,6 +141,7 @@ function submit() {
             <div><p class="label">Nomor surat</p><p class="break-words font-mono text-sm font-semibold">{{ entry.letter.number || '—' }}</p></div>
             <div><p class="label">Status · {{ entry.unit.name }}</p><StatusBadge :status="status" /></div>
             <div v-if="entry.letter.index_code"><p class="label">Kode indeks</p><p class="text-sm">{{ entry.letter.index_code.code }} — {{ entry.letter.index_code.name }}</p></div>
+            <Link v-if="entry.application_url" :href="entry.application_url" class="text-sm font-semibold text-brand hover:underline">Lihat Permohonan dan Periode</Link>
             <a v-if="entry.berkas" :href="entry.berkas.url" class="btn-secondary min-h-11 w-full">
                 <i class="ph-light ph-download-simple" aria-hidden="true"></i> Unduh PDF
             </a>

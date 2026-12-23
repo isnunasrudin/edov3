@@ -40,6 +40,7 @@ function simpan(payload) {
         description="Atur susunan dan urutan nomor Surat Keluar per banom. Perubahan berlaku untuk nomor berikutnya."
         icon="ph-sliders-horizontal">
         <template #actions>
+            <Link v-if="canManage" href="/sh3d0w/persuratan/pengaturan/checklist" class="btn-secondary min-h-11">Checklist Pengajuan</Link>
             <Link :href="ARSIP_SURAT.keluar.href" class="btn-secondary min-h-11">
                 <i class="ph-light ph-arrow-left" aria-hidden="true"></i> Surat Keluar
             </Link>

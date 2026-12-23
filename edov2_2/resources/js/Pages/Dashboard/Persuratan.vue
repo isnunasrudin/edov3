@@ -42,6 +42,10 @@ const query = ref(props.filters.q || readQuery(page.url));
 const status = ref(props.filters.status ?? '');
 const kode = ref(props.filters.kode ?? '');
 const archiveScope = ref(props.filters.scope ?? '');
+const documentKind = ref(props.filters.document ?? '');
+const actionable = ref(Boolean(props.filters.actionable));
+const documentLabels = { ordinary: 'Surat Biasa', application: 'Permohonan', recommendation: 'Surat Rekomendasi', ratification: 'Surat Pengesahan' };
+const workflowLabels = { SUBMITTED: 'Diajukan', REVISION: 'Perlu Perbaikan', PROCESSING: 'Sedang Diproses', REJECTED: 'Ditolak', ISSUED: 'Terbit' };
 let filterTimer = null;
 
 function visitFilter(pageNumber = 1) {
@@ -50,6 +54,8 @@ function visitFilter(pageNumber = 1) {
         status: status.value || undefined,
         kode: kode.value || undefined,
         scope: archiveScope.value || undefined,
+        document: documentKind.value || undefined,
+        actionable: actionable.value ? '1' : undefined,
         page: pageNumber > 1 ? pageNumber : undefined,
     }, { preserveState: true, preserveScroll: true, replace: true });
 }
@@ -60,9 +66,10 @@ watch(query, () => {
     if (query.value !== props.filters.q) filterTimer = setTimeout(() => visitFilter(1), 300);
 });
 
-watch([status, kode, archiveScope], () => {
+watch([status, kode, archiveScope, documentKind, actionable], () => {
     if (!serverMode.value) return;
-    if (status.value !== props.filters.status || kode.value !== props.filters.kode || archiveScope.value !== props.filters.scope) {
+    if (status.value !== props.filters.status || kode.value !== props.filters.kode || archiveScope.value !== props.filters.scope
+        || documentKind.value !== (props.filters.document ?? '') || actionable.value !== Boolean(props.filters.actionable)) {
         clearTimeout(filterTimer);
         visitFilter(1);
     }
@@ -74,6 +81,8 @@ watch(() => props.filters, (filters) => {
     status.value = filters.status ?? '';
     kode.value = filters.kode ?? '';
     archiveScope.value = filters.scope ?? '';
+    documentKind.value = filters.document ?? '';
+    actionable.value = Boolean(filters.actionable);
 });
 const currentPage = ref(1);
 const pageSize = 8;
@@ -189,6 +198,8 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
     return {
         id: entry.id,
         showUrl: entry.show_url,
+        documentKind: entry.document_kind,
+        workflowStatus: entry.workflow_status,
         jenis: entry.direction === 'OUTGOING' ? 'keluar' : 'masuk',
         nomor: entry.letter.number ?? '—',
         perihal: entry.letter.subject || (isDraft ? 'Tanpa perihal' : '—'),
@@ -196,7 +207,7 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
         tanggalArsip: entry.date ?? '',
         status: isDraft ? 'Draf' : (labelStatusArsip.value.get(entry.status) ?? entry.status),
         statusCode: entry.status,
-        canManageArchive: !isDraft && unitArsipKelola.value.has(entry.unit?.id),
+        canManageArchive: !isDraft && !entry.workflow_status && unitArsipKelola.value.has(entry.unit?.id),
         isDraft,
         archiveUnitName: owner,
         draftOwner: entry.is_mine ? 'Draf Anda' : `Draf ${entry.creator_name ?? 'akun lain'}`,
@@ -238,8 +249,10 @@ function resetFilters() {
     status.value = '';
     kode.value = '';
     archiveScope.value = '';
+    documentKind.value = '';
+    actionable.value = false;
     currentPage.value = 1;
-    if (serverMode.value && !props.filters.q && !props.filters.status && !props.filters.kode && !props.filters.scope) visitFilter(1);
+    if (serverMode.value && !props.filters.q && !props.filters.status && !props.filters.kode && !props.filters.scope && !props.filters.document && !props.filters.actionable) visitFilter(1);
 }
 
 function detailSurat(surat) {
@@ -404,6 +417,14 @@ function confirmDelete() {
                 <option value="">Semua status</option>
                 <option v-for="item in pilihanStatus" :key="item.value" :value="item.value">{{ item.label }}</option>
             </select>
+            <template v-if="serverMode">
+                <label for="filter-surat-document" class="sr-only">Jenis dokumen</label>
+                <select id="filter-surat-document" v-model="documentKind" class="select w-full sm:w-auto">
+                    <option value="">Semua jenis</option>
+                    <option v-for="(label, key) in documentLabels" :key="key" :value="key">{{ label }}</option>
+                </select>
+                <label class="flex min-h-10 items-center gap-2 text-sm"><input v-model="actionable" type="checkbox" /> Perlu Ditindaklanjuti</label>
+            </template>
             <button type="button" class="btn-ghost btn-sm min-h-10 sm:ml-auto" @click="resetFilters">
                 <i class="ph-light ph-arrow-counter-clockwise text-base" aria-hidden="true"></i> Reset
             </button>
@@ -444,7 +465,10 @@ function confirmDelete() {
                             <p v-if="surat.updatedAt" class="mt-1 text-[11px] text-muted">Diubah: {{ formatWaktuDraf.format(new Date(surat.updatedAt)) }}</p>
                             <p v-else-if="surat.tanggalSurat" class="mt-1 text-[11px] text-muted">Surat: {{ formatDate(surat.tanggalSurat) }}</p>
                         </td>
-                        <td class="td"><StatusBadge :status="surat.status" /></td>
+                        <td class="td">
+                            <StatusBadge :status="workflowLabels[surat.workflowStatus] ?? surat.status" />
+                            <p v-if="surat.documentKind && surat.documentKind !== 'ordinary'" class="mt-1 text-xs text-muted">{{ documentLabels[surat.documentKind] }}</p>
+                        </td>
                         <td class="td">
                             <div v-if="surat.isDraft" class="flex items-center justify-end gap-1">
                                 <Link :href="`/sh3d0w/persuratan/tulis-baru?draft=${surat.id}`" class="btn-secondary btn-sm min-h-10" :aria-label="`Lanjutkan draf ${surat.perihal}`">Lanjutkan</Link>

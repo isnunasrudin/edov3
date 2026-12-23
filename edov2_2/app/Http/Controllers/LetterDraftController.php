@@ -26,6 +26,7 @@ class LetterDraftController extends Controller
 
         if ($request->filled('draft')) {
             $letter = Letter::query()->findOrFail($request->query('draft'));
+            abort_unless($letter->isDraft(), 403);
             Gate::authorize('update', $letter);
         }
 
@@ -115,6 +116,7 @@ class LetterDraftController extends Controller
      */
     public function update(Request $request, Letter $letter): RedirectResponse
     {
+        abort_unless($letter->isDraft(), 403);
         Gate::authorize('update', $letter);
 
         $data = $request->validate([
@@ -158,6 +160,7 @@ class LetterDraftController extends Controller
      */
     public function destroy(Request $request, Letter $letter): RedirectResponse
     {
+        abort_unless($letter->isDraft(), 403);
         Gate::authorize('delete', $letter);
 
         $letter->delete();

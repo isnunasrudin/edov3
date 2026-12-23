@@ -11,6 +11,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardModeController;
 use App\Http\Controllers\KaderisasiSettingsController;
 use App\Http\Controllers\KtaController;
+use App\Http\Controllers\LeadershipApplicationController;
+use App\Http\Controllers\LeadershipApplicationSettingsController;
 use App\Http\Controllers\LeadershipTermController;
 use App\Http\Controllers\LetterArchiveController;
 use App\Http\Controllers\LetterAttachmentController;
@@ -124,6 +126,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/sh3d0w/persuratan/nomor-sertifikat/pengaturan', [CertificateNumberingRuleController::class, 'index'])->middleware('can:settings.manage')->name('persuratan.nomor-sertifikat.pengaturan');
     Route::put('/sh3d0w/persuratan/nomor-sertifikat/pengaturan/{banom}', [CertificateNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.nomor-sertifikat.pengaturan.update');
     Route::get('/sh3d0w/persuratan/pengaturan', [LetterNumberingRuleController::class, 'index'])->name('persuratan.pengaturan');
+    Route::get('/sh3d0w/persuratan/pengaturan/checklist', [LeadershipApplicationSettingsController::class, 'index'])->middleware('can:settings.manage')->name('persuratan.checklist');
+    Route::put('/sh3d0w/persuratan/pengaturan/checklist', [LeadershipApplicationSettingsController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.checklist.update');
+    Route::get('/sh3d0w/persuratan/pengajuan/{application}', [LeadershipApplicationController::class, 'show'])->name('persuratan.pengajuan.show');
+    Route::post('/sh3d0w/persuratan/pengajuan/{application}', [LeadershipApplicationController::class, 'act'])->name('persuratan.pengajuan.act');
+    Route::get('/sh3d0w/persuratan/pengajuan/{application}/berkas/{event}/{slot}', [LeadershipApplicationController::class, 'download'])->name('persuratan.pengajuan.file');
     Route::put('/sh3d0w/persuratan/pengaturan/{banom}', [LetterNumberingRuleController::class, 'update'])->middleware('can:settings.manage')->name('persuratan.pengaturan.update');
     Route::get('/sh3d0w/persuratan/tulis', fn () => redirect()->route('persuratan.keluar'))->name('persuratan.tulis');
     Route::get('/sh3d0w/persuratan/tulis-baru', [LetterDraftController::class, 'edit'])->name('persuratan.tulis-baru');
@@ -196,6 +203,7 @@ Route::middleware('auth')->group(function () {
     Route::patch('/sh3d0w/pimpinan/{unit}', [OrganizationalUnitController::class, 'update'])->name('pimpinan.update');
     Route::delete('/sh3d0w/pimpinan/{unit}', [OrganizationalUnitController::class, 'destroy'])->name('pimpinan.destroy');
     Route::post('/sh3d0w/pimpinan/{unit}/periode', [LeadershipTermController::class, 'store'])->name('pimpinan.periode.store');
+    Route::post('/sh3d0w/pimpinan/{unit}/periode/{term}/pengajuan', [LeadershipApplicationController::class, 'start'])->name('pimpinan.periode.pengajuan');
     Route::match(['put', 'patch'], '/sh3d0w/pimpinan/{unit}/periode/{term}', [LeadershipTermController::class, 'update'])->name('pimpinan.periode.update');
     Route::delete('/sh3d0w/pimpinan/{unit}/periode/{term}', [LeadershipTermController::class, 'destroy'])->name('pimpinan.periode.destroy');
     Route::post('/sh3d0w/pimpinan/{unit}/periode/{term}/aktifkan', [LeadershipTermController::class, 'activate'])->name('pimpinan.periode.activate');

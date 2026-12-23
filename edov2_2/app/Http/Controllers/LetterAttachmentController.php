@@ -19,6 +19,7 @@ class LetterAttachmentController extends Controller
      */
     public function store(Request $request, Letter $letter): RedirectResponse
     {
+        abort_unless($letter->isDraft(), 403);
         Gate::authorize('update', $letter);
 
         $data = $request->validate([

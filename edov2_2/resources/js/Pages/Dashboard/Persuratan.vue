@@ -25,7 +25,7 @@ defineOptions({ layout: AppLayout, inheritAttrs: false });
 const props = defineProps({
     jenis: { type: String, required: true },
     entries: { type: Object, default: null },
-    filters: { type: Object, default: () => ({ q: '', status: '', kode: '' }) },
+    filters: { type: Object, default: () => ({ q: '', status: '', kode: '', scope: '' }) },
     units: { type: Array, default: () => [] },
     archiveUnits: { type: Array, default: () => [] },
     archiveStatuses: { type: Array, default: () => [] },
@@ -43,6 +43,7 @@ const page = usePage();
 const query = ref(props.filters.q || readQuery(page.url));
 const status = ref(props.filters.status ?? '');
 const kode = ref(props.filters.kode ?? '');
+const archiveScope = ref(props.filters.scope ?? '');
 let filterTimer = null;
 
 function visitFilter(pageNumber = 1) {
@@ -50,6 +51,7 @@ function visitFilter(pageNumber = 1) {
         q: query.value || undefined,
         status: status.value || undefined,
         kode: kode.value || undefined,
+        scope: archiveScope.value || undefined,
         page: pageNumber > 1 ? pageNumber : undefined,
     }, { preserveState: true, preserveScroll: true, replace: true });
 }
@@ -60,8 +62,12 @@ watch(query, () => {
     if (query.value !== props.filters.q) filterTimer = setTimeout(() => visitFilter(1), 300);
 });
 
-watch([status, kode], () => {
-    if (serverMode.value && (status.value !== props.filters.status || kode.value !== props.filters.kode)) visitFilter(1);
+watch([status, kode, archiveScope], () => {
+    if (!serverMode.value) return;
+    if (status.value !== props.filters.status || kode.value !== props.filters.kode || archiveScope.value !== props.filters.scope) {
+        clearTimeout(filterTimer);
+        visitFilter(1);
+    }
 });
 
 watch(() => props.filters, (filters) => {
@@ -69,6 +75,7 @@ watch(() => props.filters, (filters) => {
     query.value = filters.q ?? '';
     status.value = filters.status ?? '';
     kode.value = filters.kode ?? '';
+    archiveScope.value = filters.scope ?? '';
 });
 const currentPage = ref(1);
 const pageSize = 8;
@@ -219,6 +226,7 @@ const serverRows = computed(() => (props.entries?.data ?? []).map((entry) => {
         statusCode: entry.status,
         canManageArchive: !isDraft && unitArsipKelola.value.has(entry.unit?.id),
         isDraft,
+        archiveUnitName: owner,
         draftOwner: entry.is_mine ? 'Draf Anda' : `Draf ${entry.creator_name ?? 'akun lain'}`,
         updatedAt: entry.updated_at ?? null,
         kop: '',
@@ -257,8 +265,9 @@ function resetFilters() {
     query.value = '';
     status.value = '';
     kode.value = '';
+    archiveScope.value = '';
     currentPage.value = 1;
-    if (serverMode.value) visitFilter(1);
+    if (serverMode.value && !props.filters.q && !props.filters.status && !props.filters.kode && !props.filters.scope) visitFilter(1);
 }
 
 function detailSurat(surat) {
@@ -410,6 +419,13 @@ function confirmDelete() {
                 <i class="ph-light ph-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted" aria-hidden="true"></i>
                 <input id="filter-surat-q" v-model="query" type="search" class="input pl-9" placeholder="Cari nomor, perihal, atau pihak…" autocomplete="off" />
             </div>
+            <template v-if="serverMode">
+                <label for="filter-surat-pimpinan" class="sr-only">Cakupan pimpinan</label>
+                <select id="filter-surat-pimpinan" v-model="archiveScope" class="select w-full sm:w-auto">
+                    <option value="">Pimpinan Aktif</option>
+                    <option value="all">Semua Pimpinan yang Bisa Diakses</option>
+                </select>
+            </template>
             <label for="filter-surat-kode" class="sr-only">Filter kode indeks</label>
             <select id="filter-surat-kode" v-model="kode" class="select w-full sm:w-40">
                 <option value="">Semua kode</option>
@@ -448,6 +464,7 @@ function confirmDelete() {
                         <td class="td max-w-60">
                             <span v-if="surat.isDraft" class="break-words text-sm font-semibold">{{ surat.perihal }}</span>
                             <button v-else type="button" class="min-h-9 cursor-pointer break-words text-left text-sm font-semibold hover:text-brand hover:underline" @click="selectedSurat = surat">{{ surat.perihal }}</button>
+                            <p v-if="props.filters.scope === 'all'" class="mt-1 break-words text-xs text-muted">{{ surat.archiveUnitName }}</p>
                             <p v-if="surat.isDraft" class="mt-1 text-xs text-muted">{{ surat.draftOwner }}</p>
                         </td>
                         <td v-for="pihak in ['pengirim', 'penerima']" :key="pihak" class="td max-w-48">

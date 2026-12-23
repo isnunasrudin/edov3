@@ -213,6 +213,89 @@ class LetterArchiveTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('entries.total', 0));
     }
 
+    public function test_correspondence_lists_only_archives_and_drafts_for_the_active_unit(): void
+    {
+        $firstUnit = OrganizationalUnit::factory()->create();
+        $secondUnit = OrganizationalUnit::factory()->create();
+        $user = $this->correspondenceUser($firstUnit);
+        $role = Role::query()->where('code', 'correspondence_admin')->sole();
+        OrganizationalUnitUser::assign($user->id, $secondUnit->id, $role->id);
+
+        $this->withoutVite()->actingAs($user);
+
+        foreach ([$firstUnit, $secondUnit] as $unit) {
+            $letter = Letter::factory()->forUnit($unit)->issued()->create();
+            foreach (['INCOMING', 'OUTGOING'] as $direction) {
+                $archives[$unit->id][$direction] = LetterArchiveEntry::factory()->create([
+                    'letter_id' => $letter->id,
+                    'organizational_unit_id' => $unit->id,
+                    'direction' => $direction,
+                    'archived_at' => null,
+                ]);
+            }
+            $drafts[$unit->id] = Letter::factory()->forUnit($unit)->create();
+        }
+
+        foreach ([$firstUnit, $secondUnit] as $unit) {
+            $this->post(route('konteks.update'), ['organizational_unit_id' => $unit->id])->assertRedirect(route('dashboard'));
+
+            $this->get(route('persuratan.masuk'))->assertInertia(fn (Assert $page) => $page
+                ->where('entries.total', 1)
+                ->where('entries.data.0.id', $archives[$unit->id]['INCOMING']->id));
+            $this->get(route('persuratan.keluar'))->assertInertia(fn (Assert $page) => $page
+                ->where('entries.total', 2)
+                ->where('entries.data', fn ($entries) => $entries->pluck('id')->sort()->values()->all() === collect([
+                    $archives[$unit->id]['OUTGOING']->id,
+                    $drafts[$unit->id]->id,
+                ])->sort()->values()->all()));
+            $this->get(route('persuratan.keluar', ['status' => 'DRAFT']))->assertInertia(fn (Assert $page) => $page
+                ->where('entries.total', 1)
+                ->where('entries.data.0.id', $drafts[$unit->id]->id));
+        }
+    }
+
+    public function test_all_units_scope_only_includes_accessible_archives_and_manageable_drafts(): void
+    {
+        $activeUnit = OrganizationalUnit::factory()->create();
+        $readOnlyUnit = OrganizationalUnit::factory()->create();
+        $unrelatedUnit = OrganizationalUnit::factory()->create();
+        $user = $this->correspondenceUser($activeUnit);
+        $role = Role::query()->create(['code' => 'database_admin', 'name' => 'Admin Database']);
+        OrganizationalUnitUser::assign($user->id, $readOnlyUnit->id, $role->id);
+
+        foreach ([$activeUnit, $readOnlyUnit, $unrelatedUnit] as $unit) {
+            $letter = Letter::factory()->forUnit($unit)->issued()->create();
+            foreach (['INCOMING', 'OUTGOING'] as $direction) {
+                LetterArchiveEntry::factory()->create([
+                    'letter_id' => $letter->id,
+                    'organizational_unit_id' => $unit->id,
+                    'direction' => $direction,
+                    'archived_at' => null,
+                ]);
+            }
+            $drafts[$unit->id] = Letter::factory()->forUnit($unit)->create();
+        }
+
+        $this->withoutVite()->actingAs($user)->withSession(['active_organizational_unit_id' => $activeUnit->id]);
+        $expectedIds = collect([$activeUnit->id, $readOnlyUnit->id])->sort()->values()->all();
+
+        $this->get(route('persuratan.masuk', ['scope' => 'all']))->assertInertia(fn (Assert $page) => $page
+            ->where('filters.scope', 'all')
+            ->where('entries.total', 2)
+            ->where('entries.data', fn ($entries) => $entries->pluck('unit.id')->sort()->values()->all() === $expectedIds));
+        $this->get(route('persuratan.keluar', ['scope' => 'all']))->assertInertia(fn (Assert $page) => $page
+            ->where('entries.total', 3)
+            ->where('entries.data', fn ($entries) => $entries->where('status', '!=', 'DRAFT')->pluck('unit.id')->sort()->values()->all() === $expectedIds));
+        $this->get(route('persuratan.keluar', ['scope' => 'all', 'status' => 'DRAFT']))->assertInertia(fn (Assert $page) => $page
+            ->where('entries.total', 1)
+            ->where('entries.data.0.id', $drafts[$activeUnit->id]->id));
+        $this->assertSame($activeUnit->id, session('active_organizational_unit_id'));
+        $this->get(route('persuratan.masuk', ['scope' => 'unknown']))->assertInertia(fn (Assert $page) => $page
+            ->where('filters.scope', '')
+            ->where('entries.total', 1)
+            ->where('entries.data.0.unit.id', $activeUnit->id));
+    }
+
     private function correspondenceUser(OrganizationalUnit $unit): User
     {
         $user = User::factory()->create();

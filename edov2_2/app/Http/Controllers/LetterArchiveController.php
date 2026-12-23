@@ -31,7 +31,7 @@ use Throwable;
 class LetterArchiveController extends Controller
 {
     /**
-     * Arsip surat pada semua pimpinan yang boleh dilihat akun.
+     * List correspondence in the selected archive scope.
      */
     public function index(Request $request): Response
     {
@@ -302,9 +302,14 @@ class LetterArchiveController extends Controller
     private function render(Request $request, ?string $direction): Response
     {
         $units = $this->visibleUnits($request);
+        $activeUnitId = $request->session()->get('active_organizational_unit_id');
+        $scope = $request->query('scope') === 'all' ? 'all' : '';
+        $listedUnits = $scope === 'all'
+            ? $units
+            : $units->filter(fn (array $unit): bool => $unit['id'] === $activeUnitId);
 
         $query = LetterArchiveEntry::query()
-            ->whereIn('organizational_unit_id', $units->pluck('id'))
+            ->whereIn('organizational_unit_id', $listedUnits->pluck('id'))
             ->whereNull('archived_at')
             ->with([
                 'letter:id,subject,full_number,letter_date,number_source,index_code_id',
@@ -339,7 +344,10 @@ class LetterArchiveController extends Controller
         }
 
         if ($direction === 'OUTGOING' && in_array($statusFilter, ['', 'DRAFT'], true)) {
-            $drafts = $this->draftQuery($request);
+            $drafts = Letter::query()->drafts()->whereIn(
+                'draft_organizational_unit_id',
+                $listedUnits->where('can_manage', true)->pluck('id'),
+            );
 
             if ($q !== '') {
                 $drafts->where(fn (Builder $letter) => $letter
@@ -384,6 +392,7 @@ class LetterArchiveController extends Controller
                 'q' => $q,
                 'status' => $statusFilter,
                 'kode' => $kodeFilter,
+                'scope' => $scope,
             ],
             'units' => $units,
             'archiveUnits' => $units->filter(fn (array $unit): bool => $unit['can_manage'])->values(),
@@ -451,28 +460,6 @@ class LetterArchiveController extends Controller
                 'recipient_names' => $entry->letter?->parties->where('party_role', 'RECIPIENT')->sortBy('id')->pluck('name_snapshot')->values()->all() ?? [],
             ],
         ];
-    }
-
-    /** @return Builder<Letter> */
-    private function draftQuery(Request $request): Builder
-    {
-        $access = app(Access::class);
-        $user = $request->user();
-
-        $unitIds = $access->units($user)
-            ->filter(fn (array $row): bool => in_array('letter.manage', $row['capabilities'], true))
-            ->map(fn (array $row): string => $row['unit']->getKey())
-            ->values();
-
-        if ($access->isAdmin($user)) {
-            $active = $request->session()->get('active_organizational_unit_id');
-
-            if (is_string($active) && $active !== '') {
-                $unitIds = collect([$active]);
-            }
-        }
-
-        return Letter::query()->drafts()->whereIn('draft_organizational_unit_id', $unitIds);
     }
 
     private function draftRow(Letter $letter, Request $request): array

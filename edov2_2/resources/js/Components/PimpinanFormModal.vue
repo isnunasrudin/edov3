@@ -2,28 +2,37 @@
 import { computed, reactive, ref, watch } from 'vue';
 import BaseModal from './BaseModal.vue';
 import SearchSelect from './SearchSelect.vue';
-import { alamatById, alamatPath, buatPimpinan, dashboard } from '@/stores/dashboard';
 import { BANOM_PIMPINAN, identitasPimpinan } from '@/utils/pimpinan';
-import { showToast } from '@/composables/useToast';
 import { pascalCase } from '@/utils/normalize';
 
-const props = defineProps({ open: { type: Boolean, default: false } });
-const emit = defineEmits(['close', 'saved']);
+const props = defineProps({
+    open: { type: Boolean, default: false },
+    addresses: { type: Array, default: () => [] },
+    error: { type: String, default: '' },
+});
+const emit = defineEmits(['close', 'submit']);
 
-const defaults = () => ({ addressId: null, isKomisariat: false, komisariatName: '', banoms: [] });
+const defaults = () => ({ addressId: '', isKomisariat: false, komisariatName: '', banoms: [] });
 const form = reactive(defaults());
 const errors = ref({});
-const wilayahOptions = computed(() => dashboard.alamat
-    .filter((node) => node.tingkat !== 'komisariat' && identitasPimpinan(node, 'IPNU'))
+
+const wilayahOptions = computed(() => props.addresses
+    .filter((node) => ['provinsi', 'kabupaten', 'kecamatan', 'desa'].includes(node.level))
     .map((node) => ({
         value: node.id,
-        label: node.nama,
-        description: [alamatPath(node.parentId).join(' › '), node.kode].filter(Boolean).join(' · '),
+        label: node.name,
+        description: [node.label && node.label !== node.name ? node.label : null, node.code].filter(Boolean).join(' · '),
     })));
+
 const preview = computed(() => {
-    const wilayah = alamatById(form.addressId);
+    const wilayah = props.addresses.find((node) => node.id === form.addressId);
+
     if (!wilayah || (form.isKomisariat && !form.komisariatName.trim())) return [];
-    const address = form.isKomisariat ? { nama: pascalCase(form.komisariatName), tingkat: 'komisariat' } : wilayah;
+
+    const address = form.isKomisariat
+        ? { nama: pascalCase(form.komisariatName), tingkat: 'komisariat' }
+        : { nama: wilayah.name, tingkat: wilayah.level };
+
     return form.banoms.map((org) => identitasPimpinan(address, org)?.nama).filter(Boolean);
 });
 
@@ -34,20 +43,29 @@ watch(() => props.open, (open) => {
 });
 
 function submit() {
-    if (form.isKomisariat) form.komisariatName = pascalCase(form.komisariatName);
-    const result = buatPimpinan(form);
-    errors.value = result.errors ?? {};
-    if (!result.pimpinans) return;
+    const next = {};
 
-    showToast(result.pimpinans.length > 1 ? 'Pimpinan IPNU dan IPPNU berhasil dibuat.' : `${result.pimpinans[0].nama} berhasil dibuat.`);
-    emit('saved', result.pimpinans);
-    emit('close');
+    if (!form.addressId) next.addressId = 'Pilih wilayah dari master alamat.';
+    if (!form.banoms.length) next.banoms = 'Pilih IPNU, IPPNU, atau keduanya.';
+    if (form.isKomisariat && !form.komisariatName.trim()) next.komisariatName = 'Isi nama instansi, maksimal 120 karakter.';
+
+    errors.value = next;
+    if (Object.keys(next).length) return;
+
+    emit('submit', {
+        address_id: form.addressId,
+        is_komisariat: form.isKomisariat,
+        komisariat_name: form.isKomisariat ? pascalCase(form.komisariatName) : null,
+        organizations: [...form.banoms],
+    });
 }
 </script>
 
 <template>
     <BaseModal :open="open" title="Tambah Pimpinan" subtitle="Tingkat dan nama pimpinan mengikuti wilayah atau instansi serta banom." @close="$emit('close')">
         <form class="space-y-4 p-5" novalidate @submit.prevent="submit">
+            <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
+
             <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-elevated/40 p-3">
                 <input v-model="form.isKomisariat" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand" />
                 <span>

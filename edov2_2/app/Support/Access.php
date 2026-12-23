@@ -160,6 +160,54 @@ final class Access
     }
 
     /**
+     * Apakah akun memegang kapabilitas pada alamat tertentu atau leluhurnya
+     * lewat penugasan peran pada unit yang beralamat sama/induk.
+     */
+    public function canOnAddress(User $user, ?Address $address, string $capability): bool
+    {
+        if ($this->isAdmin($user)) {
+            return true;
+        }
+
+        if ($address === null) {
+            return false;
+        }
+
+        $addressParents = Address::query()->pluck('parent_id', 'id')->all();
+        $ancestors = [];
+        $nodeId = $address->getKey();
+
+        while ($nodeId !== null && ! array_key_exists($nodeId, $ancestors)) {
+            $ancestors[$nodeId] = true;
+            $nodeId = $addressParents[$nodeId] ?? null;
+        }
+
+        $assignments = OrganizationalUnitUser::query()
+            ->where('user_id', $user->getKey())
+            ->with(['role:id,code', 'organizationalUnit:id,address_id'])
+            ->get();
+
+        foreach ($assignments as $assignment) {
+            $roleCode = $assignment->role?->code;
+            $assignedAddressId = $assignment->organizationalUnit?->address_id;
+
+            if (! is_string($roleCode) || $roleCode === '' || $assignedAddressId === null) {
+                continue;
+            }
+
+            if (! isset($ancestors[$assignedAddressId])) {
+                continue;
+            }
+
+            if (in_array($capability, (array) config("access.roles.{$roleCode}", []), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Apakah akun boleh melihat event: Admin Aplikasi atau unit penyelenggara
      * yang memberinya `event.view`.
      */

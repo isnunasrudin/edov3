@@ -1,15 +1,25 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import LevelBadge from './LevelBadge.vue';
 import OrgBadge from './OrgBadge.vue';
+import ConfirmModal from './ConfirmModal.vue';
+import MasaKhidmatFormModal from './MasaKhidmatFormModal.vue';
+import PimpinanBiodataForm from './PimpinanBiodataForm.vue';
 import StatusBadge from './StatusBadge.vue';
 import Pagination from './Pagination.vue';
+import { showToast } from '@/composables/useToast';
 import { formatDate } from '@/utils/format';
 
 const props = defineProps({ unit: { type: Object, required: true } });
 
 const tab = ref('profil');
+const editOpen = ref(false);
+const periodOpen = ref(false);
+const periodEditing = ref(null);
+const periodToDelete = ref(null);
+const periodToActivate = ref(null);
+const periodLabel = computed(() => (props.unit.org === 'IPPNU' ? 'Masa Bakti' : 'Masa Khidmat'));
 const tabs = [
     { key: 'profil', label: 'Profil' },
     { key: 'periode', label: 'Periode' },
@@ -27,6 +37,63 @@ const membershipRows = computed(() => memberships.value.slice((membershipPage.va
 const events = computed(() => props.unit.events);
 const eventPages = computed(() => Math.max(1, Math.ceil(events.value.length / pageSize)));
 const eventRows = computed(() => events.value.slice((eventPage.value - 1) * pageSize, eventPage.value * pageSize));
+const channelEntries = computed(() => Object.entries(props.unit.channels ?? {}).filter(([, value]) => String(value ?? '').trim() !== ''));
+
+function handleSaved() {
+    editOpen.value = false;
+    showToast('Informasi pimpinan disimpan.');
+}
+
+function openPeriod(row = null) {
+    periodEditing.value = row;
+    periodOpen.value = true;
+}
+
+function periodSaved(message = '') {
+    periodOpen.value = false;
+    periodEditing.value = null;
+    if (message) showToast(message);
+}
+
+function requestDeletePeriod(row) {
+    periodOpen.value = false;
+    periodEditing.value = null;
+    periodToDelete.value = row;
+}
+
+function deletePeriod() {
+    const row = periodToDelete.value;
+    if (!row) return;
+
+    router.delete(`/sh3d0w/pimpinan/${props.unit.id}/periode/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            periodToDelete.value = null;
+            showToast('Periode dihapus.');
+        },
+        onError: (errors) => {
+            periodToDelete.value = null;
+            showToast(errors.periode ?? 'Periode gagal dihapus.', 'error');
+        },
+    });
+}
+
+function activatePeriod() {
+    const row = periodToActivate.value;
+    if (!row) return;
+
+    router.post(`/sh3d0w/pimpinan/${props.unit.id}/periode/${row.id}/aktifkan`, {}, {
+        preserveScroll: true,
+        onSuccess: () => {
+            periodToActivate.value = null;
+            showToast('Periode diaktifkan.');
+        },
+        onError: (errors) => {
+            periodToActivate.value = null;
+            showToast(errors.periode ?? 'Periode gagal diaktifkan.', 'error');
+        },
+    });
+}
 
 watch(membershipPages, (value) => { if (membershipPage.value > value) membershipPage.value = value; });
 watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = value; });
@@ -41,6 +108,7 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
 
         <section class="card cover-gradient mt-4 overflow-hidden p-6 text-white sm:p-8">
             <div class="flex flex-wrap items-center gap-3">
+                <img v-if="unit.logo_url" :src="unit.logo_url" alt="" class="size-14 rounded-xl bg-white object-contain p-1" />
                 <LevelBadge :level="unit.level" />
                 <OrgBadge :org="unit.org" />
             </div>
@@ -53,26 +121,68 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
                 <button v-for="item in tabs" :key="item.key" :class="['rounded-lg px-3 py-2 text-xs font-semibold transition', tab === item.key ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-elevated']" :aria-pressed="tab === item.key" @click="tab = item.key">{{ item.label }}</button>
             </div>
             <div class="p-4 sm:p-6">
-                <dl v-if="tab === 'profil'" class="grid gap-4 sm:grid-cols-2">
-                    <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Nama</dt><dd class="mt-1 text-sm font-semibold">{{ unit.name }}</dd></div>
-                    <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Banom</dt><dd class="mt-1 text-sm font-semibold">{{ unit.org }}</dd></div>
-                    <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Tingkat</dt><dd class="mt-1 text-sm font-semibold">{{ unit.level }}</dd></div>
-                    <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Wilayah</dt><dd class="mt-1 text-sm font-semibold">{{ unit.region ?? '—' }}</dd></div>
-                    <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Pimpinan induk</dt><dd class="mt-1 text-sm font-semibold">{{ unit.parent ?? '—' }}</dd></div>
-                    <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Sekretariat</dt><dd class="mt-1 text-sm font-semibold">{{ unit.secretariat ?? '—' }}</dd></div>
-                </dl>
+                <div v-if="tab === 'profil'">
+                    <PimpinanBiodataForm
+                        v-if="editOpen"
+                        :unit="unit"
+                        @saved="handleSaved"
+                        @cancel="editOpen = false"
+                    />
+                    <template v-else>
+                        <div v-if="unit.can_manage" class="mb-4 flex justify-end">
+                            <button type="button" class="btn-secondary min-h-10" @click="editOpen = true">Edit Informasi</button>
+                        </div>
+                        <dl class="grid gap-4 sm:grid-cols-2">
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Nama</dt><dd class="mt-1 text-sm font-semibold">{{ unit.name }}</dd></div>
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Banom</dt><dd class="mt-1 text-sm font-semibold">{{ unit.org }}</dd></div>
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Tingkat</dt><dd class="mt-1 text-sm font-semibold">{{ unit.level }}</dd></div>
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Wilayah</dt><dd class="mt-1 text-sm font-semibold">{{ unit.region ?? '—' }}</dd></div>
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Pimpinan induk</dt><dd class="mt-1 text-sm font-semibold">{{ unit.parent ?? '—' }}</dd></div>
+                            <div><dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">Sekretariat</dt><dd class="mt-1 text-sm font-semibold">{{ unit.secretariat ?? '—' }}</dd></div>
+                        </dl>
+                        <dl v-if="channelEntries.length" class="mt-5 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+                            <div v-for="[key, value] in channelEntries" :key="key">
+                                <dt class="text-[10px] font-semibold uppercase tracking-wider text-muted">{{ key }}</dt>
+                                <dd class="mt-1 break-words text-sm">{{ value }}</dd>
+                            </div>
+                        </dl>
+                    </template>
+                </div>
 
                 <div v-else-if="tab === 'periode'">
+                    <div v-if="unit.can_manage" class="mb-3 flex justify-end">
+                        <button type="button" class="btn-add min-h-10" @click="openPeriod()">
+                            <i class="ph-light ph-plus" aria-hidden="true"></i> Tambah {{ periodLabel }}
+                        </button>
+                    </div>
                     <div v-if="unit.terms.length" class="overflow-x-auto">
-                        <table class="tbl min-w-[620px]">
-                            <thead class="bg-elevated/70"><tr><th class="th">Periode</th><th class="th">Ketua</th><th class="th">Sekretaris</th><th class="th">Pengurus</th><th class="th">Status</th></tr></thead>
+                        <table class="tbl min-w-[760px]">
+                            <thead class="bg-elevated/70"><tr><th class="th">Periode</th><th class="th">Ketua</th><th class="th">Sekretaris</th><th class="th">Pengurus</th><th class="th">Status</th><th v-if="unit.can_manage" class="th text-right">Aksi</th></tr></thead>
                             <tbody class="divide-y divide-line">
                                 <tr v-for="row in unit.terms" :key="row.id">
-                                    <td class="td text-xs">{{ formatDate(row.start) }} – {{ formatDate(row.end) }}</td>
+                                    <td class="td text-xs">
+                                        <p>{{ formatDate(row.start) }} – {{ formatDate(row.end) }}</p>
+                                        <p v-if="row.term_number" class="mt-0.5 text-[11px] text-muted">Kepengurusan ke-{{ row.term_number }}</p>
+                                        <p v-if="row.approval_letter_number" class="mt-0.5 text-[11px] text-muted">{{ row.approval_letter_number }}</p>
+                                        <a v-if="row.approval_letter_url" :href="row.approval_letter_url" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex text-[11px] font-semibold text-brand hover:underline">
+                                            Surat Pengesahan
+                                        </a>
+                                    </td>
                                     <td class="td text-xs">{{ row.ketua ?? '—' }}</td>
                                     <td class="td text-xs">{{ row.sekretaris ?? '—' }}</td>
                                     <td class="td text-xs tabular-nums">{{ row.members }}</td>
                                     <td class="td"><StatusBadge :status="row.active ? 'Aktif' : 'Berakhir'" /></td>
+                                    <td v-if="unit.can_manage" class="td">
+                                        <div class="flex justify-end gap-1">
+                                            <button v-if="!row.active" type="button" class="btn-secondary btn-sm min-h-10" @click="periodToActivate = row">Aktifkan</button>
+                                            <button type="button" class="icon-btn-sm h-10 w-10" :aria-label="`Ubah periode ${row.start ?? ''}`" title="Ubah periode" @click="openPeriod(row)">
+                                                <i class="ph-light ph-pencil-simple" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="icon-btn-sm h-10 w-10 hover:text-danger" :aria-label="`Hapus periode ${row.start ?? ''}`" title="Hapus periode" @click="periodToDelete = row">
+                                                <i class="ph-light ph-trash" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -120,5 +230,34 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
                 </div>
             </div>
         </div>
+
+        <MasaKhidmatFormModal
+            v-if="unit.can_manage"
+            :open="periodOpen"
+            :item="periodEditing"
+            :pimpinan-id="unit.id"
+            :label="periodLabel"
+            @close="periodOpen = false"
+            @saved="periodSaved"
+            @delete="requestDeletePeriod"
+        />
+
+        <ConfirmModal
+            :open="!!periodToActivate"
+            title="Aktifkan periode?"
+            :message="`Aktifkan periode ${periodToActivate ? `${periodToActivate.start ?? ''} – ${periodToActivate.end ?? ''}` : ''}? Keanggotaan pada periode lain yang lebih lama akan menjadi ALUMNI.`"
+            confirm-label="Aktifkan"
+            @close="periodToActivate = null"
+            @confirm="activatePeriod"
+        />
+
+        <ConfirmModal
+            :open="!!periodToDelete"
+            title="Hapus periode?"
+            message="Data periode akan dihapus. Periode yang masih memiliki anggota tidak dapat dihapus."
+            confirm-label="Hapus"
+            @close="periodToDelete = null"
+            @confirm="deletePeriod"
+        />
     </div>
 </template>

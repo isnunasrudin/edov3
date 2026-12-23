@@ -11,6 +11,7 @@ use App\Models\MembershipCardRequest;
 use App\Models\TrainingEnrollment;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\AddressTree;
 use App\Support\NationalId;
 use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Builder;
@@ -104,7 +105,7 @@ class MemberController extends Controller
                 'can_manage' => $this->canManageMemberRecord($user, $member),
             ]),
             'kecamatan' => $kecamatan,
-            'addresses' => $this->addressOptions(),
+            'addresses' => AddressTree::options(),
             'canManage' => $access->isAdmin($user) || $access->hasAnyCapability($user, 'member.manage'),
             'filters' => [
                 'q' => $search,
@@ -244,43 +245,6 @@ class MemberController extends Controller
         }
 
         return $data;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function addressOptions(): array
-    {
-        $addresses = Address::query()
-            ->orderBy('name')
-            ->get(['id', 'parent_id', 'name', 'level']);
-        $addressById = $addresses->keyBy('id');
-        $labels = [];
-
-        foreach ($addresses as $address) {
-            $path = [];
-            $node = $address;
-            $guard = 0;
-
-            while ($node !== null && $guard < 10) {
-                $path[] = $node->name;
-                $node = $node->parent_id === null ? null : $addressById->get($node->parent_id);
-                $guard++;
-            }
-
-            $labels[$address->getKey()] = implode(' · ', array_reverse($path));
-        }
-
-        return $addresses
-            ->map(fn (Address $address): array => [
-                'id' => $address->getKey(),
-                'parent_id' => $address->parent_id,
-                'name' => $address->name,
-                'level' => $address->level,
-                'label' => $labels[$address->getKey()] ?? $address->name,
-            ])
-            ->values()
-            ->all();
     }
 
     private function canManageMemberRecord(User $user, Member $member): bool

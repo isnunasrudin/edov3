@@ -9,12 +9,17 @@ import OrgBadge from '@/Components/OrgBadge.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import Pagination from '@/Components/Pagination.vue';
+import ConfirmModal from '@/Components/ConfirmModal.vue';
+import PimpinanFormModal from '@/Components/PimpinanFormModal.vue';
+import { showToast } from '@/composables/useToast';
 import { formatNumber, formatDate } from '@/utils/format';
 
 defineOptions({ layout: AppLayout, inheritAttrs: false });
 
 const props = defineProps({
     units: { type: Object, required: true },
+    addresses: { type: Array, default: () => [] },
+    canManage: { type: Boolean, default: false },
     filters: { type: Object, default: () => ({ q: '', org: 'semua', level: 'semua', status: 'semua' }) },
     stats: { type: Object, default: () => ({ total: 0, ipnu: 0, ippnu: 0, pengurus: 0 }) },
 });
@@ -23,7 +28,47 @@ const query = ref(props.filters.q ?? '');
 const org = ref(props.filters.org ?? 'semua');
 const level = ref(props.filters.level ?? 'semua');
 const status = ref(props.filters.status ?? 'semua');
+const formOpen = ref(false);
+const formError = ref('');
+const deleting = ref(null);
 let timer = null;
+
+function openCreate() {
+    formError.value = '';
+    formOpen.value = true;
+}
+
+function storePimpinan(payload) {
+    formError.value = '';
+
+    router.post('/sh3d0w/pimpinan', payload, {
+        preserveScroll: true,
+        onSuccess: () => {
+            formOpen.value = false;
+            showToast('Pimpinan berhasil dibuat.');
+        },
+        onError: (errors) => {
+            formError.value = errors.address_id
+                ?? errors.organizations
+                ?? errors.komisariat_name
+                ?? errors.pimpinan
+                ?? errors.form
+                ?? 'Pimpinan gagal dibuat.';
+        },
+    });
+}
+
+function deletePimpinan() {
+    const row = deleting.value;
+    if (!row) return;
+    deleting.value = null;
+
+    router.delete(`/sh3d0w/pimpinan/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => showToast('Pimpinan dihapus.'),
+        onError: (errors) => showToast(errors.pimpinan ?? errors.unit ?? 'Pimpinan gagal dihapus.', 'error'),
+    });
+}
 
 function visit(page = 1) {
     router.get('/sh3d0w/pimpinan', {
@@ -56,6 +101,9 @@ function resetFilters() {
 
     <PageHeader eyebrow="Organisasi" title="Data Pimpinan" description="Pimpinan IPNU & IPPNU Trenggalek dari tingkat cabang hingga ranting." icon="ph-buildings">
         <template #actions>
+            <button v-if="canManage" type="button" class="btn-add min-h-11" @click="openCreate">
+                <i class="ph-light ph-plus text-base" aria-hidden="true"></i> Tambah Pimpinan
+            </button>
             <span class="badge bg-brand-soft text-brand">{{ formatNumber(stats.total) }} pimpinan</span>
         </template>
     </PageHeader>
@@ -132,7 +180,12 @@ function resetFilters() {
                                 </template>
                                 <StatusBadge v-else :status="unit.status" />
                             </td>
-                            <td class="td text-right"><Link :href="`/sh3d0w/pimpinan/${unit.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link></td>
+                            <td class="td text-right">
+                                <div class="flex items-center justify-end gap-1">
+                                    <Link :href="`/sh3d0w/pimpinan/${unit.id}`" class="btn-ghost btn-sm min-h-10">Detail</Link>
+                                    <button v-if="unit.can_manage" type="button" class="btn-ghost btn-sm min-h-10 text-danger" @click="deleting = unit">Hapus</button>
+                                </div>
+                            </td>
                         </tr>
                     </template>
                     <tr v-else><td colspan="6"><EmptyState icon="ph-buildings" title="Pimpinan tidak ditemukan" description="Coba ubah kata kunci atau filter." /></td></tr>
@@ -145,4 +198,15 @@ function resetFilters() {
             <Pagination :page="units.current_page" :pages="units.last_page" @update:page="visit" />
         </div>
     </div>
+
+    <PimpinanFormModal :open="formOpen" :addresses="addresses" :error="formError" @close="formOpen = false" @submit="storePimpinan" />
+
+    <ConfirmModal
+        :open="!!deleting"
+        title="Hapus pimpinan?"
+        :message="`Hapus ${deleting?.name ?? 'pimpinan ini'}? Pimpinan yang masih memiliki periode atau relasi tidak dapat dihapus.`"
+        confirm-label="Hapus"
+        @close="deleting = null"
+        @confirm="deletePimpinan"
+    />
 </template>

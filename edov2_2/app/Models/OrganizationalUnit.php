@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 #[Fillable([
     'address_id',
@@ -128,5 +129,37 @@ class OrganizationalUnit extends Model
             ->where('start_date', '<=', $date)
             ->where('end_date', '>=', $date)
             ->first();
+    }
+
+    /**
+     * Jadikan satu periode aktif dan sesuaikan status kepengurusan.
+     */
+    public function setActiveTerm(LeadershipTerm $term): void
+    {
+        if ($term->organizational_unit_id !== $this->getKey()) {
+            throw new InvalidArgumentException('Periode tidak tersedia untuk pimpinan ini.');
+        }
+
+        LeadershipTerm::query()
+            ->where('organizational_unit_id', $this->getKey())
+            ->whereKeyNot($term->getKey())
+            ->update(['is_active' => false]);
+
+        $memberships = Membership::query()
+            ->whereHas('leadershipTerm', fn (Builder $query) => $query->where('organizational_unit_id', $this->getKey()))
+            ->with('leadershipTerm:id,start_date')
+            ->get();
+
+        foreach ($memberships as $membership) {
+            if ($membership->status === 'OK'
+                && $membership->leadershipTerm?->start_date?->lt($term->start_date)) {
+                $membership->update(['status' => 'ALUMNI']);
+            } elseif ($membership->status === 'ALUMNI'
+                && $membership->leadership_term_id === $term->getKey()) {
+                $membership->update(['status' => 'OK']);
+            }
+        }
+
+        $term->update(['is_active' => true]);
     }
 }

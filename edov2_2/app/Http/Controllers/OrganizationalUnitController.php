@@ -2,15 +2,42 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Address;
 use App\Models\LeadershipTerm;
+use App\Models\Letter;
+use App\Models\LetterArchiveEntry;
+use App\Models\LetterNumberSequence;
+use App\Models\LetterParty;
 use App\Models\OrganizationalUnit;
+use App\Models\OrganizationalUnitUser;
+use App\Models\RegisteredLetterNumber;
+use App\Models\StoredFile;
 use App\Models\TrainingEvent;
+use App\Models\TrainingOrganizer;
+use App\Support\Access;
+use App\Support\AddressTree;
+use App\Support\TextNormalizer;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OrganizationalUnitController extends Controller
 {
+    private const LEVEL_BY_ADDRESS = [
+        'provinsi' => 'pw',
+        'kabupaten' => 'pc',
+        'kecamatan' => 'pac',
+        'desa' => 'pr',
+        'komisariat' => 'pk',
+    ];
+
     /**
      * Daftar pimpinan dengan periode aktif, ketua, sekretaris, dan jumlah pengurus.
      *
@@ -18,6 +45,8 @@ class OrganizationalUnitController extends Controller
      */
     public function index(Request $request): Response
     {
+        $access = app(Access::class);
+        $user = $request->user();
         $query = OrganizationalUnit::query()
             ->active()
             ->with(['address:id,name,parent_id,level', 'parent:id,legacy_name']);
@@ -73,7 +102,10 @@ class OrganizationalUnitController extends Controller
                     'start' => $terms->get($unit->getKey())?->start_date?->toDateString(),
                     'end' => $terms->get($unit->getKey())?->end_date?->toDateString(),
                 ],
+                'can_manage' => $access->can($user, $unit, 'unit.manage'),
             ]),
+            'addresses' => AddressTree::options(),
+            'canManage' => $access->isAdmin($user) || $access->hasAnyCapability($user, 'unit.manage'),
             'filters' => [
                 'q' => $search,
                 'org' => $request->query('org', 'semua'),
@@ -87,6 +119,90 @@ class OrganizationalUnitController extends Controller
                 'pengurus' => $termIds->isEmpty() ? 0 : LeadershipTerm::query()->whereIn('id', $termIds)->withCount('memberships')->get()->sum('memberships_count'),
             ],
         ]);
+    }
+
+    /**
+     * Tambah pimpinan dari wilayah atau instansi pada tree alamat.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'address_id' => ['required', 'string', 'max:26', 'exists:addresses,id'],
+            'is_komisariat' => ['sometimes', 'boolean'],
+            'komisariat_name' => ['nullable', 'string', 'max:120', 'required_if:is_komisariat,true'],
+            'organizations' => ['required', 'array', 'min:1'],
+            'organizations.*' => ['required', 'string', Rule::in(['IPNU', 'IPPNU'])],
+        ]);
+
+        $baseAddress = Address::query()->findOrFail($data['address_id']);
+        abort_unless(app(Access::class)->canOnAddress($request->user(), $baseAddress, 'unit.manage'), 403);
+
+        $isKomisariat = $request->boolean('is_komisariat');
+        $organizations = array_values(array_unique($data['organizations']));
+
+        DB::transaction(function () use ($baseAddress, $isKomisariat, $organizations, $data): void {
+            if ($isKomisariat) {
+                if ($baseAddress->level === 'komisariat') {
+                    throw ValidationException::withMessages([
+                        'address_id' => 'Pilih wilayah induk, bukan alamat komisariat.',
+                    ]);
+                }
+
+                $name = TextNormalizer::pascal((string) ($data['komisariat_name'] ?? '')) ?? '';
+
+                if ($name === '') {
+                    throw ValidationException::withMessages([
+                        'komisariat_name' => 'Isi nama instansi komisariat.',
+                    ]);
+                }
+
+                $address = $this->findOrCreateKomisariatAddress($baseAddress, $name);
+                $level = 'pk';
+            } else {
+                $level = self::LEVEL_BY_ADDRESS[$baseAddress->level] ?? null;
+
+                if ($level === null) {
+                    throw ValidationException::withMessages([
+                        'address_id' => 'Wilayah yang dipilih tidak dapat dijadikan pimpinan.',
+                    ]);
+                }
+
+                $address = $baseAddress;
+            }
+
+            $duplicates = OrganizationalUnit::query()
+                ->where('address_id', $address->getKey())
+                ->whereIn('organization_code', $organizations)
+                ->orderBy('organization_code')
+                ->pluck('organization_code')
+                ->all();
+
+            if ($duplicates !== []) {
+                throw ValidationException::withMessages([
+                    'organizations' => 'Pimpinan '.implode(' dan ', $duplicates).' sudah terdaftar untuk wilayah atau instansi ini.',
+                ]);
+            }
+
+            $parentIds = [];
+
+            foreach ($organizations as $organization) {
+                $parentIds[$organization] = $this->parentUnitId($address, $organization);
+            }
+
+            foreach ($organizations as $organization) {
+                OrganizationalUnit::query()->create([
+                    'address_id' => $address->getKey(),
+                    'parent_id' => $parentIds[$organization],
+                    'organization_code' => $organization,
+                    'level' => $level,
+                    'legacy_name' => $this->generatedName($address, $organization, $level),
+                    'secretariat_address' => null,
+                    'official_channels' => [],
+                ]);
+            }
+        });
+
+        return back();
     }
 
     /**
@@ -120,12 +236,21 @@ class OrganizationalUnitController extends Controller
                 'region' => $unit->address?->name,
                 'parent' => $unit->parent?->legacy_name,
                 'secretariat' => $unit->secretariat_address,
+                'logo_url' => $unit->logo_file_id === null
+                    ? null
+                    : route('pimpinan.logo', $unit).'?v='.$unit->logo_file_id,
+                'channels' => $unit->official_channels ?? [],
+                'can_manage' => app(Access::class)->can($request->user(), $unit, 'unit.manage'),
                 'terms' => $terms->map(fn (LeadershipTerm $term): array => [
                     'id' => $term->getKey(),
                     'start' => $term->start_date?->toDateString(),
                     'end' => $term->end_date?->toDateString(),
                     'active' => (bool) $term->is_active,
                     'term_number' => $term->term_number,
+                    'approval_letter_number' => $term->approval_letter_number,
+                    'approval_letter_url' => $term->approval_letter_file_id === null
+                        ? null
+                        : route('pimpinan.periode.letter', [$unit, $term]).'?v='.$term->approval_letter_file_id,
                     'ketua' => $this->leaderFor($term, 'Ketua'),
                     'sekretaris' => $this->leaderFor($term, 'Sekretaris'),
                     'members' => $term->memberships->count(),
@@ -147,6 +272,205 @@ class OrganizationalUnitController extends Controller
                 ])->all(),
             ],
         ]);
+    }
+
+    /**
+     * Ubah informasi sekretariat, kanal resmi, dan logo pimpinan.
+     */
+    public function update(Request $request, OrganizationalUnit $unit): RedirectResponse
+    {
+        $this->authorizeManage($request, $unit);
+
+        $data = $request->validate([
+            'secretariat_address' => ['nullable', 'string', 'max:500'],
+            'official_channels' => ['nullable', 'array'],
+            'official_channels.website' => ['nullable', 'string', 'max:255', 'url'],
+            'official_channels.email' => ['nullable', 'string', 'max:255', 'email'],
+            'official_channels.telepon' => ['nullable', 'string', 'max:50'],
+            'official_channels.instagram' => ['nullable', 'string', 'max:255'],
+            'official_channels.facebook' => ['nullable', 'string', 'max:255'],
+            'official_channels.x' => ['nullable', 'string', 'max:255'],
+            'official_channels.youtube' => ['nullable', 'string', 'max:255'],
+            'official_channels.tiktok' => ['nullable', 'string', 'max:255'],
+            'logo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'remove_logo' => ['sometimes', 'boolean'],
+        ]);
+
+        $updates = [];
+        $oldLogo = $unit->logo;
+
+        if (array_key_exists('secretariat_address', $data)) {
+            $secretariat = trim((string) ($data['secretariat_address'] ?? ''));
+            $updates['secretariat_address'] = $secretariat === '' ? null : TextNormalizer::pascal($secretariat);
+        }
+
+        if (array_key_exists('official_channels', $data)) {
+            $channels = [];
+            $officialChannels = (array) ($data['official_channels'] ?? []);
+
+            foreach (['website', 'email', 'telepon', 'instagram', 'facebook', 'x', 'youtube', 'tiktok'] as $key) {
+                $value = trim((string) ($officialChannels[$key] ?? ''));
+
+                if ($value === '') {
+                    continue;
+                }
+
+                $channels[$key] = $key === 'facebook' ? (TextNormalizer::pascal($value) ?? $value) : $value;
+            }
+
+            $updates['official_channels'] = $channels;
+        }
+
+        if ($request->hasFile('logo')) {
+            $upload = $request->file('logo');
+            $disk = (string) config('filesystems.attachments_disk', 'local');
+            $path = Storage::disk($disk)->putFile('unit-logos/'.$unit->getKey(), $upload);
+            $stored = StoredFile::query()->create([
+                'uploader_user_id' => $request->user()->getKey(),
+                'disk' => $disk,
+                'storage_key' => $path,
+                'original_name' => $upload->getClientOriginalName(),
+                'mime' => $upload->getClientMimeType() ?? 'application/octet-stream',
+                'size_bytes' => $upload->getSize() ?? 0,
+                'checksum' => hash_file('sha256', $upload->getRealPath()),
+                'visibility' => 'private',
+            ]);
+            $updates['logo_file_id'] = $stored->getKey();
+        } elseif ($request->boolean('remove_logo')) {
+            $updates['logo_file_id'] = null;
+        }
+
+        $unit->update($updates);
+
+        if ($oldLogo !== null && $unit->logo_file_id !== $oldLogo->getKey()) {
+            $this->deleteUnusedLogo($oldLogo);
+        }
+
+        return back();
+    }
+
+    /**
+     * Hapus pimpinan yang belum dipakai data lain.
+     */
+    public function destroy(Request $request, OrganizationalUnit $unit): RedirectResponse
+    {
+        $this->authorizeManage($request, $unit);
+
+        $used = $unit->leadershipTerms()->exists()
+            || $unit->children()->exists()
+            || OrganizationalUnitUser::query()->where('organizational_unit_id', $unit->getKey())->exists()
+            || TrainingOrganizer::query()->where('organizational_unit_id', $unit->getKey())->exists()
+            || Letter::query()->where('draft_organizational_unit_id', $unit->getKey())->exists()
+            || LetterArchiveEntry::query()->where('organizational_unit_id', $unit->getKey())->exists()
+            || LetterParty::query()->where('organizational_unit_id', $unit->getKey())->exists()
+            || LetterNumberSequence::query()->where('organizational_unit_id', $unit->getKey())->exists()
+            || RegisteredLetterNumber::query()->where('organizational_unit_id', $unit->getKey())->exists();
+
+        if ($used) {
+            throw ValidationException::withMessages([
+                'pimpinan' => 'Pimpinan masih dipakai oleh periode, kegiatan, surat, atau penugasan akun lain.',
+            ]);
+        }
+
+        $logo = $unit->logo;
+        $unit->delete();
+
+        if ($logo !== null) {
+            $this->deleteUnusedLogo($logo);
+        }
+
+        return redirect()->route('pimpinan');
+    }
+
+    /**
+     * Tampilkan logo pimpinan.
+     */
+    public function logo(Request $request, OrganizationalUnit $unit): StreamedResponse
+    {
+        $file = $unit->logo;
+        abort_if($file === null, 404);
+        abort_unless(Storage::disk($file->disk)->exists($file->storage_key), 404);
+
+        return Storage::disk($file->disk)->response($file->storage_key, $file->original_name, [
+            'Content-Type' => $file->mime,
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
+    }
+
+    private function authorizeManage(Request $request, OrganizationalUnit $unit): void
+    {
+        abort_unless(app(Access::class)->can($request->user(), $unit, 'unit.manage'), 403);
+    }
+
+    private function findOrCreateKomisariatAddress(Address $parent, string $name): Address
+    {
+        $existing = Address::query()
+            ->where('parent_id', $parent->getKey())
+            ->where('level', 'komisariat')
+            ->whereRaw('lower(name) = ?', [mb_strtolower($name)])
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        do {
+            $code = $parent->code.'-PK-'.Str::upper(Str::random(4));
+        } while (Address::query()->where('code', $code)->exists());
+
+        return Address::query()->create([
+            'parent_id' => $parent->getKey(),
+            'code' => $code,
+            'name' => $name,
+            'level' => 'komisariat',
+        ]);
+    }
+
+    private function parentUnitId(Address $address, string $organization): ?string
+    {
+        $addressParents = Address::query()->pluck('parent_id', 'id')->all();
+        $parentId = $address->parent_id;
+        $guard = 0;
+
+        while ($parentId !== null && $guard < 12) {
+            $parentUnit = OrganizationalUnit::query()
+                ->where('address_id', $parentId)
+                ->where('organization_code', $organization)
+                ->first();
+
+            if ($parentUnit !== null) {
+                return $parentUnit->getKey();
+            }
+
+            $parentId = $addressParents[$parentId] ?? null;
+            $guard++;
+        }
+
+        return null;
+    }
+
+    private function generatedName(Address $address, string $organization, string $level): string
+    {
+        $levelName = strtoupper($level);
+        $region = $level === 'pk' ? $address->name : trim(explode(',', $address->name, 2)[0]);
+
+        if ($level !== 'pk') {
+            $region = preg_replace('/^(?:kab(?:upaten)?\.?|kec(?:amatan)?\.?|desa|kel(?:urahan)?\.?)\s+/iu', '', $region) ?? $region;
+        }
+
+        $raw = trim(sprintf('%s %s %s', $levelName, $organization, trim($region)));
+
+        return TextNormalizer::pascal($raw) ?? $raw;
+    }
+
+    private function deleteUnusedLogo(StoredFile $file): void
+    {
+        if (OrganizationalUnit::query()->where('logo_file_id', $file->getKey())->exists()) {
+            return;
+        }
+
+        Storage::disk($file->disk)->delete($file->storage_key);
+        $file->delete();
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardModeController;
 use App\Http\Controllers\KaderisasiSettingsController;
 use App\Http\Controllers\KtaController;
+use App\Http\Controllers\LeadershipTermController;
 use App\Http\Controllers\LetterArchiveController;
 use App\Http\Controllers\LetterAttachmentController;
 use App\Http\Controllers\LetterDraftController;
@@ -65,6 +66,12 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
 Route::get('/foto-anggota/{member}', [MemberProfileController::class, 'photo'])
     ->middleware('auth')
     ->name('anggota.foto');
+Route::get('/logo-pimpinan/{unit}', [OrganizationalUnitController::class, 'logo'])
+    ->middleware('auth')
+    ->name('pimpinan.logo');
+Route::get('/surat-pengesahan-pimpinan/{unit}/{term}', [LeadershipTermController::class, 'letter'])
+    ->middleware('auth')
+    ->name('pimpinan.periode.letter');
 
 // Dasbor — wajib login.
 Route::middleware('auth')->group(function () {
@@ -180,6 +187,13 @@ Route::middleware('auth')->group(function () {
     Route::delete('/sh3d0w/anggota/{member}/nia', [MemberNumberController::class, 'destroy'])->name('anggota.nia.destroy');
     Route::get('/sh3d0w/anggota/{id}', [MemberProfileController::class, 'show'])->name('anggota.detail');
     Route::get('/sh3d0w/pimpinan', [OrganizationalUnitController::class, 'index'])->name('pimpinan');
+    Route::post('/sh3d0w/pimpinan', [OrganizationalUnitController::class, 'store'])->name('pimpinan.store');
+    Route::patch('/sh3d0w/pimpinan/{unit}', [OrganizationalUnitController::class, 'update'])->name('pimpinan.update');
+    Route::delete('/sh3d0w/pimpinan/{unit}', [OrganizationalUnitController::class, 'destroy'])->name('pimpinan.destroy');
+    Route::post('/sh3d0w/pimpinan/{unit}/periode', [LeadershipTermController::class, 'store'])->name('pimpinan.periode.store');
+    Route::match(['put', 'patch'], '/sh3d0w/pimpinan/{unit}/periode/{term}', [LeadershipTermController::class, 'update'])->name('pimpinan.periode.update');
+    Route::delete('/sh3d0w/pimpinan/{unit}/periode/{term}', [LeadershipTermController::class, 'destroy'])->name('pimpinan.periode.destroy');
+    Route::post('/sh3d0w/pimpinan/{unit}/periode/{term}/aktifkan', [LeadershipTermController::class, 'activate'])->name('pimpinan.periode.activate');
     Route::get('/sh3d0w/pimpinan/{id}', [OrganizationalUnitController::class, 'show'])->name('pimpinan.detail');
     Route::get('/sh3d0w/kaderisasi', [TrainingEventController::class, 'index'])->middleware('can:events.view')->name('kaderisasi');
     Route::post('/sh3d0w/kaderisasi', [TrainingEventController::class, 'store'])->middleware('can:events.manage')->name('kaderisasi.store');

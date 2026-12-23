@@ -25,6 +25,7 @@ use App\Http\Controllers\MemberProfileController;
 use App\Http\Controllers\MembershipCardBatchController;
 use App\Http\Controllers\OrganizationalContextController;
 use App\Http\Controllers\OrganizationalUnitController;
+use App\Http\Controllers\PimpinanMembershipController;
 use App\Http\Controllers\PositionTypeController;
 use App\Http\Controllers\PribadiController;
 use App\Http\Controllers\PublicController;
@@ -194,6 +195,8 @@ Route::middleware('auth')->group(function () {
     Route::match(['put', 'patch'], '/sh3d0w/pimpinan/{unit}/periode/{term}', [LeadershipTermController::class, 'update'])->name('pimpinan.periode.update');
     Route::delete('/sh3d0w/pimpinan/{unit}/periode/{term}', [LeadershipTermController::class, 'destroy'])->name('pimpinan.periode.destroy');
     Route::post('/sh3d0w/pimpinan/{unit}/periode/{term}/aktifkan', [LeadershipTermController::class, 'activate'])->name('pimpinan.periode.activate');
+    Route::post('/sh3d0w/pimpinan/{unit}/keanggotaan', [PimpinanMembershipController::class, 'store'])->name('pimpinan.keanggotaan.store');
+    Route::delete('/sh3d0w/pimpinan/{unit}/keanggotaan/{membership}', [PimpinanMembershipController::class, 'destroy'])->name('pimpinan.keanggotaan.destroy');
     Route::get('/sh3d0w/pimpinan/{id}', [OrganizationalUnitController::class, 'show'])->name('pimpinan.detail');
     Route::get('/sh3d0w/kaderisasi', [TrainingEventController::class, 'index'])->middleware('can:events.view')->name('kaderisasi');
     Route::post('/sh3d0w/kaderisasi', [TrainingEventController::class, 'store'])->middleware('can:events.manage')->name('kaderisasi.store');

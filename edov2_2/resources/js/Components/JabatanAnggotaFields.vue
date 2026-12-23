@@ -12,6 +12,7 @@ const props = defineProps({
     positions: { type: Array, required: true },
     modelValue: { type: String, default: '' },
     anggota: { type: Boolean, default: false },
+    error: { type: String, default: '' },
     emptyText: { type: String, default: 'Pilih periode terlebih dahulu untuk memilih jabatan.' },
 });
 
@@ -80,12 +81,14 @@ watch(() => props.term, (term) => {
             v-if="!anggota"
             :model-value="modelValue"
             :positions="treePositions"
+            :error="error"
             :disabled="!term"
             @update:model-value="emit('update:modelValue', $event)"
         />
         <div v-else class="rounded-xl border border-line bg-elevated/40 p-3">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Jabatan</p>
             <p class="mt-1 text-sm font-semibold">Anggota <span class="font-normal text-muted">· {{ term.organization_code }}</span></p>
+            <p v-if="error" class="mt-1 text-[11px] font-medium text-danger" role="alert">{{ error }}</p>
         </div>
     </template>
     <p v-else class="text-xs text-muted">{{ emptyText }}</p>

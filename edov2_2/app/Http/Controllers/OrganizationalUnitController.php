@@ -8,8 +8,11 @@ use App\Models\Letter;
 use App\Models\LetterArchiveEntry;
 use App\Models\LetterNumberSequence;
 use App\Models\LetterParty;
+use App\Models\Member;
+use App\Models\MemberNumber;
 use App\Models\OrganizationalUnit;
 use App\Models\OrganizationalUnitUser;
+use App\Models\PositionType;
 use App\Models\RegisteredLetterNumber;
 use App\Models\StoredFile;
 use App\Models\TrainingEvent;
@@ -214,11 +217,52 @@ class OrganizationalUnitController extends Controller
 
         abort_if($unit === null, 404);
 
+        $canManage = app(Access::class)->can($request->user(), $unit, 'unit.manage');
         $terms = LeadershipTerm::query()
             ->with(['memberships.positionType:id,name', 'memberships.member:id,name'])
             ->where('organizational_unit_id', $unit->getKey())
             ->orderByDesc('start_date')
             ->get();
+
+        $requestedTermId = $request->query('periode', $request->query('period'));
+        $selectedTerm = is_string($requestedTermId) && $requestedTermId !== ''
+            ? $terms->firstWhere('id', $requestedTermId)
+            : null;
+        $selectedTerm ??= $terms->firstWhere('is_active', true);
+
+        $eligibleGender = Member::genderForBanom($unit->organization_code);
+        $members = $canManage && $eligibleGender !== null
+            ? Member::query()
+                ->active()
+                ->where('gender', $eligibleGender)
+                ->with('address:id,name')
+                ->orderBy('name')
+                ->get(['id', 'name', 'gender', 'address_id'])
+            : collect();
+        $numbers = $members->isEmpty()
+            ? collect()
+            : MemberNumber::query()
+                ->active()
+                ->whereIn('member_id', $members->pluck('id'))
+                ->pluck('number', 'member_id');
+        $positions = $canManage
+            ? PositionType::query()
+                ->where('is_active', true)
+                ->where('organization_code', $unit->organization_code)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get([
+                    'id',
+                    'name',
+                    'code',
+                    'organization_code',
+                    'category',
+                    'type',
+                    'sort_order',
+                    'is_default',
+                    'restricted_to_village_or_institution_units',
+                ])
+            : collect();
 
         $events = TrainingEvent::query()
             ->whereHas('organizationalUnits', fn ($builder) => $builder->where('organizational_units.id', $unit->getKey()))
@@ -240,12 +284,16 @@ class OrganizationalUnitController extends Controller
                     ? null
                     : route('pimpinan.logo', $unit).'?v='.$unit->logo_file_id,
                 'channels' => $unit->official_channels ?? [],
-                'can_manage' => app(Access::class)->can($request->user(), $unit, 'unit.manage'),
+                'can_manage' => $canManage,
+                'selected_term_id' => $selectedTerm?->getKey(),
                 'terms' => $terms->map(fn (LeadershipTerm $term): array => [
                     'id' => $term->getKey(),
                     'start' => $term->start_date?->toDateString(),
                     'end' => $term->end_date?->toDateString(),
                     'active' => (bool) $term->is_active,
+                    'is_active' => (bool) $term->is_active,
+                    'organization_code' => $unit->organization_code,
+                    'unit_level' => $unit->level,
                     'term_number' => $term->term_number,
                     'approval_letter_number' => $term->approval_letter_number,
                     'approval_letter_url' => $term->approval_letter_file_id === null
@@ -255,14 +303,40 @@ class OrganizationalUnitController extends Controller
                     'sekretaris' => $this->leaderFor($term, 'Sekretaris'),
                     'members' => $term->memberships->count(),
                 ])->all(),
-                'memberships' => $terms->flatMap(fn (LeadershipTerm $term) => $term->memberships->map(fn ($membership): array => [
-                    'id' => $membership->getKey(),
-                    'term_id' => $term->getKey(),
-                    'period' => $term->start_date?->format('Y').'–'.$term->end_date?->format('Y'),
-                    'member' => $membership->member?->name ?? $membership->historical_name,
-                    'position' => $membership->positionType?->name,
-                    'status' => $membership->status,
-                ]))->values()->all(),
+                'memberships' => $selectedTerm === null
+                    ? []
+                    : $selectedTerm->memberships->map(fn ($membership): array => [
+                        'id' => $membership->getKey(),
+                        'term_id' => $selectedTerm->getKey(),
+                        'member_id' => $membership->member_id,
+                        'position_type_id' => $membership->position_type_id,
+                        'period' => $selectedTerm->start_date?->format('Y').'–'.$selectedTerm->end_date?->format('Y'),
+                        'member' => $membership->member?->name ?? $membership->historical_name,
+                        'position' => $membership->positionType?->name,
+                        'status' => $membership->status,
+                    ])->values()->all(),
+                'options' => [
+                    'positions' => $positions->map(fn (PositionType $position): array => [
+                        'id' => $position->getKey(),
+                        'name' => $position->name,
+                        'code' => $position->code,
+                        'organization_code' => $position->organization_code,
+                        'category' => $position->category,
+                        'type' => $position->type,
+                        'sort_order' => $position->sort_order,
+                        'is_default' => (bool) $position->is_default,
+                        'restricted_to_village_or_institution_units' => (bool) $position->restricted_to_village_or_institution_units,
+                    ])->all(),
+                    'members' => $members->map(fn (Member $member): array => [
+                        'id' => $member->getKey(),
+                        'name' => $member->name,
+                        'gender' => $member->gender,
+                        'description' => implode(' · ', array_filter([
+                            ($numbers[$member->getKey()] ?? null) !== null ? 'NIA '.$numbers[$member->getKey()] : null,
+                            $member->address?->name,
+                        ])),
+                    ])->all(),
+                ],
                 'events' => $events->map(fn (TrainingEvent $event): array => [
                     'id' => $event->getKey(),
                     'code' => $event->trainingType?->code,

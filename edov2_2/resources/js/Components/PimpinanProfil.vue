@@ -6,6 +6,7 @@ import OrgBadge from './OrgBadge.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import MasaKhidmatFormModal from './MasaKhidmatFormModal.vue';
 import PimpinanBiodataForm from './PimpinanBiodataForm.vue';
+import PimpinanKeanggotaanFormModal from './PimpinanKeanggotaanFormModal.vue';
 import StatusBadge from './StatusBadge.vue';
 import Pagination from './Pagination.vue';
 import { showToast } from '@/composables/useToast';
@@ -19,6 +20,9 @@ const periodOpen = ref(false);
 const periodEditing = ref(null);
 const periodToDelete = ref(null);
 const periodToActivate = ref(null);
+const attachOpen = ref(false);
+const attachErrors = ref({});
+const membershipToDetach = ref(null);
 const periodLabel = computed(() => (props.unit.org === 'IPPNU' ? 'Masa Bakti' : 'Masa Khidmat'));
 const tabs = [
     { key: 'profil', label: 'Profil' },
@@ -30,8 +34,13 @@ const tabs = [
 const membershipPage = ref(1);
 const eventPage = ref(1);
 const pageSize = 8;
+const selectedTermId = ref(props.unit.selected_term_id ?? '');
 
-const memberships = computed(() => props.unit.memberships);
+const memberships = computed(() => {
+    if (!selectedTermId.value) return [];
+
+    return (props.unit.memberships ?? []).filter((row) => row.term_id === selectedTermId.value);
+});
 const membershipPages = computed(() => Math.max(1, Math.ceil(memberships.value.length / pageSize)));
 const membershipRows = computed(() => memberships.value.slice((membershipPage.value - 1) * pageSize, membershipPage.value * pageSize));
 const events = computed(() => props.unit.events);
@@ -95,7 +104,71 @@ function activatePeriod() {
     });
 }
 
+function openAttach() {
+    attachErrors.value = {};
+    attachOpen.value = true;
+}
+
+function closeAttach() {
+    attachOpen.value = false;
+    attachErrors.value = {};
+}
+
+function selectMembershipPeriod(termId) {
+    if (!termId || termId === selectedTermId.value) return;
+
+    selectedTermId.value = termId;
+    membershipPage.value = 1;
+    router.get(`/sh3d0w/pimpinan/${props.unit.id}`, { periode: termId }, {
+        only: ['unit'],
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+    });
+}
+
+function attachMembership(payload) {
+    router.post(`/sh3d0w/pimpinan/${props.unit.id}/keanggotaan`, payload, {
+        preserveScroll: true,
+        onSuccess: () => {
+            attachOpen.value = false;
+            attachErrors.value = {};
+            showToast('Anggota berhasil di-attach.');
+
+            if (payload.leadership_term_id !== selectedTermId.value) {
+                selectMembershipPeriod(payload.leadership_term_id);
+            }
+        },
+        onError: (errors) => {
+            attachErrors.value = errors;
+            showToast(errors.member_id
+                ?? errors.leadership_term_id
+                ?? errors.position_type_id
+                ?? errors.status
+                ?? 'Anggota gagal di-attach.', 'error');
+        },
+    });
+}
+
+function detachMembership() {
+    const row = membershipToDetach.value;
+    if (!row) return;
+
+    router.delete(`/sh3d0w/pimpinan/${props.unit.id}/keanggotaan/${row.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            membershipToDetach.value = null;
+            showToast('Keanggotaan berhasil di-detach.');
+        },
+        onError: (errors) => {
+            membershipToDetach.value = null;
+            showToast(errors.membership ?? 'Keanggotaan gagal di-detach.', 'error');
+        },
+    });
+}
+
 watch(membershipPages, (value) => { if (membershipPage.value > value) membershipPage.value = value; });
+watch(() => props.unit.selected_term_id, (value) => { selectedTermId.value = value ?? ''; });
 watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = value; });
 </script>
 
@@ -191,20 +264,49 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
                 </div>
 
                 <div v-else-if="tab === 'keanggotaan'">
-                    <div v-if="membershipRows.length" class="overflow-x-auto">
-                        <table class="tbl min-w-[620px]">
-                            <thead class="bg-elevated/70"><tr><th class="th">Nama</th><th class="th">Jabatan</th><th class="th">Periode</th><th class="th">Status</th></tr></thead>
+                    <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div class="w-full sm:max-w-xs">
+                            <label for="pimpinan-keanggotaan-filter-periode" class="label">Periode</label>
+                            <select
+                                id="pimpinan-keanggotaan-filter-periode"
+                                :value="selectedTermId"
+                                class="select min-h-11"
+                                :disabled="!unit.terms.length"
+                                @change="selectMembershipPeriod($event.target.value)"
+                            >
+                                <option value="" disabled>Pilih periode</option>
+                                <option v-for="term in unit.terms" :key="term.id" :value="term.id">
+                                    {{ formatDate(term.start) }} – {{ formatDate(term.end) }}{{ term.active ? ' (Aktif)' : '' }}
+                                </option>
+                            </select>
+                        </div>
+                        <button v-if="unit.can_manage" type="button" class="btn-add min-h-10" :disabled="!unit.terms.length" @click="openAttach">
+                            <i class="ph-light ph-plus" aria-hidden="true"></i> Attach Anggota
+                        </button>
+                    </div>
+                    <p v-if="unit.can_manage && !unit.terms.length" class="mb-3 rounded-xl bg-accent-soft p-3 text-xs text-accent">
+                        Tambahkan periode terlebih dahulu sebelum attach anggota.
+                    </p>
+                    <div v-if="selectedTermId && membershipRows.length" class="overflow-x-auto">
+                        <table class="tbl min-w-[700px]">
+                            <thead class="bg-elevated/70"><tr><th class="th">Nama</th><th class="th">Jabatan</th><th class="th">Periode</th><th class="th">Status</th><th v-if="unit.can_manage" class="th text-right">Aksi</th></tr></thead>
                             <tbody class="divide-y divide-line">
                                 <tr v-for="row in membershipRows" :key="row.id">
                                     <td class="td text-xs font-semibold">{{ row.member ?? '—' }}</td>
                                     <td class="td text-xs">{{ row.position ?? '—' }}</td>
                                     <td class="td text-xs">{{ row.period }}</td>
                                     <td class="td"><StatusBadge :status="row.status === 'OK' ? 'Aktif' : (row.status === 'ALUMNI' ? 'Alumni' : 'Menunggu')" /></td>
+                                    <td v-if="unit.can_manage" class="td">
+                                        <div class="flex justify-end">
+                                            <button type="button" class="btn-ghost btn-sm min-h-10 whitespace-nowrap text-danger" @click="membershipToDetach = row">Detach</button>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                    <p v-else class="text-xs text-muted">Belum ada pengurus tercatat.</p>
+                    <p v-else-if="!selectedTermId" class="text-xs text-muted">Pilih periode terlebih dahulu untuk menampilkan keanggotaan.</p>
+                    <p v-else class="text-xs text-muted">Belum ada pengurus pada periode ini.</p>
                     <div v-if="memberships.length > pageSize" class="mt-3 flex justify-end">
                         <Pagination v-model:page="membershipPage" :pages="membershipPages" />
                     </div>
@@ -242,6 +344,15 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
             @delete="requestDeletePeriod"
         />
 
+        <PimpinanKeanggotaanFormModal
+            v-if="unit.can_manage"
+            :open="attachOpen"
+            :unit="unit"
+            :errors="attachErrors"
+            @close="closeAttach"
+            @submit="attachMembership"
+        />
+
         <ConfirmModal
             :open="!!periodToActivate"
             title="Aktifkan periode?"
@@ -258,6 +369,15 @@ watch(eventPages, (value) => { if (eventPage.value > value) eventPage.value = va
             confirm-label="Hapus"
             @close="periodToDelete = null"
             @confirm="deletePeriod"
+        />
+
+        <ConfirmModal
+            :open="!!membershipToDetach"
+            title="Detach keanggotaan?"
+            :message="`Lepas ${membershipToDetach?.member ?? 'anggota ini'} dari jabatan ${membershipToDetach?.position ?? '—'} pada periode ${membershipToDetach?.period ?? '—'}?`"
+            confirm-label="Detach"
+            @close="membershipToDetach = null"
+            @confirm="detachMembership"
         />
     </div>
 </template>

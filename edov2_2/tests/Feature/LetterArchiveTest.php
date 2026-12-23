@@ -166,7 +166,7 @@ class LetterArchiveTest extends TestCase
         $this->getJson(route('persuratan.arsip.nomor.preview', $params))->assertUnprocessable()->assertJsonValidationErrors('joint_partner_id');
         $params['joint_partner_id'] = $partner->id;
         $preview = route('persuratan.arsip.nomor.preview', $params);
-        $this->getJson($preview)->assertForbidden();
+        $this->getJson($preview)->assertOk();
 
         OrganizationalUnitUser::assign($user->id, $partner->id, Role::query()->where('code', 'correspondence_admin')->sole()->id);
         $ordinaryCode = LetterIndexCode::factory()->create(['scope' => 'IPNU', 'code' => 'A']);

@@ -188,14 +188,21 @@ class MemberCrudTest extends TestCase
     public function test_parent_unit_manager_can_manage_members_in_descendant_units(): void
     {
         Organization::factory()->create(['code' => 'IPPNU']);
+        $kabupaten = Address::factory()->create(['level' => 'kabupaten']);
+        $kecamatan = Address::factory()->create([
+            'level' => 'kecamatan',
+            'parent_id' => $kabupaten->id,
+        ]);
         $parent = OrganizationalUnit::factory()->create([
             'organization_code' => 'IPPNU',
             'level' => 'pc',
+            'address_id' => $kabupaten->id,
         ]);
         $child = OrganizationalUnit::factory()->create([
             'organization_code' => 'IPPNU',
             'level' => 'pac',
             'parent_id' => $parent->id,
+            'address_id' => $kecamatan->id,
         ]);
         $role = Role::factory()->create(['code' => 'membership_admin']);
         $staff = User::factory()->create();
@@ -233,14 +240,21 @@ class MemberCrudTest extends TestCase
     public function test_member_manager_can_add_and_remove_training_for_descendant_member(): void
     {
         Organization::factory()->create(['code' => 'IPPNU']);
+        $kabupaten = Address::factory()->create(['level' => 'kabupaten']);
+        $kecamatan = Address::factory()->create([
+            'level' => 'kecamatan',
+            'parent_id' => $kabupaten->id,
+        ]);
         $parent = OrganizationalUnit::factory()->create([
             'organization_code' => 'IPPNU',
             'level' => 'pc',
+            'address_id' => $kabupaten->id,
         ]);
         $child = OrganizationalUnit::factory()->create([
             'organization_code' => 'IPPNU',
             'level' => 'pac',
             'parent_id' => $parent->id,
+            'address_id' => $kecamatan->id,
         ]);
         $role = Role::factory()->create(['code' => 'membership_admin']);
         $staff = User::factory()->create();
@@ -287,6 +301,50 @@ class MemberCrudTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertRedirect();
         $this->assertSoftDeleted('training_enrollments', ['id' => $enrollment->id]);
+    }
+
+    public function test_address_tree_capability_applies_across_banom_to_equal_or_descendant_units(): void
+    {
+        Organization::factory()->create(['code' => 'IPPNU']);
+        Organization::factory()->create(['code' => 'IPNU']);
+        $kabupaten = Address::factory()->create(['level' => 'kabupaten']);
+        $kecamatan = Address::factory()->create([
+            'level' => 'kecamatan',
+            'parent_id' => $kabupaten->id,
+        ]);
+        $otherKecamatan = Address::factory()->create(['level' => 'kecamatan']);
+        $role = Role::factory()->create(['code' => 'membership_admin']);
+        $staff = User::factory()->create();
+        $source = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPPNU',
+            'level' => 'pc',
+            'address_id' => $kabupaten->id,
+        ]);
+        OrganizationalUnitUser::factory()->create([
+            'user_id' => $staff->id,
+            'organizational_unit_id' => $source->id,
+            'role_id' => $role->id,
+        ]);
+        $peer = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPNU',
+            'level' => 'pc',
+            'address_id' => $kabupaten->id,
+        ]);
+        $descendant = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPNU',
+            'level' => 'pac',
+            'address_id' => $kecamatan->id,
+        ]);
+        $other = OrganizationalUnit::factory()->create([
+            'organization_code' => 'IPNU',
+            'level' => 'pac',
+            'address_id' => $otherKecamatan->id,
+        ]);
+        $access = app(Access::class);
+
+        $this->assertTrue($access->can($staff, $peer, 'member.manage'));
+        $this->assertTrue($access->can($staff, $descendant, 'member.manage'));
+        $this->assertFalse($access->can($staff, $other, 'member.manage'));
     }
 
     public function test_member_without_permission_cannot_create_or_delete(): void

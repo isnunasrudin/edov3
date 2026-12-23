@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Address;
 use App\Models\Member;
 use App\Models\Membership;
 use App\Models\OrganizationalUnit;
@@ -52,7 +53,7 @@ final class Access
 
     /**
      * Kapabilitas yang dimiliki akun pada satu unit, termasuk peran pada
-     * unit induk yang berlaku turun ke unit turunannya.
+     * unit lain yang berada di posisi setara atau di atasnya dalam tree alamat.
      *
      * @return list<string>
      */
@@ -63,21 +64,46 @@ final class Access
         }
 
         $matrix = (array) config('access.roles', []);
+        $assignments = OrganizationalUnitUser::query()
+            ->where('user_id', $user->getKey())
+            ->with(['role:id,code', 'organizationalUnit:id,address_id,organization_code'])
+            ->get();
+
+        if ($assignments->isEmpty()) {
+            return [];
+        }
+
+        $addressParents = Address::query()->pluck('parent_id', 'id')->all();
+        $ancestors = [];
+        $nodeId = $unit->address_id;
+
+        while ($nodeId !== null && ! array_key_exists($nodeId, $ancestors)) {
+            $ancestors[$nodeId] = true;
+            $nodeId = $addressParents[$nodeId] ?? null;
+        }
+
         $capabilities = [];
-        $units = OrganizationalUnit::query()->get(['id', 'parent_id'])->keyBy('id');
-        $current = $unit;
-        $visited = [];
 
-        while ($current !== null && ! isset($visited[$current->getKey()])) {
-            $visited[$current->getKey()] = true;
+        foreach ($assignments as $assignment) {
+            $assignedUnit = $assignment->organizationalUnit;
+            $roleCode = $assignment->role?->code;
 
-            foreach ($this->roleCodes($user, $current) as $code) {
-                foreach ((array) ($matrix[$code] ?? []) as $capability) {
-                    $capabilities[] = $capability;
-                }
+            if ($assignedUnit === null || ! is_string($roleCode) || $roleCode === '') {
+                continue;
             }
 
-            $current = $current->parent_id === null ? null : $units->get($current->parent_id);
+            $sameUnit = $assignedUnit->getKey() === $unit->getKey();
+            $addressInherited = $assignedUnit->address_id !== null
+                && $unit->address_id !== null
+                && isset($ancestors[$assignedUnit->address_id]);
+
+            if (! $sameUnit && ! $addressInherited) {
+                continue;
+            }
+
+            foreach ((array) ($matrix[$roleCode] ?? []) as $capability) {
+                $capabilities[] = $capability;
+            }
         }
 
         return array_values(array_unique($capabilities));

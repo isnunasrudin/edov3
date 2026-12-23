@@ -259,8 +259,8 @@ function exportAnggota() {
     <BaseModal :open="createOpen" title="Tambah Anggota" subtitle="Lengkapi biodata anggota baru." size="lg" @close="createOpen = false">
         <ProfilFormFields
             v-if="createOpen"
-            type="biodata"
             :profile="newMemberProfile"
+            domisili-popup
             :error="createError"
             submit-label="Simpan Anggota"
             @submit="createMember"

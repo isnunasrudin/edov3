@@ -6,7 +6,6 @@ import { GENDER_OPTIONS } from '@/utils/anggota';
 import { normalizeRtRw, pascalCase } from '@/utils/normalize';
 
 const props = defineProps({
-    type: { type: String, required: true },
     profile: { type: Object, required: true },
     error: { type: String, default: '' },
     domisiliPopup: { type: Boolean, default: false },
@@ -56,11 +55,6 @@ const nationalIdPlaceholder = computed(() => (
         : '16 digit NIK'
 ));
 
-const contact = reactive({
-    email: props.profile.contacts?.email ?? '',
-    whatsapp: props.profile.contacts?.whatsapp ?? '',
-});
-
 function kirim() {
     for (const key of ['name', 'birth_place', 'hamlet', 'occupation', 'hobbies']) {
         biodata[key] = pascalCase(biodata[key]);
@@ -68,7 +62,7 @@ function kirim() {
     for (const key of ['neighborhood_unit_code', 'community_unit_code']) {
         biodata[key] = normalizeRtRw(biodata[key]);
     }
-    emit('submit', props.type === 'biodata' ? { ...biodata } : { ...contact });
+    emit('submit', { ...biodata });
 }
 
 function rapikan(key) {
@@ -84,7 +78,6 @@ function rapikan(key) {
     <form class="space-y-4 p-5" @submit.prevent="kirim">
         <p v-if="error" role="alert" class="rounded-xl bg-danger-soft p-3 text-xs text-danger">{{ error }}</p>
 
-        <template v-if="type === 'biodata'">
             <div class="grid gap-3 sm:grid-cols-2">
                 <div><label for="biodata-nama" class="label">Nama <span class="text-danger">*</span></label><input id="biodata-nama" v-model="biodata.name" class="input min-h-11" maxlength="100" required @blur="rapikan('name')" /></div>
                 <div><label for="biodata-gender" class="label">Jenis kelamin <span class="text-danger">*</span></label><select id="biodata-gender" v-model="biodata.gender" class="select min-h-11" :disabled="genderLocked" required><option value="" disabled>Pilih jenis kelamin</option><option v-for="option in GENDER_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option></select><p v-if="genderLocked" class="mt-1 text-[10px] text-muted">Tidak dapat diubah setelah memiliki NIA/keanggotaan.</p></div>
@@ -120,16 +113,10 @@ function rapikan(key) {
                 <div><label for="biodata-hobi" class="label">Hobi</label><input id="biodata-hobi" v-model="biodata.hobbies" class="input min-h-11" maxlength="150" @blur="rapikan('hobbies')" /></div>
                 <div><label for="biodata-nikah" class="label">Status pernikahan</label><select id="biodata-nikah" v-model="biodata.marital_status" class="select min-h-11"><option value="">—</option><option value="belum_menikah">Belum menikah</option><option value="menikah">Menikah</option></select></div>
             </div>
-        </template>
-
-        <template v-else>
-            <div><label for="kontak-email" class="label">Email</label><input id="kontak-email" v-model="contact.email" type="email" class="input min-h-11" /></div>
-            <div><label for="kontak-wa" class="label">WhatsApp</label><input id="kontak-wa" v-model="contact.whatsapp" type="tel" class="input min-h-11" /></div>
-        </template>
 
         <div class="flex justify-end gap-2 border-t border-line pt-4">
             <button type="button" class="btn-secondary min-h-11" @click="$emit('cancel')">Batal</button>
-            <button type="submit" class="btn-primary min-h-11">{{ submitLabel || (type === 'biodata' ? 'Simpan Biodata' : 'Simpan Kontak') }}</button>
+            <button type="submit" class="btn-primary min-h-11">{{ submitLabel || 'Simpan Biodata' }}</button>
         </div>
     </form>
 </template>

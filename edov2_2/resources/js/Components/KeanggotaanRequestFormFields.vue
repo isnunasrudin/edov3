@@ -1,7 +1,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import JabatanTreePicker from './JabatanTreePicker.vue';
+import JabatanAnggotaFields from './JabatanAnggotaFields.vue';
 import SearchSelect from './SearchSelect.vue';
+import { initialPositionSelection } from '@/utils/keanggotaan';
 
 const props = defineProps({
     row: { type: Object, default: null },
@@ -36,33 +37,10 @@ const pimpinanOptions = computed(() => {
 const form = reactive({ pimpinanId: '', leadership_term_id: '', position_type_id: '' });
 const isAnggota = ref(false);
 
-function positionsFor(term) {
-    if (!term) return [];
-
-    return props.positions.filter((position) => (
-        (!term.organization_code || position.organization_code === term.organization_code)
-        && position.type !== 'Anggota'
-    ));
-}
-
-function memberPositionFor(term) {
-    if (!term) return null;
-
-    return props.positions.find((position) => (
-        position.organization_code === term.organization_code && position.type === 'Anggota'
-    )) ?? null;
-}
-
-function unitAllowsAnggota(term) {
-    return ['pk', 'pr'].includes(term?.unit_level);
-}
-
 const selectedTerm = computed(() => activeTerms.value.find((term) => term.id === form.leadership_term_id) ?? null);
-const canBeAnggota = computed(() => unitAllowsAnggota(selectedTerm.value) && memberPositionFor(selectedTerm.value) !== null);
 const periodOptions = computed(() => activeTerms.value
     .filter((term) => term.organizational_unit_id === form.pimpinanId)
     .map((term) => ({ value: term.id, label: term.label, description: term.is_active ? 'Aktif' : '' })));
-const treePositions = computed(() => positionsFor(selectedTerm.value));
 
 function init() {
     isAnggota.value = false;
@@ -77,17 +55,12 @@ function init() {
     const currentTerm = activeTerms.value.find((term) => term.id === props.row.leadership_term_id)
         ?? activeTerms.value[0]
         ?? null;
-    const currentPosition = props.positions.find((position) => (
-        position.id === props.row.position_type_id
-        && (!currentTerm?.organization_code || position.organization_code === currentTerm.organization_code)
-    )) ?? null;
-    const positionAllowed = currentPosition !== null
-        && (currentPosition.type !== 'Anggota' || unitAllowsAnggota(currentTerm));
+    const selection = initialPositionSelection(props.row, currentTerm, props.positions);
 
     form.pimpinanId = currentTerm?.organizational_unit_id ?? '';
     form.leadership_term_id = currentTerm?.id ?? '';
-    isAnggota.value = positionAllowed && currentPosition?.type === 'Anggota';
-    form.position_type_id = positionAllowed ? currentPosition.id : '';
+    isAnggota.value = selection.isAnggota;
+    form.position_type_id = selection.positionTypeId;
 }
 
 init();
@@ -99,34 +72,6 @@ watch(() => form.pimpinanId, (unitId) => {
         form.leadership_term_id = available[0]?.id ?? '';
     }
 });
-
-watch(selectedTerm, (term) => {
-    if (!term) {
-        isAnggota.value = false;
-        form.position_type_id = '';
-        return;
-    }
-
-    if (isAnggota.value) {
-        if (canBeAnggota.value) {
-            form.position_type_id = memberPositionFor(term)?.id ?? '';
-            return;
-        }
-
-        isAnggota.value = false;
-    }
-
-    if (!positionsFor(term).some((position) => position.id === form.position_type_id)) {
-        form.position_type_id = '';
-    }
-});
-
-function setAnggota(value) {
-    if (value && !canBeAnggota.value) return;
-
-    isAnggota.value = value;
-    form.position_type_id = value ? (memberPositionFor(selectedTerm.value)?.id ?? '') : '';
-}
 
 function kirim() {
     emit('submit', {
@@ -159,40 +104,13 @@ function kirim() {
             search-placeholder="Cari periode…"
         />
 
-        <template v-if="selectedTerm">
-            <div>
-                <label
-                    :class="[
-                        'flex items-start gap-3 rounded-xl border border-line bg-elevated/40 p-3',
-                        canBeAnggota ? 'cursor-pointer' : 'cursor-not-allowed opacity-70',
-                    ]"
-                >
-                    <input
-                        type="checkbox"
-                        :checked="isAnggota"
-                        :disabled="!canBeAnggota"
-                        class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-brand focus:ring-brand/30 disabled:cursor-not-allowed"
-                        @change="setAnggota($event.target.checked)"
-                    />
-                    <span>
-                        <span class="block text-sm font-semibold">Saya adalah Anggota (Khusus PK &amp; PR)</span>
-                        <span class="block text-xs text-muted">Tanpa jabatan pengurus. Checklist ini hanya tersedia untuk pimpinan PK atau PR.</span>
-                    </span>
-                </label>
-            </div>
-
-            <JabatanTreePicker
-                v-if="!isAnggota"
-                v-model="form.position_type_id"
-                :positions="treePositions"
-                :disabled="!selectedTerm"
-            />
-            <div v-else class="rounded-xl border border-line bg-elevated/40 p-3">
-                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted">Jabatan</p>
-                <p class="mt-1 text-sm font-semibold">Anggota <span class="font-normal text-muted">· {{ selectedTerm.organization_code }}</span></p>
-            </div>
-        </template>
-        <p v-else class="text-xs text-muted">Pilih pimpinan dan periode terlebih dahulu untuk memilih jabatan.</p>
+        <JabatanAnggotaFields
+            v-model="form.position_type_id"
+            v-model:anggota="isAnggota"
+            :term="selectedTerm"
+            :positions="positions"
+            empty-text="Pilih pimpinan dan periode terlebih dahulu untuk memilih jabatan."
+        />
 
         <p v-if="!activeTerms.length" class="text-xs text-muted">Belum ada periode aktif yang bisa ditambahkan.</p>
         <div class="flex justify-end gap-2 border-t border-line pt-4">

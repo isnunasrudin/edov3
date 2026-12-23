@@ -310,8 +310,8 @@ function issueCard() {
                 <div v-if="tab === 'biodata'">
                     <ProfilFormFields
                         v-if="profileEditing"
-                        type="biodata"
-                        :profile="profile"
+                                    :profile="profile"
+                        domisili-popup
                         :error="profileError"
                         @submit="saveProfile"
                         @cancel="cancelProfile"

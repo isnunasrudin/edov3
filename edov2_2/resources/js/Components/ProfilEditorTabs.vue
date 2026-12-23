@@ -91,7 +91,6 @@ function batal() {
         <ProfilFormFields
             v-else-if="tab === 'biodata'"
             :key="`biodata-${formKey}`"
-            type="biodata"
             :profile="profile"
             domisili-popup
             :error="error"
